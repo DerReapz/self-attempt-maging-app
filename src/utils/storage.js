@@ -54,7 +54,9 @@ export const normalizeCharacterRecord = (record, fallbackId) => {
   if (!isRecordObject(record)) return null;
 
   const hasWrapper = Object.prototype.hasOwnProperty.call(record, 'sheet');
-  const sheet = hasWrapper ? record.sheet : record;
+  // Older blank-sheet creation stored an explicit null payload. Preserve the
+  // character as an empty sheet so callers can merge the current defaults.
+  const sheet = hasWrapper ? (record.sheet === null ? {} : record.sheet) : record;
   const createdAt = Number.isFinite(record.createdAt)
     ? record.createdAt
     : Number.isFinite(record.updatedAt) ? record.updatedAt : 0;
@@ -87,7 +89,7 @@ const isCharacterSheet = (value) =>
 const isCharacterRecord = (value) => {
   if (!isRecordObject(value)) return false;
   if (Object.prototype.hasOwnProperty.call(value, 'sheet')) {
-    return isRecordObject(value.sheet);
+    return value.sheet === null || isRecordObject(value.sheet);
   }
   return isCharacterSheet(value);
 };
