@@ -22,6 +22,7 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 - JSON backups use the envelope `{ format: "mage-character-backup", version: 1, exportedAt, characters }`.
 - A single-character JSON backup uses the same envelope with one entry in `characters`; a library backup contains all valid local records.
 - The importer also accepts the former unversioned `mage_chars` map and direct historical single-character wrapper/raw-sheet JSON.
+- Historical blank-character wrappers with `sheet: null` are retained as an empty sheet object so the current default-sheet merge can initialise them when opened.
 - PDF backups remain app-generated PDFs containing the `MAGE_DATA:` base64 payload in PDF metadata. Browser downloads use the metadata-bearing PDF generator, matching the Android path.
 - ZIP backups contain one restorable app-generated PDF per character. Unsupported PDFs inside a ZIP are skipped and reported; a PDF without the app marker is rejected rather than partially imported.
 - Importing a record with an ID that already exists restores over that same local ID, consistent with the prior import behaviour.
