@@ -27,6 +27,15 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 - ZIP backups contain one restorable app-generated PDF per character. Unsupported PDFs inside a ZIP are skipped and reported; a PDF without the app marker is rejected rather than partially imported.
 - Importing a record with an ID that already exists restores over that same local ID, consistent with the prior import behaviour.
 
+
+## Confirmed sync data contract (Task 1.4)
+- The private player vault remains keyed by `(player_id, char_id)` and stores the raw edition sheet JSON. The existing `created_at` column is used to persist the character's local creation timestamp; `client_updated_at` carries its update timestamp.
+- The vault mapper retains additional outer metadata when merging cloud sheet updates into a record already present on the same device. The current database does not persist arbitrary outer metadata, so edition identity, schema version and provenance are not guaranteed after a fresh-device restore.
+- The DM share remains keyed by `(session_id, player_id)` and stores the raw sheet in `characters.sheet`, because the DM application currently renders that raw sheet shape.
+- The current one-character-per-player-per-session model is retained: one local character is selected for each session, while a player may keep many characters in the private vault and may participate in multiple sessions.
+- Leaving a session removes that player's shared `characters` row before deleting membership and clearing the local session binding. This does not delete the local character or its private-vault backup.
+- Phase 6 must extend both sync payloads and the database contract before outer edition metadata can be relied on across devices or in the DM dashboard.
+
 ## Proposed architecture (pending Phase 2 design)
 - A canonical character record wrapper should contain identity, timestamps, edition metadata, schema version and the edition-specific sheet payload.
 - Suggested metadata names: `editionId` and `schemaVersion`.
