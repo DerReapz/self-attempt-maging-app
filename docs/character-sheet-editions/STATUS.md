@@ -28,15 +28,14 @@
 
 ## Findings
 
-### F1 — Guided creation writes the wrong shape (high priority)
-- `src/screens/CharacterCreator.jsx`, `Step6.handleCreate()` calls `wizardToSheet(wiz)` and assigns the returned raw sheet directly to `all[id]`.
-- It does not wrap the sheet as `{ id, createdAt, updatedAt, sheet }`.
-- The normal sheet editor, player vault and DM sync expect `ch.sheet`.
-- Consequence: wizard-created records can be treated as empty/default sheets by downstream code and their actual fields may not be included in cloud pushes.
+### F1 — Guided creation wrote the wrong shape (resolved in Task 1.2)
+- Historical behaviour: `Step6.handleCreate()` stored the raw sheet directly in `all[id]`.
+- Current behaviour: it uses `createCharacterRecord()` and stores `{ id, createdAt, updatedAt, sheet }`.
+- Legacy raw-sheet characters are still recognised by `normalizeCharacterRecord()` when opened, listed or synchronised.
 
-### F2 — Blank creation uses a wrapper but starts with null sheet
-- `src/screens/CharacterList.jsx`, `handleNew()` creates `{ id, createdAt, updatedAt, sheet: null }`.
-- The editor can apparently initialise this path separately, but the canonical persisted shape should be verified and made consistent in Task 1.2.
+### F2 — Blank creation previously started with a null sheet (resolved in Task 1.2)
+- Historical behaviour: `handleNew()` created a wrapper with `sheet: null`.
+- Current behaviour: it creates a canonical wrapper containing `mergeSheet(null)` so the default sheet is present from the moment the character is created.
 
 ### F3 — JSON export/import formats do not agree (high priority)
 - `exportCharsToJson()` in `src/utils/storage.js` serialises the entire `mage_chars` map.
