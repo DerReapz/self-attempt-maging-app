@@ -45,7 +45,7 @@ function UnsupportedEdition({ editionId, status, onBack, onCancel }) {
   );
 }
 
-export default function EditionScreen({ area, editionId, charId, ...props }) {
+export default function EditionScreen({ area, editionId, charId, onConverted, ...props }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const record = area === 'renderer' && charId
     ? normalizeCharacterRecord(loadAll()[charId], charId)
@@ -71,7 +71,7 @@ export default function EditionScreen({ area, editionId, charId, ...props }) {
   );
 
   if (area === 'renderer' && settingsOpen) {
-    return <CharacterEditionSettings record={record} onBack={() => setSettingsOpen(false)} />;
+    return <CharacterEditionSettings record={record} onConverted={onConverted} onBack={() => setSettingsOpen(false)} />;
   }
 
   if (!edition || !Screen) {

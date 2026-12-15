@@ -157,3 +157,6 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 
 ## Task 5.4 — Explicit edition conversion workflow
 - Check both schema versions, clone input, validate both profiles, require a loss report and block unchanged sheets even with reordered keys. Preview remains read-only.
+
+## Task 5.5 — Preserve sources and confirm conversion losses
+- Recompute against the current roster before writing, reject stale or modified previews and require separate loss acknowledgement. A distinct ID preserves the original and avoids replacing the linked session sheet. Normal vault behaviour applies to copies.

@@ -325,3 +325,6 @@ Date: 2026-12-15
 
 ## Task 5.4 — Explicit edition conversion workflow
 - 81/81 tests and npm run build passed. Synthetic profiles exercised one-way mapping, stale versions, source mutation isolation, invalid output, missing loss reports and relabelling rejection. No published edition conversion claimed.
+
+## Task 5.5 — Preserve sources and confirm conversion losses
+- 82/82 tests and npm run build passed. Synthetic tests checked confirmation, loss acceptance, changed source, tampered report and source preservation. Chrome verified the single-profile settings block, return to editor and PDF flow. No live conversion, Android or cloud tests.

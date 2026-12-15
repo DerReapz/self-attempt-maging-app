@@ -1,11 +1,19 @@
 import { useState } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
-import { getCharacterEditionSettings, previewConversion } from './editionSettings.js';
+import { getCharacterEditionSettings, previewConversion, saveConvertedCopy } from './editionSettings.js';
 
-export default function CharacterEditionSettings({ record, onBack }) {
+export default function CharacterEditionSettings({ record, onBack, onConverted }) {
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState('');
+  const [accepted, setAccepted] = useState(false);
+  function save() {
+    try {
+      const id = saveConvertedCopy(preview, { confirmed: true, acceptLosses: accepted });
+      onConverted(id);
+    } catch (e) { setError(e.message); }
+  }
   function review(id) {
+    setAccepted(false);
     setError('');
     setPreview(null);
     try { setPreview(previewConversion(record, id)); }
@@ -45,12 +53,18 @@ export default function CharacterEditionSettings({ record, onBack }) {
                 <details key={title}><summary>{title}</summary>
                   <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{JSON.stringify(sheet, null, 2)}</pre>
                 </details>)}
-              <button style={button} onClick={() => setPreview(null)}>Cancel preview</button>
+              <p>Save a new character with a separate ID. Your original stays in the roster with its existing session links. Normal vault sync applies to the copy.</p>
+              {preview.losses.length > 0 && <label style={{ display: 'block', margin: '12px 0' }}>
+                <input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} />
+                {' '}I accept the listed losses in the new copy.
+              </label>}
+              <button style={button} disabled={preview.losses.length > 0 && !accepted} onClick={save}>Confirm and create copy</button>
+              <button style={button} onClick={() => { setPreview(null); setError(''); }}>Cancel preview</button>
             </div>}
           </section>
         ))}
         {error && <p role="alert">{error}</p>}
-        <p style={{ color: G.textDim }}>No edition metadata or sheet data is changed on this screen.</p>
+        <p style={{ color: G.textDim }}>The original character is never overwritten.</p>
       </div>
     </div>
   );

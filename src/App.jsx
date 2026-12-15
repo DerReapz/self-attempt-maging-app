@@ -149,7 +149,7 @@ export default function App() {
   if (openCharId) {
     return (
       <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: G.bg }}>
-        <EditionScreen area="renderer" charId={openCharId} onBack={handleCloseSheet} />
+        <EditionScreen key={openCharId} onConverted={handleOpenChar} area="renderer" charId={openCharId} onBack={handleCloseSheet} />
       </div>
     );
   }

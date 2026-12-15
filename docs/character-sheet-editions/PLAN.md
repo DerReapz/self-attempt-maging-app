@@ -43,7 +43,7 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 - [x] 5.2 Allow manual correction before saving.
 - [x] 5.3 Create an interactive character from confirmed import data.
 - [x] 5.4 Add explicit edition conversion.
-- [ ] 5.5 Preserve source data and require confirmation for lossy conversion.
+- [x] 5.5 Preserve source data and require confirmation for lossy conversion.
 
 ## Phase 6 — Player/DM integration
 - [ ] 6.1 Preserve edition metadata in player synchronisation.

@@ -1,3 +1,4 @@
+import { createCharacterRecord, normalizeCharacterRecord, readRosterForUpdate, saveAll } from '../utils/storage.js';
 import { getEdition, getEditionSchemaStatus, listEditions, prepareEditionSheet } from './registry.js';
 
 // Converters are directional and pinned to both sheet versions.
@@ -70,4 +71,24 @@ export function previewConversion(record, targetEditionId) {
     source: structuredClone(record), targetEditionId, schemaVersion: prepared.schemaVersion,
     sheet: prepared.sheet, losses: [...result.losses], warnings: prepared.validation.warnings ?? [],
   };
+}
+
+
+export function saveConvertedCopy(preview, { confirmed, acceptLosses } = {}) {
+  if (confirmed !== true) throw new Error('Review and confirm the conversion first.');
+  const roster = readRosterForUpdate();
+  const id = preview.source.id;
+  const current = Object.hasOwn(roster, id) && normalizeCharacterRecord(roster[id], id);
+  if (!current || !sameData(current, preview.source)) {
+    throw new Error('The original changed. Reopen the character and review it again.');
+  }
+  const fresh = previewConversion(current, preview.targetEditionId);
+  if (!sameData(fresh, preview)) throw new Error('Conversion changed. Review it again.');
+  if (fresh.losses.length && acceptLosses !== true) throw new Error('Acknowledge the reported losses first.');
+  const copy = createCharacterRecord(fresh.sheet, {
+    editionId: fresh.targetEditionId, schemaVersion: fresh.schemaVersion,
+  });
+  if (Object.hasOwn(roster, copy.id)) throw new Error('Character ID already exists. Please retry.');
+  saveAll({ ...roster, [copy.id]: copy });
+  return copy.id;
 }

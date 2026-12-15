@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerEdition } from './registry.js';
-import { getEditionChangeStatus, previewConversion } from './editionSettings.js';
+import { getEditionChangeStatus, previewConversion, saveConvertedCopy } from './editionSettings.js';
 
 const profile = {
   schema: {
@@ -18,7 +18,7 @@ function example(id, convert, targetVersion = 1) {
   registerEdition({ ...profile, id, name: id,
     conversions: { [target]: { sourceVersion: 1, targetVersion, convert } },
   });
-  return { id: 'existing', editionId: id, schemaVersion: 1, sheet: { name: 'Ana', old: 3, notes: 'Keep' } };
+  return { id: 'existing', createdAt: 10, updatedAt: 11, editionId: id, schemaVersion: 1, sheet: { name: 'Ana', old: 3, notes: 'Keep' } };
 }
 
 const record = example('test-source', sheet => {
@@ -43,4 +43,31 @@ test('relabelled data, invalid output and missing loss reports cannot be preview
   assert.throws(() => previewConversion(same, target), /relabelled/);
   assert.throws(() => previewConversion(example('incomplete', () => ({ sheet: {} })), target), /loss report/);
   assert.throws(() => previewConversion(example('invalid', () => ({ sheet: {}, losses: [] })), target), /validation/);
+});
+
+
+test('confirmation binds the exact preview, preserves the original and saves only a separate validated copy', t => {
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  t.after(() => prior ? Object.defineProperty(globalThis, 'localStorage', prior) : delete globalThis.localStorage);
+  let roster = { existing: structuredClone(record) };
+  let writes = 0;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: () => JSON.stringify(roster),
+    setItem(key, value) { assert.equal(key, 'mage_chars'); roster = JSON.parse(value); writes++; },
+  } });
+  const preview = previewConversion(record, target);
+  const consent = { confirmed: true, acceptLosses: true };
+  assert.throws(() => saveConvertedCopy(preview), /confirm/);
+  assert.throws(() => saveConvertedCopy(preview, { confirmed: true }), /losses/);
+  assert.throws(() => saveConvertedCopy({ ...preview, losses: [] }, consent), /changed/);
+  roster.existing.sheet.notes = 'Remote edit';
+  assert.throws(() => saveConvertedCopy(preview, consent), /original changed/);
+  assert.equal(writes, 0);
+  const original = structuredClone(roster.existing);
+  const id = saveConvertedCopy(previewConversion(original, target), consent);
+  assert.equal(writes, 1);
+  assert.notEqual(id, original.id);
+  assert.deepEqual(roster.existing, original);
+  assert.equal(roster[id].editionId, target);
+  assert.deepEqual(roster[id].sheet, preview.sheet);
 });
