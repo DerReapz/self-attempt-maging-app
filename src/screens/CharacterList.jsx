@@ -10,7 +10,7 @@ import { getUser } from '../lib/dmSync.js';
 import { UNCONFIRMED_EDITION_ID, resolveEditionId } from '../utils/editionMetadata.js';
 import { mapImportedCharacterPayload } from '../editions/registry.js';
 
-export default function CharacterList({ onOpen, onStartCreate, importRequest = 0 }) {
+export default function CharacterList({ onOpen, onStartCreate, importActionRef }) {
   const G = useTheme();
   const card = { background: G.card, border: `1px solid ${G.border}`, borderRadius: 3, padding: '12px 14px', marginBottom: 12 };
   const btnS = (extra = {}) => ({ fontFamily: 'Cinzel,serif', fontSize: 11, letterSpacing: '.15em', border: `1px solid ${G.gold}`, borderRadius: 3, background: 'transparent', color: G.gold, padding: '9px 18px', cursor: 'pointer', ...extra });
@@ -137,9 +137,7 @@ export default function CharacterList({ onOpen, onStartCreate, importRequest = 0
     }
   };
 
-  useEffect(() => {
-    if (importRequest > 0) handleImport();
-  }, [importRequest]);
+  if (importActionRef) importActionRef.current = handleImport;
 
   const handleExportAll = async () => {
     try {
