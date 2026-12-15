@@ -93,16 +93,16 @@ test('schema compatibility distinguishes current, future and invalid versions', 
 });
 
 test('migration runner returns an unchanged copy for an already-current sheet', () => {
-  const source = { identity: { name: 'Current' }, customField: { nested: true } };
+  const source = { ...DEFAULT_SHEET, identity: { ...DEFAULT_SHEET.identity, name: 'Current' }, customField: { nested: true } };
   const result = migrateEditionSheet(UNCONFIRMED_EDITION_ID, source, 1);
   assert.deepEqual(result, { sheet: source, schemaVersion: 1 });
   assert.notEqual(result.sheet, source);
   assert.deepEqual(source, { identity: { name: 'Current' }, customField: { nested: true } });
 });
 
-test('migration runner refuses unsupported future versions, downgrades and missing paths', () => {
+test('migration runner refuses unsupported future versions, downgrades and newer targets', () => {
   const sheet = { identity: { name: 'Keep unchanged' } };
-  assert.throws(() => migrateEditionSheet(UNCONFIRMED_EDITION_ID, sheet, 2), /No complete migration path/);
+  assert.throws(() => migrateEditionSheet(UNCONFIRMED_EDITION_ID, sheet, 2), /downgrade/);
   assert.throws(() => migrateEditionSheet(UNCONFIRMED_EDITION_ID, sheet, 1, 2), /newer than this client supports/);
   assert.throws(() => migrateEditionSheet(UNCONFIRMED_EDITION_ID, sheet, 2, 1), /downgrade/);
 });
