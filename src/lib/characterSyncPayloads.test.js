@@ -71,7 +71,7 @@ test('player vault mapper restores sheet values and retains existing local metad
   assert.deepEqual(restored.sheet, sheet);
 });
 
-test('player vault mapper reconstructs a cloud-only character with a timestamp fallback', () => {
+test('player vault mapper reconstructs a cloud-only character with persisted creation and update timestamps', () => {
   const sheet = sampleSheet();
   const remote = {
     char_id: 'cloud-character-1',
@@ -141,4 +141,17 @@ test('wrapped future-edition sheets pass through without current-edition key ass
   const vaultPayload = buildPlayerVaultRow('player-future', 'future-char', futureRecord);
   assert.deepEqual(payload.sheet, futureRecord.sheet);
   assert.deepEqual(vaultPayload.sheet, futureRecord.sheet);
+});
+
+
+test('older player vault rows without created_at use client update time as a fallback', () => {
+  const sheet = sampleSheet();
+  const restored = mapPlayerVaultRowToLocal({
+    char_id: 'older-cloud-character',
+    name: 'Test Adept',
+    sheet,
+    client_updated_at: new Date(950).toISOString(),
+  });
+  assert.equal(restored.createdAt, 950);
+  assert.equal(restored.updatedAt, 950);
 });
