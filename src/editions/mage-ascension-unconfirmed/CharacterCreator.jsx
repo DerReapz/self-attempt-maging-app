@@ -882,7 +882,7 @@ function FreebieSection({ label, open, onToggle, children }) {
 
 // ─── Step 6: Review & Create ─────────────────────────────────────────────────
 
-function Step6({ wiz, onDone, onCancel }) {
+function Step6({ wiz, editionId = UNCONFIRMED_EDITION_ID, onDone, onCancel }) {
   const G = useTheme();
 
   const allAttrs = {
@@ -921,7 +921,7 @@ function Step6({ wiz, onDone, onCancel }) {
   const handleCreate = () => {
     const sheet = wizardToSheet(wiz);
     const all = loadAll();
-    const character = createCharacterRecord(sheet, { editionId: UNCONFIRMED_EDITION_ID });
+    const character = createCharacterRecord(sheet, { editionId });
     all[character.id] = character;
     saveAll(all);
     onDone(character.id);
@@ -1136,7 +1136,7 @@ const STEP_LABELS = [
   'Review',
 ];
 
-export default function CharacterCreator({ onDone, onCancel }) {
+export default function CharacterCreator({ editionId = UNCONFIRMED_EDITION_ID, onDone, onCancel }) {
   const G = useTheme();
   const [step, setStep] = useState(1);
   const [wiz, setWiz] = useState(initWiz);
@@ -1208,7 +1208,7 @@ export default function CharacterCreator({ onDone, onCancel }) {
         {step === 3 && <Step3 wiz={wiz} setWiz={setWiz} />}
         {step === 4 && <Step4 wiz={wiz} setWiz={setWiz} />}
         {step === 5 && <Step5 wiz={wiz} setWiz={setWiz} />}
-        {step === 6 && <Step6 wiz={wiz} onDone={handleDone} onCancel={onCancel} />}
+        {step === 6 && <Step6 wiz={wiz} editionId={editionId} onDone={handleDone} onCancel={onCancel} />}
       </div>
 
       {/* Footer nav */}
