@@ -76,7 +76,7 @@ Task 2.2 introduces and persists the version field and its validation/default ru
 - An explicit valid `editionId` survives normalisation, including a valid ID unknown to the current client.
 - A raw legacy sheet receives the fallback; any similarly named field inside the raw sheet is not treated as wrapper metadata.
 - JSON backups and app-generated PDF payloads carry the wrapper metadata locally, including `editionId` and `schemaVersion`.
-- The player application now blocks editor dispatch for unknown edition IDs, invalid schema metadata, migration-required records and future schema versions. Unsupported records are not silently opened using the current profile.
+- The player application blocks editor dispatch for unknown edition IDs, valid future schema versions and schema versions that require migration. Missing or invalid schema-version values still resolve to version 1 under the legacy compatibility contract; malformed character records that cannot be normalised are not opened. Unsupported editions are not silently opened using the current profile.
 - The current Supabase player-vault and DM-session contracts do not persist the complete outer metadata. Cross-device and DM propagation of edition identity remains Phase 6 work and must not be represented as complete in Task 2.1.
 
 ## Deferred decisions
