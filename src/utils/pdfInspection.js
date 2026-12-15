@@ -1,3 +1,4 @@
+import { readAcroForm } from './pdfFields.js';
 import { classifyPdfInventory } from './pdfClassification.js';
 
 const encrypted = { kind: 'encrypted', confidence: 'high', reason: 'Encrypted PDFs cannot be imported.' };
@@ -49,7 +50,7 @@ async function inspectPages(doc, { OPS, AnnotationMode }) {
   return classifyPdfInventory({ pages });
 }
 
-export async function inspectPdf(bytes) {
+export async function inspectPdf(bytes, { extractFields = false } = {}) {
   if (!(bytes instanceof Uint8Array)) throw new TypeError('Expected PDF bytes.');
   if (!/%PDF-\d\.\d/.test(new TextDecoder().decode(bytes.subarray(0, 1024)))) {
     return { kind: 'invalid', confidence: 'high', reason: 'Missing PDF header.' };
@@ -66,7 +67,11 @@ export async function inspectPdf(bytes) {
     if (info.EncryptFilterName) return encrypted;
     if (info.Keywords?.startsWith('MAGE_DATA:')) return readBackup(info.Keywords);
     if (info.IsXFAPresent || info.IsAcroFormPresent) {
-      return classifyPdfInventory({ hasXfa: info.IsXFAPresent, hasAcroForm: info.IsAcroFormPresent });
+      const result = classifyPdfInventory({ hasXfa: info.IsXFAPresent, hasAcroForm: info.IsAcroFormPresent });
+      if (extractFields && result.kind === 'acroform') {
+        return { ...result, ...await readAcroForm(doc) };
+      }
+      return result;
     }
     return await inspectPages(doc, pdf);
   } catch (error) {

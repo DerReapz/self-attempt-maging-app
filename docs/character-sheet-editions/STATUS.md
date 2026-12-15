@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **4.1 — PDF type detection**
-- Status: **Implemented and verified on generated PDF fixtures in Node, with a Chrome worker smoke test. 13 of 27 tasks complete.**
+- Current task: **4.2 — Standard AcroForm extraction**
+- Status: **Implemented and tested. 14 of 27 tasks complete.**
 - Working branch: `gpt-fork`
 - Base branch: `main`
-- Next task: **4.2 — Extract standard AcroForm fields and values**
+- Next task: **4.3 — Extract ordinary PDF text and positions**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -388,3 +388,6 @@ Date: 2026-12-15
 ## Task 4.1 completed
 - inspectPdf reads PDF.js metadata and page content. Single and ZIP restore require the current Info Keywords payload. CharacterList still validates the edition and schema before saving. External sheets remain read-only.
 - Fixture coverage and Chrome smoke results are in TEST-LOG. No Android, offline installation, OCR, external character persistence or live cloud verification.
+
+## Task 4.2 — Standard AcroForm extraction
+- inspectPdf(bytes, { extractFields: true }) returns fields and warnings for standard AcroForms only. No UI, mapping or saves. The backup path remains classification-only for external forms.

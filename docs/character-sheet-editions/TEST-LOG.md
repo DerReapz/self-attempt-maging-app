@@ -298,3 +298,6 @@ Date: 2026-12-15
 - npm test passed 67/67 on Node 24.15.0. Tests generate binary PDFs with jsPDF and pdf-lib including compressed AcroForm and hybrid XFA dictionaries, text, images, mixed pages, unused images, vectors, blank pages, damaged metadata, printed decoys, truncated input, password and owner-only encryption. The first hybrid fixture lost its XFA during automatic appearance updates. Disabling those updates preserved the packet and the test passed.
 - Vite 5.4.21 production build passed via the config-import workaround above. The lazy parser chunk is about 558 kB and the local worker about 1.33 MB. A separate Vite production harness in headless Chrome 159 observed the local worker and verified ordinary text and app backup detection.
 - No Android WebView, offline PWA, live Supabase or real player files tested. The APK workflow still selects Node 20, below the parser's supported Node runtime for tests. Use Node 24 locally.
+
+## Task 4.2 — Standard AcroForm extraction
+- npm test passed 69/69. Generated forms covered multi-page repeated names, accents, blanks, checked and unchecked boxes, radio exports, dropdowns, multiple selections and a missing page widget. Vite production API build passed with existing warnings. Chrome 159 read a text field through the local worker. Android and third-party sheet mapping remain unverified.

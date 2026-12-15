@@ -130,3 +130,6 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 - Use the lazy PDF.js legacy build and matching Vite worker URL relative to the app, with local bytes and no external document service. It exposes form flags, text and drawing operations. Use pdf-lib only to generate object-stream fixtures, since its form editing can strip XFA.
 - Password challenges and encryption metadata take precedence. Read backup data only from active Keywords. Reject damaged markers. XFA takes precedence over standard forms. Inspect every remaining page, excluding annotations. A raster without extractable text is a candidate for review. Empty or inconclusive content stays unknown.
 - The raw classifier remains a provisional utility. Never use it to authorise restore. The byte extractor is now asynchronous for both ZIP and single imports.
+
+## Task 4.2 — Standard AcroForm extraction
+- Preserve repeated widget entries and raw choice arrays, export values, default values, options, one-based pages and PDF rectangles. PDF.js field summaries expose only the first list choice. Prefer page values and retain unmatched tree entries with a missing-widget warning. Never execute embedded actions. Unplaced multi-select values may be incomplete and need review.
