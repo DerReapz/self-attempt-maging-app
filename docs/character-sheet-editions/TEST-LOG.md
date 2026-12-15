@@ -235,6 +235,7 @@ Date: 2026-12-15
 - The selector presents only registered profiles with a creation component and shows the registry name and description.
 - Profiles with no confirmed `publishedEdition` are clearly labelled as unverified rather than being presented as a named published rules edition.
 - Updated the app entry flow so a selected edition ID is passed to `EditionScreen` and its registered creation loader.
+- Passed the resolved ID through to the guided creator and into `createCharacterRecord()`, ensuring the saved wrapper retains the selected edition rather than reverting to the legacy fallback.
 - Added registry assertions covering the data exposed for the selector's current choice.
 
 ### Verification boundaries
