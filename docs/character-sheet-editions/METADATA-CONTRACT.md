@@ -1,6 +1,6 @@
 # Character Edition Metadata Contract
 
-Status: confirmed in Task 2.1 (2026-12-15).
+Status: edition identity confirmed in Task 2.1; schema version contract confirmed in Task 2.2 (2026-12-15).
 
 ## Character record shape
 
@@ -71,10 +71,11 @@ Task 2.2 introduces and persists the version field and its validation/default ru
 ## Normalisation and persistence
 
 - `createCharacterRecord()` supplies the reserved fallback when no edition is provided.
-- `normalizeCharacterRecord()` adds the fallback to old records without mutating the original object.
+- `normalizeCharacterRecord()` adds the edition fallback and schema-version default to old records without mutating the original object.
+- Valid explicit `schemaVersion` values, including future versions, survive normalisation unchanged.
 - An explicit valid `editionId` survives normalisation, including a valid ID unknown to the current client.
 - A raw legacy sheet receives the fallback; any similarly named field inside the raw sheet is not treated as wrapper metadata.
-- JSON/PDF backups carry the wrapper metadata locally.
+- JSON backups and app-generated PDF payloads carry the wrapper metadata locally, including `editionId` and `schemaVersion`.
 - The current Supabase player-vault and DM-session contracts do not persist the complete outer metadata. Cross-device and DM propagation of edition identity remains Phase 6 work and must not be represented as complete in Task 2.1.
 
 ## Deferred decisions
