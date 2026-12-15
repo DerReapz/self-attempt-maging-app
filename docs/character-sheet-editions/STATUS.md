@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 - Current task: **2.2 — Introduce character sheet schema versioning**
-- Status: **Implemented: schemaVersion defaults, validation and future-version preservation are wired into local record creation/normalisation and vault restore. Four standalone schema-version tests are defined; full storage/sync suites and the app build remain pending.**
+- Status: **Implemented: schemaVersion defaults, validation and future-version preservation are wired into local record creation/normalisation and vault restore. Four standalone schema-version tests passed in isolation; full storage/sync suites and the app build remain pending.**
 - Working branch: `feature/character-sheet-editions-foundation`
 - Base branch: `main`
 - Next task: **2.3 — Create the edition registry**
