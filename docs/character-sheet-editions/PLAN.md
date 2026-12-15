@@ -19,7 +19,7 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 - [x] 1.4 Audit and harden player vault and DM session synchronisation (payload round-trip tests added; live Supabase checks remain pending).
 
 ## Phase 2 — Edition architecture
-- [ ] 2.1 Define per-character edition metadata.
+- [x] 2.1 Define per-character edition metadata (stable `editionId`, reserved legacy fallback and separation from schema version).
 - [ ] 2.2 Introduce schema versioning.
 - [ ] 2.3 Create an edition registry for schemas, rules, renderers, validation and import mappings.
 - [ ] 2.4 Isolate the current sheet as the first supported edition module.
