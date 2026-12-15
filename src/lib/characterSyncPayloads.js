@@ -70,7 +70,7 @@ export function mapPlayerVaultRowToLocal(row, existingRecord = null) {
 // from the private player-vault row.
 export function buildSessionCharacterRow(sessionId, playerId, source, localId) {
   const character = normalizeCharacterRecord(source, localId);
-  if (!character?.sheet || !isRecordObject(character.sheet)) return null;
+  if (!character?.sheet || !isValidSourceSheet(source, character.sheet)) return null;
 
   return {
     session_id: sessionId,
