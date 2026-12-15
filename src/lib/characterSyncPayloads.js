@@ -36,6 +36,7 @@ export function buildPlayerVaultRow(playerId, characterId, source) {
     char_id: characterId,
     name: character.sheet.identity?.name || 'Unnamed Mage',
     sheet: character.sheet,
+    created_at: new Date(character.createdAt > 0 ? character.createdAt : Date.now()).toISOString(),
     client_updated_at: new Date(character.updatedAt || Date.now()).toISOString(),
     deleted_at: null,
   };
@@ -52,9 +53,10 @@ export function mapPlayerVaultRowToLocal(row, existingRecord = null) {
     ? new Date(row.client_updated_at).getTime()
     : Date.now();
   const updatedAt = Number.isFinite(remoteUpdatedAt) ? remoteUpdatedAt : Date.now();
-  const createdAt = existing && Number.isFinite(existing.createdAt)
+  const remoteCreatedAt = row.created_at ? new Date(row.created_at).getTime() : NaN;
+  const createdAt = existing && existing.createdAt > 0
     ? existing.createdAt
-    : updatedAt;
+    : Number.isFinite(remoteCreatedAt) ? remoteCreatedAt : updatedAt;
 
   return {
     ...(existing || {}),
