@@ -30,7 +30,7 @@ Date: 2026-12-15
 - Existing legacy records remain readable.
 - No data loss when a character is created, edited, deleted or restored.
 
-### Required tests for Task 1.3
+### Task 1.3 regression coverage checklist (implementation added; results below)
 - Round-trip single-character JSON export/import.
 - Round-trip whole-library JSON backup/import.
 - Round-trip app-generated PDF and ZIP backup.
