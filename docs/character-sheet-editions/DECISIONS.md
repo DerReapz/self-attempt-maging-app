@@ -163,3 +163,6 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 
 ## Task 6.1 — Player sync metadata
 - Use nullable sibling columns and select complete vault rows for compatibility. Retry only recognised missing-column failures for the legacy v1 profile. Never strip a valid unknown profile or future version for a legacy server.
+
+## Task 6.2 — Supabase metadata migration
+- Add edition_id and schema_version to both tables, source_char_id to characters only. Enforce slug and safe integer ranges for non-null values. Migration leaves existing keys, policies and raw sheets untouched. Apply before enabling any nonlegacy profiles.

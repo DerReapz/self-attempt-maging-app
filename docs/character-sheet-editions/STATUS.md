@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **6.1 — Player sync metadata**
-- Status: **Implemented and tested. 24 of 27 tasks complete.**
+- Current task: **6.2 — Supabase metadata migration**
+- Status: **Implemented and tested. 25 of 27 tasks complete.**
 - Working branch: `gpt-fork`
 - Base branch: `main`
-- Next task: **6.2 — Update the Supabase data contract**
+- Next task: **6.3 — Make the DM dashboard edition-aware**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -421,3 +421,6 @@ Date: 2026-12-15
 
 ## Task 6.1 — Player sync metadata
 - Player vault and session writes now include separate edition metadata. Cloud and realtime restores accept legacy and new rows. Database rollout pending.
+
+## Task 6.2 — Supabase metadata migration
+- DM gpt-fork ddb8ffc contains migration 012 and matching schema.sql. Not deployed. New columns are nullable and no rows were backfilled.

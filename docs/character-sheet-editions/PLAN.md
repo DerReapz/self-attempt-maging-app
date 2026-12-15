@@ -47,7 +47,7 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 
 ## Phase 6 — Player/DM integration
 - [x] 6.1 Preserve edition metadata in player synchronisation.
-- [ ] 6.2 Update Supabase data contract where needed.
+- [x] 6.2 Update Supabase data contract where needed.
 - [ ] 6.3 Make DM dashboard edition-aware.
 - [ ] 6.4 Run cross-application regression tests.
 

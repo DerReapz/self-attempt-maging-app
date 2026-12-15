@@ -331,3 +331,6 @@ Date: 2026-12-15
 
 ## Task 6.1 — Player sync metadata
 - 84/84 tests and npm run build passed. Tested fresh-device metadata, explicit profile replacement, legacy rows, unknown IDs, future versions and restricted retry. No live Supabase access.
+
+## Task 6.2 — Supabase metadata migration
+- Executed migration twice against isolated PGlite tables with legacy JSON. Verified retained data and nulls, accepted maximum safe version and rejected invalid slugs, zero and excessive versions. DM build and 84 player tests passed. No live RLS, realtime or deployment verification.
