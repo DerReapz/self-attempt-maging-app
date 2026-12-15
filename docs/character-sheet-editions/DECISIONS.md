@@ -54,10 +54,20 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 - Edition-specific current versions and exact migration functions belong in the edition registry. Migrations must be explicit, sequential and non-destructive; no automatic sheet transformation is introduced by Task 2.2.
 - The current Supabase vault and DM session payloads still omit wrapper metadata. Task 2.2 preserves/defaults schemaVersion locally; Phase 6 must extend database and sync contracts for reliable cross-device propagation.
 
+## Confirmed edition registry contract (Task 2.3)
+- The edition registry in `src/editions/registry.js` owns edition lookup/registration, schema status, default and normalised sheet operations, validation, sequential migrations and import mapping.
+- An edition definition supplies a stable ID, display metadata, a schema/version contract, rules descriptor, lazy renderer and creation-flow loaders, and source-specific import mappers.
+- Unknown but syntactically valid edition IDs are not redirected to the current app profile.
+- The initial registered profile is `mage-ascension-unconfirmed`, displayed as the current app profile with its published rules edition explicitly unconfirmed. Its schema is version 1 and uses the existing `DEFAULT_SHEET` / `mergeSheet` implementation.
+- The profile's rules descriptor records the existing creator's pools, choices and costs. It is an inventory of current app behaviour, not a certified edition rules source.
+- Initial import adapters accept only app JSON backup records and the app-generated PDF `MAGE_DATA:` payload. General PDF ingestion remains Phase 4.
+- Renderer and creation-flow lazy loaders currently point to the legacy screens. Task 2.4 must extract the existing editor/creator logic and route through the registry.
+- Full API and initial-profile contract: `docs/character-sheet-editions/REGISTRY-CONTRACT.md`.
+
 ## Proposed architecture (pending Phase 2 design)
 - A canonical character record wrapper contains identity, timestamps, `editionId`, `schemaVersion` and the edition-specific sheet payload.
 - `editionId` and the edition-scoped serialized-payload `schemaVersion` are confirmed in Tasks 2.1 and 2.2 respectively.
-- The edition registry should own schema defaults, renderer, creation flow, validation and import mapping.
+- The registry contract is now implemented. Task 2.4 will move the existing screen logic into the initial edition module and make registry dispatch operational.
 - PDF processing should use deterministic/local extraction first. AI interpretation should be reserved for ambiguous/unrecognised layouts and fields.
 - Ordinary PDF text extraction and AcroForm field extraction are distinct paths. XFA and scanned/image-only PDFs should be detected and handled explicitly rather than silently misread.
 - Keep the current supported sheet as the first edition module until the actual rules edition is confirmed.
