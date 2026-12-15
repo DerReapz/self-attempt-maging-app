@@ -1,5 +1,6 @@
 import { normalizeCharacterRecord } from '../utils/storage.js';
 import { resolveEditionId } from '../utils/editionMetadata.js';
+import { resolveSchemaVersion } from '../utils/schemaVersion.js';
 
 const isRecordObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -65,6 +66,7 @@ export function mapPlayerVaultRowToLocal(row, existingRecord = null) {
     createdAt,
     updatedAt,
     editionId: resolveEditionId(existing?.editionId),
+    schemaVersion: resolveSchemaVersion(existing?.schemaVersion),
     sheet: row.sheet,
   };
 }
