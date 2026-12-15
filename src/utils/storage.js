@@ -23,9 +23,23 @@ export const saveAll = (data) => {
 export const newId = () =>
   Math.random().toString(36).slice(2) + Date.now().toString(36);
 
+// Edition identity is independent of the sheet's serialized schema version.
+// The current app's exact published rules edition has not yet been confirmed,
+// so legacy/current-sheet records use a deliberate unclassified sentinel.
+// This is not a claim that the sheet matches a specific Mage publication.
+export const UNCONFIRMED_EDITION_ID = 'mage-ascension-unconfirmed';
+
+// Edition IDs are stable, lowercase kebab-case identifiers. Human-readable
+// names and edition behaviour belong in the registry added in Task 2.3.
+export const isValidEditionId = (value) =>
+  typeof value === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+
+export const resolveEditionId = (value) =>
+  isValidEditionId(value) ? value : UNCONFIRMED_EDITION_ID;
+
 // Character records use one wrapper shape throughout the app:
-// { id, createdAt, updatedAt, sheet }.
-// Keep this helper here so creation, display and sync paths share one contract.
+// { id, createdAt, updatedAt, editionId, sheet }.
+// Schema versioning is intentionally introduced separately in Task 2.2.
 const isRecordObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -35,6 +49,7 @@ export const createCharacterRecord = (sheet, metadata = {}) => {
     id,
     createdAt,
     updatedAt,
+    editionId,
     ...rest
   } = metadata;
 
@@ -43,6 +58,7 @@ export const createCharacterRecord = (sheet, metadata = {}) => {
     id: id || newId(),
     createdAt: Number.isFinite(createdAt) ? createdAt : now,
     updatedAt: Number.isFinite(updatedAt) ? updatedAt : now,
+    editionId: resolveEditionId(editionId),
     sheet: isRecordObject(sheet) ? sheet : null,
   };
 };
@@ -67,6 +83,9 @@ export const normalizeCharacterRecord = (record, fallbackId) => {
     id: fallbackId || record.id || newId(),
     createdAt,
     updatedAt,
+    // Never infer an edition from sheet fields. Only an explicit wrapper
+    // metadata value is accepted; raw legacy sheets receive the sentinel.
+    editionId: resolveEditionId(hasWrapper ? record.editionId : null),
     sheet: isRecordObject(sheet) ? sheet : null,
   };
 };
