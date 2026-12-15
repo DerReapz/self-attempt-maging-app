@@ -260,7 +260,7 @@ No production database schema, Supabase rows, or user localStorage was changed. 
 ### Initial registered profile
 - Added `src/editions/mageAscensionUnconfirmed.js` for `mage-ascension-unconfirmed`.
 - Its display name explicitly says the publication edition is unconfirmed; `publishedEdition` remains `null`.
-- Schema version 1 delegates to the current `DEFAULT_SHEET` / `mergeSheet` structure. Normalisation fills missing supported fields while retaining unknown sheet fields.
+- Schema version 1 delegates to the current `DEFAULT_SHEET` / `mergeSheet` structure. Normalisation rejects malformed provided fields, fills missing supported fields and retains unknown sheet fields.
 - Structural validation checks the current payload's object/array/primitive sections. It is not a full game-rules legality engine.
 - The rules descriptor records the current creator's allocation pools, options and costs, with a source note that these are current-app behaviour rather than a verified publication rules reference.
 - Lazy loaders point at the existing `CharacterSheet.jsx` and `CharacterCreator.jsx` screens. Actual extraction and dispatch wiring remain Task 2.4.
@@ -273,6 +273,6 @@ No production database schema, Supabase rows, or user localStorage was changed. 
 - `docs/character-sheet-editions/REGISTRY-CONTRACT.md`
 
 ### Tests and verification
-- Added focused tests for registration, duplicate rejection, initial profile metadata, rules descriptor, default sheet isolation, normalisation/unknown-field retention, structural validation, unknown editions, schema compatibility, migration safety and app backup/PDF import mapping.
+- Added 15 focused tests for registration, duplicate rejection, initial profile metadata, rules descriptor, default sheet isolation, normalisation/unknown-field retention, structural validation, unknown editions, schema compatibility, sequential migration behaviour and app backup/PDF import mapping/rejection.
 - Tests and Vite build were **not executed**: the available container has no repository checkout and cannot resolve `raw.githubusercontent.com` to retrieve the branch. This is an environment limitation, not a passing test result.
 - No character records, Supabase schemas or production data were changed.
