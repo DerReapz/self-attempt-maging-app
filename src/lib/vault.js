@@ -205,7 +205,7 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } = 
   try {
     const { data, error } = await supabase
       .from('player_characters')
-      .select('char_id, name, sheet, client_updated_at, deleted_at')
+      .select('char_id, name, sheet, created_at, client_updated_at, deleted_at')
       .eq('player_id', userId);
     if (error) throw error;
 
@@ -341,7 +341,7 @@ export async function listCloudCharacters() {
   try {
     const { data, error } = await supabase
       .from('player_characters')
-      .select('char_id, name, sheet, client_updated_at, deleted_at')
+      .select('char_id, name, sheet, created_at, client_updated_at, deleted_at')
       .eq('player_id', userId)
       .order('client_updated_at', { ascending: false });
     if (error) throw error;
@@ -358,7 +358,7 @@ export async function restoreOneFromCloud(charId) {
   try {
     const { data, error } = await supabase
       .from('player_characters')
-      .select('char_id, name, sheet, client_updated_at, deleted_at')
+      .select('char_id, name, sheet, created_at, client_updated_at, deleted_at')
       .eq('player_id', userId)
       .eq('char_id', charId)
       .maybeSingle();
