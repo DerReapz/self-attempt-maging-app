@@ -15,7 +15,8 @@
 // user delete a character locally and recover it from the cloud later.
 
 import { supabase, isConfigured } from './supabase.js';
-import { loadAll, saveAll, subscribe, normalizeCharacterRecord } from '../utils/storage.js';
+import { loadAll, saveAll, subscribe } from '../utils/storage.js';
+import { buildPlayerVaultRow, mapPlayerVaultRowToLocal } from './characterSyncPayloads.js';
 
 const PUSH_DEBOUNCE_MS = 700;
 
@@ -112,26 +113,6 @@ export async function fetchCloudCount() {
   }
 }
 
-// ── Row mappers ───────────────────────────────────────────────────────────
-
-function rowToLocal(row) {
-  const ts = row.client_updated_at ? new Date(row.client_updated_at).getTime() : Date.now();
-  return { id: row.char_id, sheet: row.sheet, createdAt: ts, updatedAt: ts };
-}
-
-function liveRow(uid, id, ch) {
-  const character = normalizeCharacterRecord(ch, id);
-  const sheet = character?.sheet || {};
-  return {
-    player_id:         uid,
-    char_id:           id,
-    name:              sheet?.identity?.name || 'Unnamed Mage',
-    sheet,
-    client_updated_at: new Date(character?.updatedAt || Date.now()).toISOString(),
-    deleted_at:        null,
-  };
-}
-
 // ── Push path ─────────────────────────────────────────────────────────────
 
 async function pushBatch() {
@@ -144,7 +125,7 @@ async function pushBatch() {
       if (ch == null) continue; // never tombstone — the cloud is a backup
       const { error } = await supabase
         .from('player_characters')
-        .upsert(liveRow(userId, id, ch), { onConflict: 'player_id,char_id' });
+        .upsert(buildPlayerVaultRow(userId, id, ch), { onConflict: 'player_id,char_id' });
       if (error) throw error;
       lastCloudLiveIds.add(id);
     }
@@ -205,7 +186,7 @@ function mergeRowInto(next, row, { force = false } = {}) {
   const remoteTs = row.client_updated_at ? new Date(row.client_updated_at).getTime() : 0;
   const localTs  = localCh?.updatedAt || 0;
   if (force || !localCh || remoteTs > localTs) {
-    next[row.char_id] = { ...(localCh || {}), ...rowToLocal(row) };
+    next[row.char_id] = mapPlayerVaultRowToLocal(row, localCh);
   }
 }
 
@@ -313,7 +294,9 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } = 
 export async function pushAllVault() {
   if (!userId) return { pushed: 0, cloudTotal: null, error: 'Not signed in' };
   const chars = loadAll();
-  const entries = Object.entries(chars);
+  const entries = Object.entries(chars)
+    .map(([id, character]) => buildPlayerVaultRow(userId, id, character))
+    .filter(Boolean);
   if (entries.length === 0) {
     const cloudTotal = await fetchCloudCount();
     setStatus('idle');
@@ -322,12 +305,12 @@ export async function pushAllVault() {
   setStatus('pushing');
   let pushed = 0;
   try {
-    for (const [id, ch] of entries) {
+    for (const payload of entries) {
       const { error } = await supabase
         .from('player_characters')
-        .upsert(liveRow(userId, id, ch), { onConflict: 'player_id,char_id' });
+        .upsert(payload, { onConflict: 'player_id,char_id' });
       if (error) throw error;
-      lastCloudLiveIds.add(id);
+      lastCloudLiveIds.add(payload.char_id);
       pushed++;
     }
     snapshot = chars;
@@ -379,7 +362,9 @@ export async function restoreOneFromCloud(charId) {
     if (!data) return { error: 'Not found in cloud' };
 
     const next = { ...loadAll() };
-    next[charId] = { ...(next[charId] || {}), ...rowToLocal({ ...data, deleted_at: null }) };
+    const restored = mapPlayerVaultRowToLocal({ ...data, deleted_at: null }, next[charId]);
+    if (!restored) return { error: 'Cloud record contains invalid character sheet data' };
+    next[charId] = restored;
     applyingRemote = true;
     try { saveAll(next); } finally { applyingRemote = false; }
     snapshot = next;
