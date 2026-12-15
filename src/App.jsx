@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useTheme } from './context/ThemeContext.jsx';
 import { applyTextSize } from './screens/SettingsScreen.jsx';
 import { startAutoBackupScheduler, stopAutoBackupScheduler } from './utils/autoBackup.js';
@@ -91,7 +91,7 @@ export default function App() {
   const [showCreator,  setShowCreator]  = useState(false);
   const [creationEditionId, setCreationEditionId] = useState(null);
   const [creationMethod, setCreationMethod] = useState(null);
-  const [importRequest, setImportRequest] = useState(0);
+  const importActionRef = useRef(null);
 
   const handleOpenChar    = (id) => setOpenCharId(id);
   const handleCloseSheet  = ()   => setOpenCharId(null);
@@ -105,7 +105,7 @@ export default function App() {
     if (method === 'import') {
       setShowCreator(false);
       setCreationMethod(null);
-      setImportRequest((request) => request + 1);
+      importActionRef.current?.();
       return;
     }
     setCreationMethod(method);
@@ -147,7 +147,7 @@ export default function App() {
     <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: G.bg, overflow: 'hidden' }}>
       <div style={{ flex: 1, overflow: 'hidden', position: 'relative', minHeight: 0 }}>
         <div style={{ position: 'absolute', inset: 0, display: activeTab === 'chars'     ? 'flex' : 'none', flexDirection: 'column', overflowY: 'auto' }}>
-          <CharacterList onOpen={handleOpenChar} onStartCreate={handleStartCreate} importRequest={importRequest} />
+          <CharacterList onOpen={handleOpenChar} onStartCreate={handleStartCreate} importActionRef={importActionRef} />
         </div>
         <div style={{ position: 'absolute', inset: 0, display: activeTab === 'spells'    ? 'flex' : 'none', flexDirection: 'column' }}>
           <SpellsRituals />
