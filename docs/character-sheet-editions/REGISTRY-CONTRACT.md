@@ -75,4 +75,6 @@ Task 2.4 now makes the registry operational in the player application. `App.jsx`
 ## Edition selection UI
 - Guided creation choices are sourced from `listEditions()`; UI code must not maintain a parallel hard-coded edition catalogue.
 - A selectable profile must expose the registry's creation loader.
+- `EditionScreen` passes the resolved selection to that creator as the `editionId` prop. Creation components must persist that supplied ID on the new character wrapper rather than hard-coding their own profile ID.
+- The current Mage creator defaults to `mage-ascension-unconfirmed` only when invoked directly without an `editionId`, preserving compatibility for older callers.
 - The selector treats `publishedEdition: null` as unverified publication metadata and must not imply that the current app profile is a confirmed published edition.
