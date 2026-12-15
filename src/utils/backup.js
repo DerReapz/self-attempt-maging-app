@@ -1,5 +1,6 @@
 import { zip, unzip } from 'fflate';
 import { buildPDFBytes } from './pdfExport.js';
+import { normalizeCharacterRecord } from './storage.js';
 
 function safeName(ch) {
   return (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_\- ]/gi, '_');
@@ -9,8 +10,10 @@ function safeName(ch) {
 
 // Builds a ZIP containing one PDF per character and triggers a browser download.
 export async function exportAllAsPDFZip(chars) {
-  const entries = Object.values(chars);
-  if (!entries.length) throw new Error('No characters to export.');
+  const entries = Object.entries(chars)
+    .map(([id, record]) => normalizeCharacterRecord(record, id))
+    .filter((record) => record?.sheet);
+  if (!entries.length) throw new Error('No valid characters to export.');
 
   const files = {};
   const usedNames = {};
