@@ -293,7 +293,7 @@ No production database schema, Supabase rows, or user localStorage was changed. 
 - Updated `src/App.jsx` to route creator and editor rendering through `EditionScreen`.
 - Updated blank-sheet creation to request the default payload from `createEditionDefaultSheet()` instead of importing a global sheet default.
 - Updated JSON backup, app-generated PDF and PDF ZIP restoration in `CharacterList.jsx` to run through `mapImportedCharacterPayload()`. Import mapping now validates the target profile and retains unknown sheet fields before saving.
-- Unsupported edition IDs, future schema versions, migration-required records and invalid schema metadata are blocked from editing with an explanatory screen; their stored payload is not rewritten by this dispatch layer.
+- Unknown edition IDs, valid future schema versions and schema versions that require migration are blocked from editing with an explanatory screen; old or invalid version metadata follows the documented version-1 compatibility fallback. The dispatch layer does not rewrite the stored payload.
 
 ### Tests and verification
 - Extended `src/editions/registry.test.js` to check that the old default-sheet import path is a compatibility facade over the edition module, the creator's rule catalogue is the exact object exposed by the registered profile, and starting ratings come from the edition rule configuration. The registry test file currently contains 16 test cases.
