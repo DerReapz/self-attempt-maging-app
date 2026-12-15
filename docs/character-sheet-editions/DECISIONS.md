@@ -110,3 +110,9 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 - The guided creator's rule catalogue and numeric creation parameters are edition-owned. The registry's `rules` reference and the creator's `MAGE_CREATION_RULES` import are the same object; there must not be a second independently maintained copy of those values.
 - The current profile validator is a structural payload validator. It must not be described as a complete rules legality engine or as verification against a published Mage edition.
 - A failed preparation must stop before local storage is modified. No implicit edition conversion or schema downgrade is allowed.
+
+
+## Task 3.4 — Edition settings safeguards
+- Edition settings are character-specific, not global. They display current metadata and registered alternatives without changing the record.
+- A cross-edition change is blocked until an explicit reviewed converter and confirmation flow exist in Phase 5. Same-edition, unsupported source/target and non-current schema are rejected.
+- Pending editor changes are flushed before entering settings. Settings do not themselves save or change edition metadata.
