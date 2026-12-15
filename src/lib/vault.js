@@ -188,7 +188,9 @@ function mergeRowInto(next, row, { force = false } = {}) {
   const remoteTs = row.client_updated_at ? new Date(row.client_updated_at).getTime() : 0;
   const localTs  = localCh?.updatedAt || 0;
   if (force || !localCh || remoteTs > localTs) {
-    next[row.char_id] = mapPlayerVaultRowToLocal(row, localCh);
+    const restored = mapPlayerVaultRowToLocal(row, localCh);
+    if (!restored) return;
+    next[row.char_id] = restored;
   }
 }
 
