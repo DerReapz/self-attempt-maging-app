@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **2.1 — Define per-character edition metadata**
-- Status: **Metadata contract implemented; 4 standalone edition-identity tests passed. Existing storage and sync test suites have additional assertions committed but were not rerun as full suites in this runtime.**
+- Current task: **2.2 — Introduce character sheet schema versioning**
+- Status: **Implemented: schemaVersion defaults, validation and future-version preservation are wired into local record creation/normalisation and vault restore. Four standalone schema-version tests are defined; full storage/sync suites and the app build remain pending.**
 - Working branch: `feature/character-sheet-editions-foundation`
 - Base branch: `main`
-- Next task: **2.2 — Introduce character sheet schema versioning**
+- Next task: **2.3 — Create the edition registry**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -21,6 +21,7 @@
     createdAt: 0,
     updatedAt: 0,
     editionId: "mage-ascension-unconfirmed",
+    schemaVersion: 1,
     sheet: { /* edition-specific character sheet fields */ }
   }
   ```
@@ -223,3 +224,26 @@ No production database schema, Supabase rows, or user localStorage was changed. 
 - Full player app `npm test`, Vite build, browser/Android checks and live Supabase checks remain unverified.
 - No Supabase schema migration or production data change was made. The current cloud payload limitation recorded in Task 1.4 remains for Phase 6.
 
+
+
+## Task 2.2 implementation checkpoint
+
+### Confirmed schema-version contract
+- Canonical local wrapper: `{ id, createdAt, updatedAt, editionId, schemaVersion, sheet }`.
+- `schemaVersion` is a positive safe integer describing the serialized `sheet` payload within its `editionId`; it does not version the wrapper or JSON backup envelope.
+- Missing or invalid values resolve to bootstrap/legacy version `1`.
+- Explicit valid future versions are preserved. An older client must not clamp a future version down to its own supported version.
+- Exact current versions and migration functions are edition-specific registry responsibilities for Task 2.3. No speculative or automatic sheet migration is performed in Task 2.2.
+
+### Changes committed on `feature/character-sheet-editions-foundation`
+- Added `src/utils/schemaVersion.js` with default, validation and preservation helpers.
+- Updated `src/utils/storage.js`: record creation and wrapper normalisation now include `schemaVersion`; raw legacy sheet fields are not mistaken for outer metadata.
+- Updated `src/lib/characterSyncPayloads.js`: same-device vault merges preserve local schema versions; cloud-only or older cloud restores default to version 1 because the current table does not persist this field.
+- Extended storage and sync tests; added `src/utils/schemaVersion.test.js`.
+- Updated `METADATA-CONTRACT.md`, `DECISIONS.md`, `PLAN.md` and this checkpoint.
+
+### Tests and verification
+- Four standalone schema-version unit tests cover the default, positive-safe-integer validation, invalid values and preservation of higher future versions.
+- Storage and sync test files now cover record defaults, legacy wrapping, backup normalisation, explicit future versions and vault restoration; the complete suites were not run in this runtime.
+- Full player-app `npm test`, Vite build, browser/Android checks and live Supabase tests remain pending.
+- The current Supabase schema still does not persist `schemaVersion`; cross-device and DM propagation remain Phase 6 scope. No database migration or production data change was made.
