@@ -87,6 +87,7 @@ test('player vault mapper reconstructs a cloud-only character with persisted cre
   assert.equal(restored.createdAt, 800);
   assert.equal(restored.updatedAt, 900);
   assert.equal(restored.editionId, UNCONFIRMED_EDITION_ID);
+  assert.equal(restored.schemaVersion, 1);
   assert.deepEqual(restored.sheet, sheet);
 });
 
@@ -156,4 +157,5 @@ test('older player vault rows without created_at use client update time as a fal
   });
   assert.equal(restored.createdAt, 950);
   assert.equal(restored.updatedAt, 950);
+  assert.equal(restored.schemaVersion, 1);
 });
