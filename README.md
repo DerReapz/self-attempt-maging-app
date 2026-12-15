@@ -29,7 +29,7 @@ Characters are stored in the device's `localStorage` (backed by WebKit's SQLite 
 
 | Tool | Version | Download |
 |------|---------|----------|
-| Node.js | 18+ | https://nodejs.org |
+| Node.js | 22.13+ (24 recommended for PDF tests) | https://nodejs.org |
 | Java JDK | 17+ | https://adoptium.net |
 | Android Studio | Latest | https://developer.android.com/studio |
 

@@ -2,10 +2,10 @@
 
 ## Current checkpoint
 - Current task: **4.1 — PDF type detection**
-- Status: **Partial implementation: provisional byte classification and parser inventory classification committed; actual PDF parser integration remains outstanding.**
+- Status: **Implemented and verified on generated PDF fixtures in Node, with a Chrome worker smoke test. 13 of 27 tasks complete.**
 - Working branch: `gpt-fork`
 - Base branch: `main`
-- Next task: **Finish 4.1 — integrate a real PDF parser and verify document classification**
+- Next task: **4.2 — Extract standard AcroForm fields and values**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -384,3 +384,7 @@ Date: 2026-12-15
 
 ## Baseline repairs before parser integration
 - Restored PDF and ZIP byte generation and fixed invalid export filename expressions. All 63 existing tests now pass, superseding earlier pending unit checks.
+
+## Task 4.1 completed
+- inspectPdf reads PDF.js metadata and page content. Single and ZIP restore require the current Info Keywords payload. CharacterList still validates the edition and schema before saving. External sheets remain read-only.
+- Fixture coverage and Chrome smoke results are in TEST-LOG. No Android, offline installation, OCR, external character persistence or live cloud verification.

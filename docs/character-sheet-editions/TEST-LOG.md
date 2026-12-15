@@ -293,3 +293,8 @@ Date: 2026-12-15
 ## Baseline at 76d3396 and repairs
 - Windows, Node 24.15.0, npm 11.12.1. npm ci succeeded with a workspace cache. Initial npm test reported 58 passes and two failures including a syntax error preventing the backup suite loading. Correcting both filename expressions and the stale validation assertion exposed three PDF/ZIP failures from unsupported uint8array output. After repair npm test passed 63/63.
 - npm run build failed during esbuild config discovery on a sandbox-denied parent directory. Production build passed using Vite build({ ...config, configFile: false }) with vite.config.js imported directly, with chunk size and mixed import warnings.
+
+## Task 4.1 verification (2026-12-15)
+- npm test passed 67/67 on Node 24.15.0. Tests generate binary PDFs with jsPDF and pdf-lib including compressed AcroForm and hybrid XFA dictionaries, text, images, mixed pages, unused images, vectors, blank pages, damaged metadata, printed decoys, truncated input, password and owner-only encryption. The first hybrid fixture lost its XFA during automatic appearance updates. Disabling those updates preserved the packet and the test passed.
+- Vite 5.4.21 production build passed via the config-import workaround above. The lazy parser chunk is about 558 kB and the local worker about 1.33 MB. A separate Vite production harness in headless Chrome 159 observed the local worker and verified ordinary text and app backup detection.
+- No Android WebView, offline PWA, live Supabase or real player files tested. The APK workflow still selects Node 20, below the parser's supported Node runtime for tests. Use Node 24 locally.

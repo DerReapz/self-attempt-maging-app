@@ -15,14 +15,14 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 ## Phase 1 — Stabilise existing character storage
 - [x] 1.1 Audit character storage and persistence paths (audit complete; findings in STATUS.md).
 - [x] 1.2 Repair character creation storage so all creation paths produce one canonical record shape.
-- [x] 1.3 Repair and cover existing character compatibility: local records, JSON, PDF and ZIP backups (PDF/ZIP runtime tests remain to be run in the full dependency environment).
+- [x] 1.3 Repair and cover existing character compatibility: local records, JSON, PDF and ZIP backups (PDF/ZIP round trips passed in Node).
 - [x] 1.4 Audit and harden player vault and DM session synchronisation (payload round-trip tests added; live Supabase checks remain pending).
 
 ## Phase 2 — Edition architecture
 - [x] 2.1 Define per-character edition metadata (stable `editionId`, reserved legacy fallback and separation from schema version).
 - [x] 2.2 Introduce per-character, edition-scoped sheet schema versioning (legacy default, future-version preservation and migration policy documented; the edition-specific migration registry/runner was added in Task 2.3).
 - [x] 2.3 Create an edition registry for schemas, rules, renderers, validation and import mappings (registry API and initial unconfirmed app profile implemented).
-- [x] 2.4 Isolate the current sheet as the first supported edition module (defaults, rules, renderer and creator moved behind the profile; app dispatch and import paths wired through the registry; focused tests added, execution pending).
+- [x] 2.4 Isolate the current sheet as the first supported edition module (defaults, rules, renderer and creator moved behind the profile; app dispatch and import paths wired through the registry; focused tests passed).
 
 ## Phase 3 — Creation and settings
 - [x] 3.1 Add a registry-driven edition selector at the guided character-creation entry point (selected `editionId` is passed to the registered creator and persisted on the new character; publication uncertainty is labelled).
@@ -31,7 +31,7 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 - [x] 3.4 Add per-character edition settings and guarded edition changes (inspection and eligibility UI implemented; actual conversion remains blocked until Phase 5).
 
 ## Phase 4 — PDF ingestion
-- [ ] 4.1 Detect ordinary PDFs, AcroForms, XFA forms and image-only/scanned PDFs (provisional byte classifier and parser inventory contract implemented; real parser integration pending).
+- [x] 4.1 Detect ordinary PDFs, AcroForms, XFA forms and image-only/scanned PDFs (PDF.js integration and fixture verification complete).
 - [ ] 4.2 Extract standard AcroForm fields and values.
 - [ ] 4.3 Extract ordinary PDF text and useful positional information.
 - [ ] 4.4 Map extracted values into the selected edition schema.

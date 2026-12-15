@@ -125,3 +125,8 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 
 ## Baseline repairs
 - Wrap jsPDF arraybuffer output in Uint8Array. Keep the early structural rejection of malformed identity and assert its specific error. Omit the unverified publication edition from exported PDF subjects.
+
+## Task 4.1 parser selection
+- Use the lazy PDF.js legacy build and matching Vite worker URL relative to the app, with local bytes and no external document service. It exposes form flags, text and drawing operations. Use pdf-lib only to generate object-stream fixtures, since its form editing can strip XFA.
+- Password challenges and encryption metadata take precedence. Read backup data only from active Keywords. Reject damaged markers. XFA takes precedence over standard forms. Inspect every remaining page, excluding annotations. A raster without extractable text is a candidate for review. Empty or inconclusive content stays unknown.
+- The raw classifier remains a provisional utility. Never use it to authorise restore. The byte extractor is now asynchronous for both ZIP and single imports.
