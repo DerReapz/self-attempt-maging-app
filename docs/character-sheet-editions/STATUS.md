@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **2.4 — Isolate the current sheet as the first supported edition module**
-- Status: **Implementation complete: defaults, rule catalogue, guided creator and renderer are edition-owned; app screen dispatch, blank creation and JSON/PDF import flows use the registry. The 16-test registry suite is committed but not executed; full app tests/build and device validation remain pending.**
+- Current task: **3.1 — Add edition selection to character creation**
+- Status: **Implementation complete for the guided-creation entry point: the selector reads registered choices, labels unverified publication status, and passes the selected `editionId` into registry-based creator dispatch. Focused registry assertions were added but not executed; full app tests/build and device validation remain pending.**
 - Working branch: `feature/character-sheet-editions-foundation`
 - Base branch: `main`
-- Next task: **3.1 — Add edition selection to character creation**
+- Next task: **3.2 — Add a unified guided, blank and PDF-import creation-method flow**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -302,3 +302,24 @@ No production database schema, Supabase rows, or user localStorage was changed. 
 - Full `npm test`, Vite build, runtime UI test, Android/browser checks and end-to-end import round trips remain pending.
 - No local character records, Supabase schema, DM repository or production data were changed. Edition metadata persistence in cloud remains Phase 6.
 
+
+
+## Task 3.1 implementation checkpoint
+
+### Implemented
+- Added `src/editions/EditionSelectionScreen.jsx`. It builds the selectable edition list from `listEditions()`, so it does not hard-code the current Mage profile as the only future option.
+- The selector only presents registered profiles with a creation loader. It displays each profile's registry name and description.
+- When `publishedEdition` is absent, the selector explicitly displays **PUBLISHED RULES EDITION NOT YET VERIFIED**. The current app profile is not relabelled as a verified published edition.
+- Updated `App.jsx`: starting guided character creation opens the edition selector; selecting a profile passes its stable `editionId` into `EditionScreen`, which loads that profile's registered creation component.
+- Cancelling from the selector exits creation without creating or modifying a character.
+- Extended the registry test to assert that selector choice data exposes the registered profile's name, description, publication status and creator identifier.
+
+### Scope boundary
+- This selector is currently placed on the guided-creation entry point. The existing **Blank Sheet** and **Import / Restore** actions remain on their previous paths for this task. Unifying guided creation, blank creation and PDF import behind a common method-selection flow is Task 3.2.
+- The selected ID is routed through the existing registry dispatch. Edition-specific wizard behaviour and creation-flow contract refinements remain subject to Task 3.3 as additional profiles are introduced.
+
+### Verification
+- Source and documentation changes were committed to `feature/character-sheet-editions-foundation`.
+- The focused registry test file was updated but **not executed**. The repository still has no available local checkout/dependency runtime in this session, so no passing test or build result is claimed.
+- Browser/device interaction, multi-edition selection with a second registered profile, and end-to-end character creation remain pending runtime verification.
+- No character records, Supabase data or DM application files were changed.
