@@ -7,7 +7,8 @@ import { exportCharAsPDF } from '../utils/pdfExport.js';
 import { exportAllAsPDFZip, importFromPDF, importFromPDFZip } from '../utils/backup.js';
 import { pushAllVault, subscribeVaultStatus } from '../lib/vault.js';
 import { getUser } from '../lib/dmSync.js';
-import { mergeSheet } from '../data/defaultSheet.js';
+import { UNCONFIRMED_EDITION_ID, resolveEditionId } from '../utils/editionMetadata.js';
+import { createEditionDefaultSheet, mapImportedCharacterPayload } from '../editions/registry.js';
 
 export default function CharacterList({ onOpen, onStartCreate }) {
   const G = useTheme();
@@ -43,11 +44,24 @@ export default function CharacterList({ onOpen, onStartCreate }) {
   };
 
   const handleNew = () => {
-    const character = createCharacterRecord(mergeSheet(null));
+    const character = createCharacterRecord(createEditionDefaultSheet(UNCONFIRMED_EDITION_ID), {
+      editionId: UNCONFIRMED_EDITION_ID,
+    });
     const updated = { ...loadAll(), [character.id]: character };
     saveAll(updated);
     setChars(updated);
     onOpen(character.id);
+  };
+
+  const mapEditionImport = (payload, sourceType) => {
+    const hasWrapper = payload && typeof payload === 'object'
+      && Object.prototype.hasOwnProperty.call(payload, 'sheet');
+    const editionId = resolveEditionId(hasWrapper ? payload.editionId : null);
+    const result = mapImportedCharacterPayload(editionId, sourceType, payload);
+    if (!result.ok) {
+      throw new Error(result.message || `Character import rejected (${result.code || 'unknown error'}).`);
+    }
+    return result.character;
   };
 
   const handleImport = async () => {
@@ -70,7 +84,8 @@ export default function CharacterList({ onOpen, onStartCreate }) {
       const name = file.name.toLowerCase();
 
       if (name.endsWith('.pdf')) {
-        const imported = await importFromPDF(file);
+        const payload = await importFromPDF(file);
+        const imported = mapEditionImport(payload, 'mage-data-pdf-payload');
         const record = normalizeCharacterRecord(imported, imported?.id || newId());
         if (!record?.sheet) throw new Error('The PDF did not contain a valid character sheet.');
         const id = record.id;
@@ -84,8 +99,15 @@ export default function CharacterList({ onOpen, onStartCreate }) {
         const all = loadAll();
         let restored = 0;
         let invalid = 0;
-        for (const imported of importedChars) {
-          const record = normalizeCharacterRecord(imported, imported?.id || newId());
+        for (const payload of importedChars) {
+          let record;
+          try {
+            const imported = mapEditionImport(payload, 'mage-data-pdf-payload');
+            record = normalizeCharacterRecord(imported, imported?.id || newId());
+          } catch {
+            invalid += 1;
+            continue;
+          }
           if (!record?.sheet) {
             invalid += 1;
             continue;
@@ -103,13 +125,19 @@ export default function CharacterList({ onOpen, onStartCreate }) {
       } else {
         const data = JSON.parse(await file.text());
         const imported = parseCharacterBackup(data);
+        const mapped = Object.entries(imported).map(([id, payload]) => {
+          const character = mapEditionImport(payload, 'app-json-backup-record');
+          const record = normalizeCharacterRecord(character, id);
+          if (!record?.sheet) throw new Error(`Character ${id} does not contain valid sheet data.`);
+          return [id, record];
+        });
         const updated = { ...loadAll() };
-        for (const [id, record] of Object.entries(imported)) {
+        for (const [id, record] of mapped) {
           updated[id] = { ...record, id, updatedAt: Date.now() };
         }
         saveAll(updated);
         setChars(updated);
-        const count = Object.keys(imported).length;
+        const count = mapped.length;
         toast2(`Restored ${count} character${count !== 1 ? 's' : ''} from JSON ✓`, 4000);
       }
     } catch (e) {
