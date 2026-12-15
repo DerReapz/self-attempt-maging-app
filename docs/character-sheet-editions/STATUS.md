@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **3.4 — Per-character edition settings and guarded edition changes**
-- Status: **Settings and non-mutating eligibility guards implemented; actual conversion intentionally unavailable until Phase 5. Automated and device verification pending.**
-- Working branch: `feature/character-sheet-editions-foundation`
+- Current task: **4.1 — PDF type detection**
+- Status: **Partial implementation: provisional byte classification and parser inventory classification committed; actual PDF parser integration remains outstanding.**
+- Working branch: `gpt-fork`
 - Base branch: `main`
-- Next task: **4.1 — Detect ordinary PDFs, AcroForms, XFA forms and image-only/scanned PDFs**
+- Next task: **Finish 4.1 — integrate a real PDF parser and verify document classification**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -373,3 +373,11 @@ Date: 2026-12-15
 - Pure eligibility helper blocks same-edition, unknown target, unknown source, non-current schema and absent reviewed converters. No relabeling, conversion or metadata write is performed by settings.
 - Only one production edition is registered. Actual conversion and source preservation/review remain Phase 5.
 - Tests added but not executed; full build and device checks pending. No DM or database changes.
+
+
+## Task 4.1 — Partial checkpoint
+- Development moved to gpt-fork, created from the original feature branch; original branch retained because the connector cannot rename/delete it.
+- Added pdfClassification.js with provisional header, backup, encryption and form marker detection and a parser inventory classification contract.
+- Single PDF restore now checks provisional classification before existing backup extraction. External PDFs remain blocked; ZIP restore unchanged.
+- Raw markers are not definitive; compressed objects and page content require a real parser. No parser dependency or OCR implementation added. Task remains open.
+- Tests added but not executed; full build and device verification pending.
