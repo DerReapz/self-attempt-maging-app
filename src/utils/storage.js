@@ -24,11 +24,13 @@ export const newId = () =>
   Math.random().toString(36).slice(2) + Date.now().toString(36);
 
 import { resolveEditionId } from './editionMetadata.js';
+import { resolveSchemaVersion } from './schemaVersion.js';
 export { UNCONFIRMED_EDITION_ID, isValidEditionId, resolveEditionId } from './editionMetadata.js';
+export { DEFAULT_SCHEMA_VERSION, isValidSchemaVersion, resolveSchemaVersion } from './schemaVersion.js';
 
 // Character records use one wrapper shape throughout the app:
-// { id, createdAt, updatedAt, editionId, sheet }.
-// Schema versioning is intentionally introduced separately in Task 2.2.
+// { id, createdAt, updatedAt, editionId, schemaVersion, sheet }.
+// schemaVersion describes the serialized sheet payload within editionId.
 const isRecordObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -39,6 +41,7 @@ export const createCharacterRecord = (sheet, metadata = {}) => {
     createdAt,
     updatedAt,
     editionId,
+    schemaVersion,
     ...rest
   } = metadata;
 
@@ -48,6 +51,7 @@ export const createCharacterRecord = (sheet, metadata = {}) => {
     createdAt: Number.isFinite(createdAt) ? createdAt : now,
     updatedAt: Number.isFinite(updatedAt) ? updatedAt : now,
     editionId: resolveEditionId(editionId),
+    schemaVersion: resolveSchemaVersion(schemaVersion),
     sheet: isRecordObject(sheet) ? sheet : null,
   };
 };
@@ -75,6 +79,8 @@ export const normalizeCharacterRecord = (record, fallbackId) => {
     // Never infer an edition from sheet fields. Only an explicit wrapper
     // metadata value is accepted; raw legacy sheets receive the sentinel.
     editionId: resolveEditionId(hasWrapper ? record.editionId : null),
+    // Raw legacy sheet fields are payload data, not wrapper metadata.
+    schemaVersion: resolveSchemaVersion(hasWrapper ? record.schemaVersion : null),
     sheet: isRecordObject(sheet) ? sheet : null,
   };
 };
