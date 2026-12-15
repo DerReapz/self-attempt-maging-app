@@ -146,3 +146,22 @@ test('single-character JSON backup can be imported as one character', () => {
   assert.deepEqual(Object.keys(restored), ['single-backup-id']);
   assert.equal(restored['single-backup-id'].sheet.identity.name, 'Single backup');
 });
+
+
+test('legacy blank wrapper records with a null sheet are retained as empty sheets', () => {
+  const legacyBlank = {
+    id: 'legacy-blank',
+    createdAt: 31,
+    updatedAt: 32,
+    sheet: null,
+  };
+
+  const normalized = normalizeCharacterRecord(legacyBlank, 'legacy-blank');
+  assert.deepEqual(normalized.sheet, {});
+  assert.equal(normalized.createdAt, 31);
+
+  const backup = createCharacterBackup({ 'legacy-blank': legacyBlank });
+  const restored = parseCharacterBackup(backup);
+  assert.deepEqual(restored['legacy-blank'].sheet, {});
+  assert.equal(restored['legacy-blank'].createdAt, 31);
+});
