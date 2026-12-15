@@ -35,9 +35,9 @@ function initWiz() {
     name: '', tradition: '', nature: '', demeanor: '', essence: '', concept: '', chronicle: '',
     // Step 2 – attribute priority & values
     attrPriority: [null, null, null], // indices into [Physical, Social, Mental] for [1st, 2nd, 3rd]
-    physical: { Strength: 1, Dexterity: 1, Stamina: 1 },
-    social:   { Charisma: 1, Manipulation: 1, Composure: 1 },
-    mental:   { Intelligence: 1, Wits: 1, Resolve: 1 },
+    physical: { Strength: CREATION.startingDotsPerAttribute, Dexterity: CREATION.startingDotsPerAttribute, Stamina: CREATION.startingDotsPerAttribute },
+    social:   { Charisma: CREATION.startingDotsPerAttribute, Manipulation: CREATION.startingDotsPerAttribute, Composure: CREATION.startingDotsPerAttribute },
+    mental:   { Intelligence: CREATION.startingDotsPerAttribute, Wits: CREATION.startingDotsPerAttribute, Resolve: CREATION.startingDotsPerAttribute },
     // Step 3 – skill priority & values
     skillPriority: [null, null, null],
     physSkills:  PHYS_SKILLS.map(l => ({ label: l, spec: '', value: 0 })),
@@ -46,7 +46,7 @@ function initWiz() {
     // Step 4
     spheres:     ALL_SPHERES.map(n => ({ name: n, value: 0 })),
     backgrounds: Array(CREATION.backgroundSlots).fill(null).map(() => ({ name: '', value: 0 })),
-    arete: 1,
+    arete: CREATION.startingArete,
     // Step 5 – freebies
     fbAttrExtra:  {}, // attr name -> extra dots bought
     fbSkillExtra: {}, // skill label -> extra dots bought
@@ -410,12 +410,12 @@ function Step2({ wiz, setWiz }) {
             </div>
             {attrs.map(attr => {
               const current = attrObjs[gi][attr];
-              const canInc = remaining > 0 && current < 5;
+              const canInc = remaining > 0 && current < CREATION.maxAttributeRating;
               return (
                 <div key={attr} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   <span style={{ fontSize: 13, color: G.text, minWidth: 110, flexShrink: 0 }}>{attr}</span>
                   <Dots
-                    max={5}
+                    max={CREATION.maxAttributeRating}
                     value={current}
                     onChange={v => {
                       if (v > current && remaining <= 0) return;
@@ -487,7 +487,7 @@ function Step3({ wiz, setWiz }) {
               )}
             </div>
             {skills.map((sk, si) => {
-              const canInc = remaining > 0 && sk.value < 3;
+              const canInc = remaining > 0 && sk.value < CREATION.maxStartingAbilityRating;
               return (
                 <div key={sk.label} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }}>
                   <span style={{ fontSize: 13, color: G.text, minWidth: 110, flexShrink: 0 }}>{sk.label}</span>
@@ -503,7 +503,7 @@ function Step3({ wiz, setWiz }) {
                     }}
                   />
                   <Dots
-                    max={3}
+                    max={CREATION.maxStartingAbilityRating}
                     value={sk.value}
                     onChange={v => {
                       if (v > sk.value && remaining <= 0) return;
@@ -530,8 +530,8 @@ function Step4({ wiz, setWiz }) {
 
   const setSphere = (idx, val) => {
     const cost = val - wiz.spheres[idx].value;
-    if (cost > 0 && sphereTotal >= 6) return;
-    if (val < 0 || val > 3) return;
+    if (cost > 0 && sphereTotal >= CREATION.spherePoints) return;
+    if (val < 0 || val > CREATION.maxStartingSphereRating) return;
     setWiz(w => ({
       ...w,
       spheres: w.spheres.map((s, i) => i === idx ? { ...s, value: val } : s),
@@ -550,15 +550,15 @@ function Step4({ wiz, setWiz }) {
       {/* Spheres */}
       <SectionHead>Spheres</SectionHead>
       <div style={{ fontSize: 12, color: G.muted, marginBottom: 8, fontStyle: 'italic' }}>
-        6 points to spend. Max 3 per sphere at character creation.
+        {CREATION.spherePoints} points to spend. Max {CREATION.maxStartingSphereRating} per sphere at character creation.
       </div>
-      <div style={{ fontSize: 12, color: sphereTotal === 6 ? G.teal : G.textDim, marginBottom: 12 }}>
-        Spent: <strong style={{ color: G.gold }}>{sphereTotal}</strong> / 6
+      <div style={{ fontSize: 12, color: sphereTotal === CREATION.spherePoints ? G.teal : G.textDim, marginBottom: 12 }}>
+        Spent: <strong style={{ color: G.gold }}>{sphereTotal}</strong> / {CREATION.spherePoints}
       </div>
 
       {wiz.spheres.map((sp, si) => {
         const isAffinity = sp.name === affinity;
-        const remaining = 6 - sphereTotal;
+        const remaining = CREATION.spherePoints - sphereTotal;
         return (
           <div key={sp.name} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 7 }}>
             <span style={{
@@ -570,7 +570,7 @@ function Step4({ wiz, setWiz }) {
               {isAffinity && <span style={{ fontSize: 10, color: G.goldDim, marginLeft: 4 }}>(affinity)</span>}
             </span>
             <Dots
-              max={3}
+              max={CREATION.maxStartingSphereRating}
               value={sp.value}
               onChange={v => setSphere(si, v)}
             />
@@ -583,14 +583,14 @@ function Step4({ wiz, setWiz }) {
       <div style={{ marginTop: 20 }}>
         <SectionHead>Backgrounds</SectionHead>
         <div style={{ fontSize: 12, color: G.muted, marginBottom: 8, fontStyle: 'italic' }}>
-          7 points to spend. Tip: Avatar background sets your starting Quintessence.
+          {CREATION.backgroundPoints} points to spend. Tip: Avatar background sets your starting Quintessence.
         </div>
-        <div style={{ fontSize: 12, color: bgTotal === 7 ? G.teal : G.textDim, marginBottom: 12 }}>
-          Spent: <strong style={{ color: G.gold }}>{bgTotal}</strong> / 7
+        <div style={{ fontSize: 12, color: bgTotal === CREATION.backgroundPoints ? G.teal : G.textDim, marginBottom: 12 }}>
+          Spent: <strong style={{ color: G.gold }}>{bgTotal}</strong> / {CREATION.backgroundPoints}
         </div>
 
         {wiz.backgrounds.map((bg, bi) => {
-          const remaining = 7 - bgTotal;
+          const remaining = CREATION.backgroundPoints - bgTotal;
           return (
             <div key={bi} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
               <select
@@ -613,11 +613,11 @@ function Step4({ wiz, setWiz }) {
                 />
               ) : <div style={{ flex: 1 }} />}
               <Dots
-                max={5}
+                max={CREATION.maxBackgroundRating}
                 value={bg.value}
                 onChange={v => {
                   const cost = v - bg.value;
-                  if (cost > 0 && bgTotal >= 7) return;
+                  if (cost > 0 && bgTotal >= CREATION.backgroundPoints) return;
                   setBg(bi, 'value', v);
                 }}
               />
@@ -630,7 +630,7 @@ function Step4({ wiz, setWiz }) {
       <div style={{ marginTop: 20 }}>
         <SectionHead>Arete</SectionHead>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Dots max={3} value={wiz.arete} onChange={() => {}} color={G.purple} />
+          <Dots max={CREATION.maxAreteAtCreation} value={wiz.arete} onChange={() => {}} color={G.purple} />
           <span style={{ fontSize: 12, color: G.muted, fontStyle: 'italic' }}>
             Starts at 1. Can be raised further with Freebie points in Step 5.
           </span>
@@ -654,12 +654,12 @@ function Step5({ wiz, setWiz }) {
   // Helpers
   const getAttrVal = (attr) => {
     const all = { ...wiz.physical, ...wiz.social, ...wiz.mental };
-    return (all[attr] || 1) + (wiz.fbAttrExtra[attr] || 0);
+    return (all[attr] || CREATION.startingDotsPerAttribute) + (wiz.fbAttrExtra[attr] || 0);
   };
   const addAttrDot = (attr) => {
     if (remaining < CREATION.freebieCosts.attributeDot) return;
     const cur = getAttrVal(attr);
-    if (cur >= 5) return;
+    if (cur >= CREATION.maxAttributeRating) return;
     setWiz(w => ({ ...w, fbAttrExtra: { ...w.fbAttrExtra, [attr]: (w.fbAttrExtra[attr] || 0) + 1 } }));
   };
   const removeAttrDot = (attr) => {
@@ -675,7 +675,7 @@ function Step5({ wiz, setWiz }) {
   const addSkillDot = (label, baseGroup) => {
     if (remaining < CREATION.freebieCosts.abilityDot) return;
     const cur = getSkillVal(label, baseGroup);
-    if (cur >= 4) return;
+    if (cur >= CREATION.maxAbilityRating) return;
     setWiz(w => ({ ...w, fbSkillExtra: { ...w.fbSkillExtra, [label]: (w.fbSkillExtra[label] || 0) + 1 } }));
   };
   const removeSkillDot = (label) => {
@@ -703,7 +703,7 @@ function Step5({ wiz, setWiz }) {
     <div>
       <SectionHead>Freebies</SectionHead>
       <div style={{ fontSize: 12, color: G.muted, marginBottom: 10, fontStyle: 'italic' }}>
-        15 freebie points to spend as you wish.
+        {CREATION.freebiePoints} freebie points to spend as you wish.
       </div>
 
       {/* Pool indicator */}
@@ -714,23 +714,23 @@ function Step5({ wiz, setWiz }) {
         display: 'flex', alignItems: 'center', gap: 10,
       }}>
         <span style={{ fontFamily: 'Cinzel,serif', fontSize: 14, color: G.gold }}>{remaining}</span>
-        <span style={{ fontSize: 12, color: G.textDim }}>freebie points remaining (of 15)</span>
+        <span style={{ fontSize: 12, color: G.textDim }}>freebie points remaining (of {CREATION.freebiePoints})</span>
       </div>
 
       {/* Cost table */}
       <div style={{ fontSize: 11, color: G.muted, marginBottom: 14, fontStyle: 'italic', lineHeight: 1.8 }}>
-        <div>Attribute dot: <strong style={{ color: G.textDim }}>5 pts</strong></div>
-        <div>Ability dot: <strong style={{ color: G.textDim }}>2 pts</strong></div>
-        <div>Background dot: <strong style={{ color: G.textDim }}>1 pt</strong></div>
-        <div>Sphere dot: <strong style={{ color: G.textDim }}>7 pts</strong> (via sheet after creation)</div>
-        <div>Arete +1: <strong style={{ color: G.textDim }}>4 pts</strong> (max 3 at creation)</div>
-        <div>Willpower +1: <strong style={{ color: G.textDim }}>1 pt</strong> (base 5, max 8)</div>
+        <div>Attribute dot: <strong style={{ color: G.textDim }}>{CREATION.freebieCosts.attributeDot} pts</strong></div>
+        <div>Ability dot: <strong style={{ color: G.textDim }}>{CREATION.freebieCosts.abilityDot} pts</strong></div>
+        <div>Background dot: <strong style={{ color: G.textDim }}>{CREATION.freebieCosts.backgroundDot} pt</strong></div>
+        <div>Sphere dot: <strong style={{ color: G.textDim }}>{CREATION.freebieCosts.sphereDotAfterCreation} pts</strong> (via sheet after creation)</div>
+        <div>Arete +1: <strong style={{ color: G.textDim }}>{CREATION.freebieCosts.areteDot} pts</strong> (max {CREATION.maxAreteAtCreation} at creation)</div>
+        <div>Willpower +1: <strong style={{ color: G.textDim }}>{CREATION.freebieCosts.willpowerDot} pt</strong> (base {CREATION.startingWillpower}, max {CREATION.maxWillpowerAtCreation})</div>
       </div>
 
       {/* Arete */}
       <FreebieSection label="Arete" open={openSection === 'arete'} onToggle={() => toggleSection('arete')}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Dots max={3} value={totalArete} onChange={() => {}} color={G.purple} />
+          <Dots max={CREATION.maxAreteAtCreation} value={totalArete} onChange={() => {}} color={G.purple} />
           <span style={{ fontSize: 12, color: G.muted }}>{totalArete}</span>
           <button
             onClick={() => {
@@ -748,7 +748,7 @@ function Step5({ wiz, setWiz }) {
             disabled={wiz.fbArete <= 0}
             style={plusBtn(G, wiz.fbArete > 0)}
           >−</button>
-          <span style={{ fontSize: 11, color: G.muted }}>4 pts each · max 3</span>
+          <span style={{ fontSize: 11, color: G.muted }}>{CREATION.freebieCosts.areteDot} pts each · max {CREATION.maxAreteAtCreation}</span>
         </div>
       </FreebieSection>
 
@@ -772,14 +772,14 @@ function Step5({ wiz, setWiz }) {
             disabled={wiz.fbWillpower <= 0}
             style={plusBtn(G, wiz.fbWillpower > 0)}
           >−</button>
-          <span style={{ fontSize: 11, color: G.muted }}>1 pt each · base 5 · max 8</span>
+          <span style={{ fontSize: 11, color: G.muted }}>{CREATION.freebieCosts.willpowerDot} pt each · base {CREATION.startingWillpower} · max {CREATION.maxWillpowerAtCreation}</span>
         </div>
       </FreebieSection>
 
       {/* Attributes */}
-      <FreebieSection label="Attributes (5 pts each)" open={openSection === 'attrs'} onToggle={() => toggleSection('attrs')}>
+      <FreebieSection label="Attributes ({CREATION.freebieCosts.attributeDot} pts each)" open={openSection === 'attrs'} onToggle={() => toggleSection('attrs')}>
         {allAttrs.map(({ attr, group }) => {
-          const base = wiz[groupKeys[group]][attr] || 1;
+          const base = wiz[groupKeys[group]][attr] || CREATION.startingDotsPerAttribute;
           const extra = wiz.fbAttrExtra[attr] || 0;
           const total = base + extra;
           return (
@@ -787,7 +787,7 @@ function Step5({ wiz, setWiz }) {
               <span style={{ fontSize: 13, color: G.text, minWidth: 110, flexShrink: 0 }}>{attr}</span>
               <Dots max={5} value={total} onChange={() => {}} />
               <span style={{ fontSize: 11, color: G.muted, minWidth: 20 }}>{total}</span>
-              <button onClick={() => addAttrDot(attr)} disabled={remaining < 5 || total >= 5} style={plusBtn(G, remaining >= 5 && total < 5)}>+</button>
+              <button onClick={() => addAttrDot(attr)} disabled={remaining < CREATION.freebieCosts.attributeDot || total >= CREATION.maxAttributeRating} style={plusBtn(G, remaining >= CREATION.freebieCosts.attributeDot && total < CREATION.maxAttributeRating)}>+</button>
               <button onClick={() => removeAttrDot(attr)} disabled={extra <= 0} style={plusBtn(G, extra > 0)}>−</button>
             </div>
           );
@@ -795,7 +795,7 @@ function Step5({ wiz, setWiz }) {
       </FreebieSection>
 
       {/* Abilities */}
-      <FreebieSection label="Abilities (2 pts each)" open={openSection === 'skills'} onToggle={() => toggleSection('skills')}>
+      <FreebieSection label="Abilities ({CREATION.freebieCosts.abilityDot} pts each)" open={openSection === 'skills'} onToggle={() => toggleSection('skills')}>
         {allSkillGroups.map(({ label, skills }) => (
           <div key={label} style={{ marginBottom: 12 }}>
             <div style={{ fontFamily: 'Cinzel,serif', fontSize: 11, color: G.goldDim, marginBottom: 5 }}>{label}</div>
@@ -807,7 +807,7 @@ function Step5({ wiz, setWiz }) {
                   <span style={{ fontSize: 12, color: G.text, minWidth: 110, flexShrink: 0 }}>{sk.label}</span>
                   <Dots max={4} value={total} onChange={() => {}} />
                   <span style={{ fontSize: 11, color: G.muted, minWidth: 20 }}>{total}</span>
-                  <button onClick={() => addSkillDot(sk.label, skills)} disabled={remaining < 2 || total >= 4} style={plusBtn(G, remaining >= 2 && total < 4)}>+</button>
+                  <button onClick={() => addSkillDot(sk.label, skills)} disabled={remaining < CREATION.freebieCosts.abilityDot || total >= CREATION.maxAbilityRating} style={plusBtn(G, remaining >= CREATION.freebieCosts.abilityDot && total < CREATION.maxAbilityRating)}>+</button>
                   <button onClick={() => removeSkillDot(sk.label)} disabled={extra <= 0} style={plusBtn(G, extra > 0)}>−</button>
                 </div>
               );
@@ -817,7 +817,7 @@ function Step5({ wiz, setWiz }) {
       </FreebieSection>
 
       {/* Backgrounds */}
-      <FreebieSection label="Backgrounds (1 pt each)" open={openSection === 'bgs'} onToggle={() => toggleSection('bgs')}>
+      <FreebieSection label="Backgrounds ({CREATION.freebieCosts.backgroundDot} pt each)" open={openSection === 'bgs'} onToggle={() => toggleSection('bgs')}>
         {wiz.backgrounds.map((bg, bi) => {
           if (!bg.name) return null;
           const extra = wiz.fbBgExtra[bi] || 0;
