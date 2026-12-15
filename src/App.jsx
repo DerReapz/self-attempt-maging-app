@@ -5,6 +5,7 @@ import { startAutoBackupScheduler, stopAutoBackupScheduler } from './utils/autoB
 import { startAutoSync } from './lib/dmSync.js';
 import { startVaultAutoSync } from './lib/vault.js';
 import CharacterList    from './screens/CharacterList.jsx';
+import PdfPreview from './editions/PdfPreview.jsx';
 import EditionScreen from './editions/EditionScreen.jsx';
 import EditionSelectionScreen from './editions/EditionSelectionScreen.jsx';
 import CreationMethodScreen from './editions/CreationMethodScreen.jsx';
@@ -91,6 +92,13 @@ export default function App() {
   const [showCreator,  setShowCreator]  = useState(false);
   const [creationEditionId, setCreationEditionId] = useState(null);
   const [creationMethod, setCreationMethod] = useState(null);
+  const [pdf, setPdf] = useState(null);
+  const handlePdf = (input) => {
+    setPdf(input);
+    setCreationEditionId(null);
+    setCreationMethod('pdf');
+    setShowCreator(true);
+  };
   const importActionRef = useRef(null);
 
   const handleOpenChar    = (id) => setOpenCharId(id);
@@ -125,12 +133,14 @@ export default function App() {
     setCreationEditionId(editionId);
   };
   const handleCreatorDone = (id) => {
+    setPdf(null);
     setCreationEditionId(null);
     setCreationMethod(null);
     setShowCreator(false);
     setOpenCharId(id);
   };
   const handleCreatorCancel = () => {
+    setPdf(null);
     setCreationEditionId(null);
     setCreationMethod(null);
     setShowCreator(false);
@@ -148,7 +158,7 @@ export default function App() {
     <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: G.bg, overflow: 'hidden' }}>
       <div style={{ flex: 1, overflow: 'hidden', position: 'relative', minHeight: 0 }}>
         <div style={{ position: 'absolute', inset: 0, display: activeTab === 'chars'     ? 'flex' : 'none', flexDirection: 'column', overflowY: 'auto' }}>
-          <CharacterList onOpen={handleOpenChar} onStartCreate={handleStartCreate} importActionRef={importActionRef} />
+          <CharacterList onOpen={handleOpenChar} onStartCreate={handleStartCreate} importActionRef={importActionRef} onPreviewPdf={handlePdf} />
         </div>
         <div style={{ position: 'absolute', inset: 0, display: activeTab === 'spells'    ? 'flex' : 'none', flexDirection: 'column' }}>
           <SpellsRituals />
@@ -180,10 +190,12 @@ export default function App() {
           height: '100dvh', display: 'flex', flexDirection: 'column',
           background: G.bg,
         }}>
-          {creationEditionId ? (
+          {pdf && creationEditionId ? (
+            <PdfPreview {...pdf} editionId={creationEditionId} onCancel={handleCreatorCancel} />
+          ) : creationEditionId ? (
             <EditionScreen area="creation" editionId={creationEditionId} onDone={handleCreatorDone} onCancel={handleCreatorCancel} />
           ) : creationMethod ? (
-            <EditionSelectionScreen onSelect={handleEditionSelect} onCancel={handleCreatorCancel} />
+            <EditionSelectionScreen forPdf={!!pdf} onSelect={handleEditionSelect} onCancel={handleCreatorCancel} />
           ) : (
             <CreationMethodScreen onSelect={handleCreationMethod} onCancel={handleCreatorCancel} />
           )}

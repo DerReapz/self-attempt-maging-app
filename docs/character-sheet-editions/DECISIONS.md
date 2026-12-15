@@ -145,3 +145,6 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 
 ## Task 4.6 — Validate mapped PDF values
 - Validate known, unique schema leaves and exact types, editor dot values 0–5 and DamageTrack states -1, 0, 1, 2. Existing characters may exceed starting budgets. Never clamp ratings or claim publication rules compliance. Validation of assignments alone does not permit saving.
+
+## Task 5.1 — PDF import preview
+- Keep one file picker and bypass creation for backups. Only present registered PDF-capable profiles for external sheets. No persistence or original PDF storage in preview.

@@ -4,13 +4,14 @@ import { Toast } from '../components/SharedUI.jsx';
 import CloudVaultModal from '../components/CloudVaultModal.jsx';
 import { loadAll, saveAll, newId, normalizeCharacterRecord, exportCharsToJson, parseCharacterBackup, subscribe } from '../utils/storage.js';
 import { exportCharAsPDF } from '../utils/pdfExport.js';
-import { exportAllAsPDFZip, importFromPDF, importFromPDFZip } from '../utils/backup.js';
+import { exportAllAsPDFZip, importFromPDFZip } from '../utils/backup.js';
 import { pushAllVault, subscribeVaultStatus } from '../lib/vault.js';
 import { getUser } from '../lib/dmSync.js';
 import { UNCONFIRMED_EDITION_ID, resolveEditionId } from '../utils/editionMetadata.js';
+import { inspectPdf } from '../utils/pdfInspection.js';
 import { mapImportedCharacterPayload } from '../editions/registry.js';
 
-export default function CharacterList({ onOpen, onStartCreate, importActionRef }) {
+export default function CharacterList({ onOpen, onStartCreate, importActionRef, onPreviewPdf }) {
   const G = useTheme();
   const card = { background: G.card, border: `1px solid ${G.border}`, borderRadius: 3, padding: '12px 14px', marginBottom: 12 };
   const btnS = (extra = {}) => ({ fontFamily: 'Cinzel,serif', fontSize: 11, letterSpacing: '.15em', border: `1px solid ${G.gold}`, borderRadius: 3, background: 'transparent', color: G.gold, padding: '9px 18px', cursor: 'pointer', ...extra });
@@ -62,6 +63,7 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef }
         const inp = Object.assign(document.createElement('input'), {
           type: 'file', accept: '.mage,.json,.pdf,.zip',
         });
+        inp.oncancel = () => rej(new Error('No file'));
         inp.onchange = (e) => {
           const f = e.target.files?.[0];
           f ? res(f) : rej(new Error('No file'));
@@ -74,7 +76,16 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef }
       const name = file.name.toLowerCase();
 
       if (name.endsWith('.pdf')) {
-        const payload = await importFromPDF(file);
+        const pdf = await inspectPdf(new Uint8Array(await file.arrayBuffer()), {
+          extractFields: true, extractText: true,
+        });
+        if (pdf.kind === 'ordinary' || pdf.kind === 'acroform') {
+          onPreviewPdf({ filename: file.name, source: pdf });
+          return;
+        }
+        if (pdf.kind === 'xfa') throw new Error('XFA forms cannot be imported. Try a standard AcroForm.');
+        if (pdf.kind !== 'mage-backup') throw new Error(pdf.reason || 'No readable sheet content.');
+        const payload = pdf.payload;
         const imported = mapEditionImport(payload, 'mage-data-pdf-payload');
         const record = normalizeCharacterRecord(imported, imported?.id || newId());
         if (!record?.sheet) throw new Error('The PDF did not contain a valid character sheet.');
@@ -131,7 +142,7 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef }
         toast2(`Restored ${count} character${count !== 1 ? 's' : ''} from JSON ✓`, 4000);
       }
     } catch (e) {
-      if (e.message !== 'No file') toast2('Import failed: ' + e.message);
+      if (e.message !== 'No file') toast2('Import failed: ' + e.message, 6000);
     } finally {
       setBusy(false);
     }
@@ -250,7 +261,7 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef }
 
       <div style={{ padding: '12px 16px 0' }}>
         <button
-          onClick={onStartCreate}
+          disabled={busy} onClick={onStartCreate}
           style={{
             width: '100%', fontFamily: 'Cinzel,serif', fontSize: 12, letterSpacing: '.18em',
             border: `1px solid ${G.gold}`, borderRadius: 3, cursor: 'pointer',
@@ -260,7 +271,7 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef }
           }}
         >
           <span style={{ fontSize: 18 }}>✦</span>
-          CREATE OR IMPORT CHARACTER
+          {busy ? 'WORKING…' : 'CREATE OR IMPORT CHARACTER'}
           <span style={{ fontSize: 18 }}>✦</span>
         </button>
       </div>

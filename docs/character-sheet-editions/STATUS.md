@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **4.6 — Validate mapped PDF values**
-- Status: **Implemented and tested. 18 of 27 tasks complete.**
+- Current task: **5.1 — PDF import preview**
+- Status: **Implemented and tested. 19 of 27 tasks complete.**
 - Working branch: `gpt-fork`
 - Base branch: `main`
-- Next task: **5.1 — Build an import preview**
+- Next task: **5.2 — Allow manual correction before saving**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -403,3 +403,6 @@ Date: 2026-12-15
 
 ## Task 4.6 — Validate mapped PDF values
 - Phase 4 implementation complete. Registry drafts now include validation of mapped values. Unknown evidence, missing fields, conflicts and warnings remain separate. Only app backups can be restored. Phase 5 has no external PDF UI or persistence yet.
+
+## Task 5.1 — PDF import preview
+- Import / Restore recognises external text and standard form PDFs, requires explicit profile selection and displays assignments, validation, unmatched and conflicting entries, blank fields and source evidence. Cancelling clears the in-memory draft. Backup restore retains embedded metadata.

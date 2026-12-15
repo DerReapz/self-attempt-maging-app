@@ -1,9 +1,9 @@
 import { useTheme } from '../context/ThemeContext.jsx';
-import { listEditions } from './registry.js';
+import { getEdition, listEditions } from './registry.js';
 
-export default function EditionSelectionScreen({ onSelect, onCancel }) {
+export default function EditionSelectionScreen({ onSelect, onCancel, forPdf = false }) {
   const G = useTheme();
-  const editions = listEditions().filter((edition) => edition.creationId);
+  const editions = listEditions().filter(({ id, creationId }) => forPdf ? getEdition(id).mapPdfDraft && getEdition(id).validatePdfAssignments : creationId);
 
   return (
     <div style={{
@@ -23,8 +23,9 @@ export default function EditionSelectionScreen({ onSelect, onCancel }) {
           maxWidth: 520, margin: '0 auto 24px', textAlign: 'center',
           color: G.textDim, fontSize: 15, lineHeight: 1.55,
         }}>
-          Choose the rules profile this character will use. Edition selection is
-          stored on the character, so different characters can use different profiles.
+          {forPdf
+            ? 'Choose the sheet profile to use for this PDF preview. Nothing has been saved.'
+            : 'Choose the rules profile this character will use. Each character keeps its own profile.'}
         </p>
 
         {editions.length === 0 ? (

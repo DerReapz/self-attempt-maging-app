@@ -313,3 +313,6 @@ Date: 2026-12-15
 
 ## Task 4.6 — Validate mapped PDF values
 - npm test passed 76/76. Checked legitimate advanced ratings, excessive ratings, locked damage, unsupported states, corrections, unknown paths, empty mappings, duplicates and incompatible types. Vite API production build passed with existing warnings. No device, live database or third-party character saves tested.
+
+## Task 5.1 — PDF import preview
+- 76/76 tests and npm run build passed (CLI run outside Windows sandbox to permit config discovery). Isolated headless Chrome production app at 375×720 verified text and form previews, unmatched data, no horizontal overflow, cancellation without roster writes and app PDF restore. External requests blocked. No Android device test.

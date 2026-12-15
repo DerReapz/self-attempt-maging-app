@@ -14,7 +14,7 @@ const METHODS = [
   {
     id: 'import',
     title: 'IMPORT / RESTORE',
-    description: 'Restore an existing Mage app JSON, PDF or PDF ZIP backup. The source record retains its edition.',
+    description: 'Preview a text or fillable PDF, or restore a Mage app JSON, PDF or ZIP backup.',
   },
 ];
 
@@ -71,8 +71,7 @@ export default function CreationMethodScreen({ onSelect, onCancel }) {
           marginTop: 18, color: G.muted, fontSize: 12,
           lineHeight: 1.5, textAlign: 'center',
         }}>
-          General third-party PDF extraction (including fillable forms and scans)
-          is not available yet. Import currently restores app-generated backups.
+          Scans, XFA forms and encrypted PDFs cannot be imported.
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: 22 }}>
