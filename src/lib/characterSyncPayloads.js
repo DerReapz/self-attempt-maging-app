@@ -24,8 +24,8 @@ const isValidSourceSheet = (source, sheet) =>
     ? isRecordObject(sheet)
     : isRecordObject(sheet) && SHEET_KEYS.some((key) => Object.prototype.hasOwnProperty.call(sheet, key));
 
-// The current player_characters table intentionally stores sheet JSON plus a
-// client update timestamp. Outer character metadata is not part of this DB
+// The current player_characters table stores sheet JSON, created_at and
+// client_updated_at. Other outer character metadata is not part of this DB
 // contract yet; the original local ID is the stable cloud key.
 export function buildPlayerVaultRow(playerId, characterId, source) {
   const character = normalizeCharacterRecord(source, characterId);
@@ -42,9 +42,9 @@ export function buildPlayerVaultRow(playerId, characterId, source) {
   };
 }
 
-// Preserve metadata already present on this device. The current cloud schema
-// has no client_created_at or metadata column, so on a new device createdAt
-// can only be approximated from the remote update timestamp.
+// Preserve metadata already present on this device. The existing created_at
+// column carries the local creation timestamp for new writes. Older cloud rows
+// without a meaningful client creation timestamp fall back to client_updated_at.
 export function mapPlayerVaultRowToLocal(row, existingRecord = null) {
   if (!row?.char_id || !isRecordObject(row.sheet)) return null;
 
