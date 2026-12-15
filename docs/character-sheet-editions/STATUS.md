@@ -1,8 +1,8 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **6.3 — Edition-aware DM dashboard**
-- Status: **Implemented and tested. 26 of 27 tasks complete.**
+- Current task: **6.4 — Cross-application regression checks**
+- Status: **27 of 27 implementation checkpoints reached. Deployment and device checks pending.**
 - Working branch: `gpt-fork`
 - Base branch: `main`
 - Next task: **6.4 — Run cross-application regression tests**
@@ -427,3 +427,7 @@ Date: 2026-12-15
 
 ## Task 6.3 — Edition-aware DM dashboard
 - DM gpt-fork f7f1e4e displays edition and schema, preserves metadata on session JSON export and presents incompatible data read-only without merging defaults.
+
+## Task 6.4 — Cross-application regression checks
+- Both branches contain the implementation. The DM checkpoint is f7f1e4e. Run node scripts/check-editions.mjs ../dm from the player checkout with both repositories available. Historical findings above describe earlier checkpoints.
+- No production rollout or main merge. No second production rules profile, real edition conversion, OCR or XFA extraction. Mapping recognises explicit labels and same-run label/value text. Other layouts need review. The APK workflow still targets Node 20. Use Node 24 for parser tests.

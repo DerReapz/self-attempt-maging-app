@@ -169,3 +169,6 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 
 ## Task 6.3 — Edition-aware DM dashboard
 - Legacy rows use the unconfirmed v1 profile. Unknown profiles, unsupported schema versions and incompatible structures bypass profile-specific summaries and rendering. Export only the selected session fields, with a legacy column fallback.
+
+## Task 6.4 — Cross-application regression checks
+- Cross-app regression tests run explicitly with a DM checkout argument so ordinary player tests remain standalone. Synthetic in-memory storage and JSON transfer cover both raw sheet and metadata contracts. Keep migration 012 unapplied pending a separate rollout.

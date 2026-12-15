@@ -337,3 +337,8 @@ Date: 2026-12-15
 
 ## Task 6.3 — Edition-aware DM dashboard
 - DM node --test passed 3/3, npm run build passed. Covered legacy, unknown, future, malformed data and backup query fallback. No authenticated session or realtime test.
+
+## Task 6.4 — Cross-application regression checks
+- Final regression run passed 84 player tests, 3 DM tests and 3 cross-repository tests. Both npm run build commands passed. Player build has chunk-size and mixed import warnings. Repeated isolated migration checks passed.
+- Cross-app suite compares nested defaults and legacy merges, then follows a compressed AcroForm through corrections, confirmation, simulated fresh-device vault restore and DM display. Unknown profiles and future versions survive transfer. A headless Chrome production harness rendered the actual DM sheet component with player-generated current, future and unknown rows and verified read-only fallback.
+- No authenticated cloud, RLS or realtime behaviour verified. No installed PWA or Android verification. No published conversion rules were assumed.

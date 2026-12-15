@@ -49,7 +49,7 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 - [x] 6.1 Preserve edition metadata in player synchronisation.
 - [x] 6.2 Update Supabase data contract where needed.
 - [x] 6.3 Make DM dashboard edition-aware.
-- [ ] 6.4 Run cross-application regression tests.
+- [x] 6.4 Run cross-application regression tests.
 
 ## Initial implementation target
 Keep the existing Mage: The Ascension sheet behaviour as the first supported edition while its exact publication edition/rules profile is confirmed. Do not infer edition identity solely from the current field layout.
