@@ -225,3 +225,20 @@ Date: 2026-12-15
 - Third-party ordinary PDFs, AcroForms, XFA and scanned PDFs remain Phase 4. DM dashboard and Supabase edition metadata support remain Phase 6.
 - No local character data, Supabase schema, production data or DM repository was modified.
 
+
+
+## Task 3.1 — Registry-driven edition selection
+Date: 2026-12-15
+
+### Implemented
+- Added a guided-creation edition selector backed by `listEditions()`.
+- The selector presents only registered profiles with a creation component and shows the registry name and description.
+- Profiles with no confirmed `publishedEdition` are clearly labelled as unverified rather than being presented as a named published rules edition.
+- Updated the app entry flow so a selected edition ID is passed to `EditionScreen` and its registered creation loader.
+- Added registry assertions covering the data exposed for the selector's current choice.
+
+### Verification boundaries
+- Tests were **not executed** and no build result is claimed. There is no local checkout and dependency runtime available in this session.
+- No browser/device test or second-edition end-to-end selection test was run.
+- The selector is currently used for guided creation only. Blank Sheet and Import / Restore remain on their existing paths pending Task 3.2.
+- No local character data, Supabase schema, production data or DM application code was changed.
