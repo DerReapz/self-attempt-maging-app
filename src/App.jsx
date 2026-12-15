@@ -7,6 +7,9 @@ import { startVaultAutoSync } from './lib/vault.js';
 import CharacterList    from './screens/CharacterList.jsx';
 import EditionScreen from './editions/EditionScreen.jsx';
 import EditionSelectionScreen from './editions/EditionSelectionScreen.jsx';
+import CreationMethodScreen from './editions/CreationMethodScreen.jsx';
+import { createCharacterRecord, loadAll, saveAll } from './utils/storage.js';
+import { createEditionDefaultSheet } from './editions/registry.js';
 import SphereReference  from './screens/SphereReference.jsx';
 import SpellsRituals    from './screens/SpellsRituals.jsx';
 import OracleScreen     from './screens/OracleScreen.jsx';
@@ -87,35 +90,50 @@ export default function App() {
   const [openCharId,   setOpenCharId]   = useState(null);
   const [showCreator,  setShowCreator]  = useState(false);
   const [creationEditionId, setCreationEditionId] = useState(null);
+  const [creationMethod, setCreationMethod] = useState(null);
+  const [importRequest, setImportRequest] = useState(0);
 
   const handleOpenChar    = (id) => setOpenCharId(id);
   const handleCloseSheet  = ()   => setOpenCharId(null);
   const handleTabChange   = (tab) => setActiveTab(tab);
   const handleStartCreate = () => {
     setCreationEditionId(null);
+    setCreationMethod(null);
     setShowCreator(true);
+  };
+  const handleCreationMethod = (method) => {
+    if (method === 'import') {
+      setShowCreator(false);
+      setCreationMethod(null);
+      setImportRequest((request) => request + 1);
+      return;
+    }
+    setCreationMethod(method);
+  };
+  const handleEditionSelect = (editionId) => {
+    if (creationMethod === 'blank') {
+      const character = createCharacterRecord(createEditionDefaultSheet(editionId), { editionId });
+      const all = { ...loadAll(), [character.id]: character };
+      saveAll(all);
+      setShowCreator(false);
+      setCreationMethod(null);
+      setCreationEditionId(null);
+      setOpenCharId(character.id);
+      return;
+    }
+    setCreationEditionId(editionId);
   };
   const handleCreatorDone = (id) => {
     setCreationEditionId(null);
+    setCreationMethod(null);
     setShowCreator(false);
     setOpenCharId(id);
   };
   const handleCreatorCancel = () => {
     setCreationEditionId(null);
+    setCreationMethod(null);
     setShowCreator(false);
   };
-
-  if (showCreator) {
-    return (
-      <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: G.bg }}>
-        {creationEditionId ? (
-          <EditionScreen area="creation" editionId={creationEditionId} onDone={handleCreatorDone} onCancel={handleCreatorCancel} />
-        ) : (
-          <EditionSelectionScreen onSelect={setCreationEditionId} onCancel={handleCreatorCancel} />
-        )}
-      </div>
-    );
-  }
 
   if (openCharId) {
     return (
@@ -129,7 +147,7 @@ export default function App() {
     <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: G.bg, overflow: 'hidden' }}>
       <div style={{ flex: 1, overflow: 'hidden', position: 'relative', minHeight: 0 }}>
         <div style={{ position: 'absolute', inset: 0, display: activeTab === 'chars'     ? 'flex' : 'none', flexDirection: 'column', overflowY: 'auto' }}>
-          <CharacterList onOpen={handleOpenChar} onStartCreate={handleStartCreate} />
+          <CharacterList onOpen={handleOpenChar} onStartCreate={handleStartCreate} importRequest={importRequest} />
         </div>
         <div style={{ position: 'absolute', inset: 0, display: activeTab === 'spells'    ? 'flex' : 'none', flexDirection: 'column' }}>
           <SpellsRituals />
@@ -155,6 +173,21 @@ export default function App() {
       </div>
 
       <BottomNav active={activeTab} onChange={handleTabChange} />
+      {showCreator && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 200,
+          height: '100dvh', display: 'flex', flexDirection: 'column',
+          background: G.bg,
+        }}>
+          {creationEditionId ? (
+            <EditionScreen area="creation" editionId={creationEditionId} onDone={handleCreatorDone} onCancel={handleCreatorCancel} />
+          ) : creationMethod ? (
+            <EditionSelectionScreen onSelect={handleEditionSelect} onCancel={handleCreatorCancel} />
+          ) : (
+            <CreationMethodScreen onSelect={handleCreationMethod} onCancel={handleCreatorCancel} />
+          )}
+        </div>
+      )}
     </div>
   );
 }
