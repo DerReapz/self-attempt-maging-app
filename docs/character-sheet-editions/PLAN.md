@@ -21,8 +21,8 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 ## Phase 2 — Edition architecture
 - [x] 2.1 Define per-character edition metadata (stable `editionId`, reserved legacy fallback and separation from schema version).
 - [x] 2.2 Introduce per-character, edition-scoped sheet schema versioning (legacy default, future-version preservation and migration policy documented; the edition-specific migration registry/runner was added in Task 2.3).
-- [x] 2.3 Create an edition registry for schemas, rules, renderers, validation and import mappings (registry API and initial unconfirmed app profile implemented; legacy screen extraction/dispatch remains Task 2.4).
-- [ ] 2.4 Isolate the current sheet as the first supported edition module.
+- [x] 2.3 Create an edition registry for schemas, rules, renderers, validation and import mappings (registry API and initial unconfirmed app profile implemented).
+- [x] 2.4 Isolate the current sheet as the first supported edition module (defaults, rules, renderer and creator moved behind the profile; app dispatch and import paths wired through the registry; focused tests added, execution pending).
 
 ## Phase 3 — Creation and settings
 - [ ] 3.1 Add edition selection to character creation.
