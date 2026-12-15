@@ -1,6 +1,7 @@
 import { zip, unzip } from 'fflate';
 import { buildPDFBytes } from './pdfExport.js';
 import { normalizeCharacterRecord } from './storage.js';
+import { classifyPdfBytes } from './pdfClassification.js';
 
 function safeName(ch) {
   return (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_\- ]/gi, '_');
@@ -75,7 +76,15 @@ export async function exportAllAsPDFZip(chars) {
 // document keywords when the PDF was created.
 export async function importFromPDF(file) {
   const buffer = await file.arrayBuffer();
-  return extractFromPDFBytes(new Uint8Array(buffer));
+  const bytes = new Uint8Array(buffer);
+  const classification = classifyPdfBytes(bytes);
+  if (classification.kind === 'invalid' || classification.kind === 'invalid-backup') {
+    throw new Error(classification.reason);
+  }
+  if (classification.kind !== 'mage-backup') {
+    throw new Error(`${classification.reason} Only PDFs exported by the Mage Companion app can be re-imported at present.`);
+  }
+  return extractFromPDFBytes(bytes);
 }
 
 export function extractFromPDFBytes(bytes) {
