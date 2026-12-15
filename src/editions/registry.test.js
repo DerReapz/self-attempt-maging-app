@@ -26,7 +26,12 @@ test('registry starts with the current app sheet under an explicitly unconfirmed
   assert.match(edition.name, /edition unconfirmed/i);
   assert.equal(edition.publishedEdition, null);
   assert.equal(edition.status, 'legacy-current-profile');
-  assert.deepEqual(listEditions().map(({ id }) => id), [UNCONFIRMED_EDITION_ID]);
+  const choices = listEditions();
+  assert.deepEqual(choices.map(({ id }) => id), [UNCONFIRMED_EDITION_ID]);
+  assert.equal(choices[0].name, edition.name);
+  assert.equal(choices[0].description, edition.description);
+  assert.equal(choices[0].publishedEdition, null);
+  assert.equal(choices[0].creationId, edition.creation.id);
 });
 
 test('registry exposes schema, rules, creation flow, renderer and import mapping contracts', () => {
