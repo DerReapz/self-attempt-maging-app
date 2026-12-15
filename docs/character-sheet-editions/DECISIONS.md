@@ -61,13 +61,15 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 - The initial registered profile is `mage-ascension-unconfirmed`, displayed as the current app profile with its published rules edition explicitly unconfirmed. Its schema is version 1 and uses the existing `DEFAULT_SHEET` / `mergeSheet` implementation.
 - The profile's rules descriptor records the existing creator's pools, choices and costs. It is an inventory of current app behaviour, not a certified edition rules source.
 - Initial import adapters accept only app JSON backup records and the app-generated PDF `MAGE_DATA:` payload. General PDF ingestion remains Phase 4.
-- Renderer and creation-flow lazy loaders currently point to the legacy screens. Task 2.4 must extract the existing editor/creator logic and route through the registry.
+- The current profile owns its default sheet, rule catalogue, guided creator and character renderer under `src/editions/mage-ascension-unconfirmed/`. The previous `src/data/defaultSheet.js` and `src/screens/*` paths remain compatibility facades.
+- `App.jsx` dispatches creation/editor screens through `EditionScreen`, selecting the renderer from the character's `editionId` and blocking unsupported schema states before editing.
+- Blank creation obtains its default from the registry, while JSON/app-PDF/ZIP restore paths use the edition import mapper. General PDF extraction remains Phase 4.
 - Full API and initial-profile contract: `docs/character-sheet-editions/REGISTRY-CONTRACT.md`.
 
 ## Proposed architecture (pending Phase 2 design)
 - A canonical character record wrapper contains identity, timestamps, `editionId`, `schemaVersion` and the edition-specific sheet payload.
 - `editionId` and the edition-scoped serialized-payload `schemaVersion` are confirmed in Tasks 2.1 and 2.2 respectively.
-- The registry contract is now implemented. Task 2.4 will move the existing screen logic into the initial edition module and make registry dispatch operational.
+- The registry contract and initial module isolation/runtime dispatch are implemented in Tasks 2.3–2.4. Phase 3 adds player-facing edition selection and settings.
 - PDF processing should use deterministic/local extraction first. AI interpretation should be reserved for ambiguous/unrecognised layouts and fields.
 - Ordinary PDF text extraction and AcroForm field extraction are distinct paths. XFA and scanned/image-only PDFs should be detected and handled explicitly rather than silently misread.
 - Keep the current supported sheet as the first edition module until the actual rules edition is confirmed.
