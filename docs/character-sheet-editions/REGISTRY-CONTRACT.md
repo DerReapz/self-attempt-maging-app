@@ -70,3 +70,9 @@ Third-party ordinary PDFs, AcroForms, XFA forms and scanned PDFs are not mapped 
 ## Integration boundary
 
 Task 2.4 now makes the registry operational in the player application. `App.jsx` dispatches creation and editing through `EditionScreen`; the renderer is selected from each character's `editionId`, and non-current or unsupported schema states are blocked from editing. Blank creation obtains its default sheet through `createEditionDefaultSheet`; app JSON and app-generated PDF/ZIP restore paths use the edition import mapper. Legacy import paths remain available through re-exports. DM rendering and cross-device metadata persistence remain Phase 6 work. No Supabase schema change is made here.
+
+
+## Edition selection UI
+- Guided creation choices are sourced from `listEditions()`; UI code must not maintain a parallel hard-coded edition catalogue.
+- A selectable profile must expose the registry's creation loader.
+- The selector treats `publishedEdition: null` as unverified publication metadata and must not imply that the current app profile is a confirmed published edition.
