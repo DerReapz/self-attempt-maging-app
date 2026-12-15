@@ -5,6 +5,9 @@ import {
   normalizeCharacterRecord,
   createCharacterBackup,
   parseCharacterBackup,
+  UNCONFIRMED_EDITION_ID,
+  isValidEditionId,
+  resolveEditionId,
 } from './storage.js';
 
 test('createCharacterRecord creates the canonical wrapper', () => {
@@ -35,6 +38,7 @@ test('createCharacterRecord supplies an id and timestamps when omitted', () => {
   assert.ok(character.createdAt >= before && character.createdAt <= after);
   assert.equal(character.updatedAt, character.createdAt);
   assert.deepEqual(character.sheet, { identity: { name: 'New mage' } });
+  assert.equal(character.editionId, UNCONFIRMED_EDITION_ID);
 });
 
 test('normalizeCharacterRecord preserves a canonical wrapper and metadata', () => {
@@ -65,6 +69,7 @@ test('normalizeCharacterRecord wraps legacy raw sheet data without mutation', ()
   assert.equal(normalized.createdAt, 0);
   assert.equal(normalized.updatedAt, 0);
   assert.equal(normalized.sheet, legacySheet);
+  assert.equal(normalized.editionId, UNCONFIRMED_EDITION_ID);
   assert.equal(normalized.identity, undefined);
   assert.equal(legacySheet.identity.name, 'Legacy mage');
 });
@@ -93,6 +98,7 @@ test('versioned JSON backup round-trips multiple canonical and legacy characters
     'wrapped-id': { ...characters['wrapped-id'] },
     'legacy-id': {
       id: 'legacy-id', createdAt: 0, updatedAt: 0,
+      editionId: UNCONFIRMED_EDITION_ID,
       sheet: characters['legacy-id'],
     },
   });
@@ -178,4 +184,53 @@ test('JSON export excludes malformed local values but keeps recognised character
     () => createCharacterBackup({ 'bad-value': { unrelated: 'not a sheet' } }),
     /No valid characters to export/,
   );
+});
+
+
+test('edition IDs are stable slugs and invalid or missing values use the unconfirmed sentinel', () => {
+  assert.equal(UNCONFIRMED_EDITION_ID, 'mage-ascension-unconfirmed');
+  assert.equal(isValidEditionId('mage-ascension-20th-anniversary'), true);
+  assert.equal(isValidEditionId('mage-ascension-unconfirmed'), true);
+  assert.equal(isValidEditionId('Mage 2nd Edition'), false);
+  assert.equal(isValidEditionId(''), false);
+  assert.equal(isValidEditionId(null), false);
+  assert.equal(resolveEditionId('mage-ascension-20th-anniversary'), 'mage-ascension-20th-anniversary');
+  assert.equal(resolveEditionId(''), UNCONFIRMED_EDITION_ID);
+  assert.equal(resolveEditionId(null), UNCONFIRMED_EDITION_ID);
+});
+
+test('new characters receive the unconfirmed edition unless an explicit edition is supplied', () => {
+  const defaultCharacter = createCharacterRecord({ identity: { name: 'Unclassified' } });
+  const explicitCharacter = createCharacterRecord(
+    { identity: { name: 'Explicit edition' } },
+    { editionId: 'mage-ascension-20th-anniversary' },
+  );
+
+  assert.equal(defaultCharacter.editionId, UNCONFIRMED_EDITION_ID);
+  assert.equal(explicitCharacter.editionId, 'mage-ascension-20th-anniversary');
+});
+
+test('existing canonical wrappers without edition metadata receive a safe fallback', () => {
+  const source = {
+    id: 'older-wrapper',
+    createdAt: 10,
+    updatedAt: 20,
+    sheet: { identity: { name: 'Unclassified wrapper' } },
+  };
+
+  const normalized = normalizeCharacterRecord(source, 'older-wrapper');
+  assert.equal(normalized.editionId, UNCONFIRMED_EDITION_ID);
+  assert.equal(source.editionId, undefined);
+});
+
+test('an explicit unknown but valid edition ID is preserved without inferring a label', () => {
+  const source = {
+    id: 'future-edition-record',
+    editionId: 'mage-ascension-future-edition',
+    sheet: { customSchema: { value: 7 } },
+  };
+
+  const normalized = normalizeCharacterRecord(source, source.id);
+  assert.equal(normalized.editionId, 'mage-ascension-future-edition');
+  assert.deepEqual(normalized.sheet, source.sheet);
 });
