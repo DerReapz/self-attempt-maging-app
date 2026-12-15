@@ -1,6 +1,6 @@
 # Edition Registry Contract
 
-Status: implemented in Task 2.3 (2026-12-15).
+Status: registry contract implemented in Task 2.3; current profile extraction and runtime dispatch implemented in Task 2.4 (2026-12-15).
 
 ## Purpose
 
@@ -51,15 +51,15 @@ This is the app's existing sheet profile, not a claim that it corresponds to a p
 
 The rules descriptor records the current `CharacterCreator` implementation: tradition and affinity choices, archetypes/essences, attribute and ability lists, sphere/background choices, allocation pools, freebie costs and creation caps.
 
-These values are a snapshot of the existing app behaviour. They are not certified as a published-edition rules reference. Task 2.4 will move the working creator/editor logic behind the edition module so the registry becomes the source used by the app, rather than leaving equivalent values embedded in the legacy screen.
+These values are a snapshot of the existing app behaviour. They are not certified as a published-edition rules reference. The guided creator imports these values from `src/editions/mage-ascension-unconfirmed/rules.js`, and the registry exposes that same object as the profile's rules descriptor. Creation pools, caps and costs therefore have one edition-owned source of truth.
 
 ### Renderer and creation flow
 
-The registered lazy loaders currently point to the existing `CharacterSheet.jsx` and `CharacterCreator.jsx` screens. The descriptors are in place, but the screens still contain legacy inline edition-specific logic. Task 2.4 will isolate that implementation into the edition module and make the registry the dispatch point.
+The registered lazy loaders now point to `src/editions/mage-ascension-unconfirmed/CharacterSheet.jsx` and `src/editions/mage-ascension-unconfirmed/CharacterCreator.jsx`. The existing editor and guided creator have been moved into the profile directory. `src/data/defaultSheet.js` and the former `src/screens/*` paths remain compatibility facades. The defaults, renderer, creator and rules catalogue now sit behind the current edition module.
 
 ### Import mappings
 
-The initial profile maps only:
+The initial profile maps only, and the CharacterList import paths now dispatch through `mapImportedCharacterPayload`:
 - `app-json-backup-record`: an app character record or legacy raw sheet supplied by the existing Mage JSON backup path;
 - `mage-data-pdf-payload`: the app-generated PDF's embedded `MAGE_DATA:` character payload.
 
@@ -69,4 +69,4 @@ Third-party ordinary PDFs, AcroForms, XFA forms and scanned PDFs are not mapped 
 
 ## Integration boundary
 
-Task 2.3 establishes and tests the registry contract. It does not yet route the existing screens, character creation, PDF/JSON import buttons or DM rendering through the registry. That application-level extraction and dispatch work belongs to Task 2.4 and later phases. No Supabase schema change is made here.
+Task 2.4 now makes the registry operational in the player application. `App.jsx` dispatches creation and editing through `EditionScreen`; the renderer is selected from each character's `editionId`, and non-current or unsupported schema states are blocked from editing. Blank creation obtains its default sheet through `createEditionDefaultSheet`; app JSON and app-generated PDF/ZIP restore paths use the edition import mapper. Legacy import paths remain available through re-exports. DM rendering and cross-device metadata persistence remain Phase 6 work. No Supabase schema change is made here.
