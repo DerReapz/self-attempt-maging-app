@@ -1,7 +1,8 @@
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { loadAll, normalizeCharacterRecord } from '../utils/storage.js';
 import { UNCONFIRMED_EDITION_ID, resolveEditionId } from '../utils/editionMetadata.js';
 import { getEdition, getEditionSchemaStatus } from './registry.js';
+import CharacterEditionSettings from './CharacterEditionSettings.jsx';
 
 function UnsupportedEdition({ editionId, status, onBack, onCancel }) {
   const leave = onBack || onCancel;
@@ -45,6 +46,7 @@ function UnsupportedEdition({ editionId, status, onBack, onCancel }) {
 }
 
 export default function EditionScreen({ area, editionId, charId, ...props }) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const record = area === 'renderer' && charId
     ? normalizeCharacterRecord(loadAll()[charId], charId)
     : null;
@@ -68,6 +70,10 @@ export default function EditionScreen({ area, editionId, charId, ...props }) {
     [loader, componentReady],
   );
 
+  if (area === 'renderer' && settingsOpen) {
+    return <CharacterEditionSettings record={record} onBack={() => setSettingsOpen(false)} />;
+  }
+
   if (!edition || !Screen) {
     return (
       <UnsupportedEdition
@@ -90,7 +96,7 @@ export default function EditionScreen({ area, editionId, charId, ...props }) {
         fontFamily: 'Cinzel,serif', letterSpacing: '.16em', fontSize: 11,
       }}>LOADING EDITION…</div>
     }>
-      <Screen {...props} charId={charId} editionId={resolvedEditionId} />
+      <Screen {...props} charId={charId} editionId={resolvedEditionId} onEditionSettings={area === 'renderer' ? () => setSettingsOpen(true) : undefined} />
     </Suspense>
   );
 }
