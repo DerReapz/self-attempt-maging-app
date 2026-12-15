@@ -243,3 +243,22 @@ Date: 2026-12-15
 - No browser/device test or second-edition end-to-end selection test was run.
 - The selector is currently used for guided creation only. Blank Sheet and Import / Restore remain on their existing paths pending Task 3.2.
 - No local character data, Supabase schema, production data or DM application code was changed.
+
+
+## Task 3.2 — Unified character creation methods
+Date: 2026-12-15
+
+### Implemented
+- Added a common method chooser for guided creation, blank-sheet creation and Import / Restore.
+- Routed the roster's primary create action through the chooser and removed the separate blank/import entry buttons.
+- Guided and blank paths both use the registry-driven edition selector.
+- Blank creation uses the selected profile's registered default-sheet factory and stores the selected edition ID in the canonical wrapper.
+- Import / Restore uses the existing JSON, app-generated PDF and PDF ZIP import paths. The selected edition is not imposed on imported data; source metadata is retained and validated through the registry mapper.
+- Kept the roster component mounted while the chooser is displayed and trigger its existing importer through a request prop after the chooser closes.
+
+### Verification boundaries
+- Tests and build were **not executed**. No repository checkout/dependency runtime was available in this session.
+- Manual browser/device verification of all three methods is pending.
+- Round-trip checks for JSON, app-generated PDF and PDF ZIP remain pending in the full app runtime.
+- Third-party ordinary PDFs, AcroForms, XFA and scanned PDFs remain Phase 4.
+- No local character records, Supabase schema, production data or DM application code was changed.
