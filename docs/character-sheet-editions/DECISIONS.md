@@ -11,7 +11,14 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 6. The DM app must remain compatible with player characters and their edition identity.
 7. Development is split into small tasks with a durable checkpoint after each task.
 
-## Proposed architecture (pending Task 1.2/2.x design)
+## Confirmed storage contract (Task 1.2)
+- New local character records use the outer wrapper `{ id, createdAt, updatedAt, sheet }`.
+- `sheet` contains the ruleset-specific fields. Outer metadata is reserved for edition identity, schema version and provenance.
+- Creation flows use the shared `createCharacterRecord()` helper.
+- Legacy raw-sheet records are normalised for reading without a destructive bulk migration; the next editor save writes the canonical wrapper.
+- The storage-map key is authoritative for the local character ID when normalising a stored record.
+
+## Proposed architecture (pending Phase 2 design)
 - A canonical character record wrapper should contain identity, timestamps, edition metadata, schema version and the edition-specific sheet payload.
 - Suggested metadata names: `editionId` and `schemaVersion`.
 - The edition registry should own schema defaults, renderer, creation flow, validation and import mapping.
