@@ -36,6 +36,7 @@ test('player vault payload preserves the complete sheet and stable local ID', ()
     char_id: 'local-character-1',
     name: 'Test Adept',
     sheet,
+    created_at: new Date(100).toISOString(),
     client_updated_at: new Date(200).toISOString(),
     deleted_at: null,
   });
@@ -76,12 +77,13 @@ test('player vault mapper reconstructs a cloud-only character with a timestamp f
     char_id: 'cloud-character-1',
     name: 'Test Adept',
     sheet,
+    created_at: new Date(800).toISOString(),
     client_updated_at: new Date(900).toISOString(),
   };
 
   const restored = mapPlayerVaultRowToLocal(remote);
   assert.equal(restored.id, 'cloud-character-1');
-  assert.equal(restored.createdAt, 900);
+  assert.equal(restored.createdAt, 800);
   assert.equal(restored.updatedAt, 900);
   assert.deepEqual(restored.sheet, sheet);
 });
