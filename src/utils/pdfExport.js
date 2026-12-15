@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { normalizeCharacterRecord } from './storage.js';
 
 // ── HTML renderer (used for browser window.print path) ──────────────────────
 function boolTrack(arr) {
@@ -349,31 +350,35 @@ async function detectNative() {
 }
 
 // Returns raw PDF bytes (Uint8Array) without any side effects.
-export function buildPDFBytes(ch) {
+export function buildPDFBytes(character) {
+  const ch = normalizeCharacterRecord(character, character?.id);
+  if (!ch?.sheet) throw new Error('Cannot export a character without valid sheet data.');
   return buildPDFDoc(ch).output('uint8array');
 }
 
 // Download a single character as a PDF file in the browser.
-export async function exportCharAsPDF(ch) {
-  const safeName = (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_\- ]/gi, '_');
+export async function exportCharAsPDF(character) {
+  const ch = normalizeCharacterRecord(character, character?.id);
+  if (!ch?.sheet) throw new Error('Cannot export a character without valid sheet data.');
+  const safeName = (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_\\- ]/gi, '_');
   const isNative = await detectNative();
 
   if (isNative) {
     return exportToPDF(ch);
   }
 
+  // Use the same metadata-bearing PDF generator in the browser and on Android.
+  // The print-dialog route cannot reliably preserve the MAGE_DATA restore payload.
   const blob = new Blob([buildPDFDoc(ch).output('arraybuffer')], { type: 'application/pdf' });
   const filename = `${safeName}.pdf`;
 
-  // Try the user's chosen folder first (File System Access API)
   try {
     const { saveToDirHandle } = await import('./backupLocation.js');
     if (await saveToDirHandle(filename, blob)) return { method: 'pdf-dir-write' };
   } catch { /* fall through to download */ }
 
-  // Fall back to browser download
   const url = URL.createObjectURL(blob);
-  const a   = Object.assign(document.createElement('a'), { href: url, download: filename });
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -382,7 +387,9 @@ export async function exportCharAsPDF(ch) {
 }
 
 // ── Public entry point ─────────────────────────────────────────────────────
-export async function exportToPDF(ch) {
+export async function exportToPDF(character) {
+  const ch = normalizeCharacterRecord(character, character?.id);
+  if (!ch?.sheet) throw new Error('Cannot export a character without valid sheet data.');
   const safeName = (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_\- ]/gi, '_');
   const isNative = await detectNative();
 
