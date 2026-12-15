@@ -136,5 +136,7 @@ test('wrapped future-edition sheets pass through without current-edition key ass
     sheet: { attributes: { body: 2 }, customRules: { focus: ['one', 'two'] } },
   };
   const payload = buildSessionCharacterRow('session-future', 'player-future', futureRecord, 'future-char');
+  const vaultPayload = buildPlayerVaultRow('player-future', 'future-char', futureRecord);
   assert.deepEqual(payload.sheet, futureRecord.sheet);
+  assert.deepEqual(vaultPayload.sheet, futureRecord.sheet);
 });
