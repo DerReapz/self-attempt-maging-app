@@ -36,8 +36,18 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 - Leaving a session removes that player's shared `characters` row before deleting membership and clearing the local session binding. This does not delete the local character or its private-vault backup.
 - Phase 6 must extend both sync payloads and the database contract before outer edition metadata can be relied on across devices or in the DM dashboard.
 
+
+## Confirmed character edition metadata contract (Task 2.1)
+- Canonical local wrappers now use `editionId` as outer metadata: `{ id, createdAt, updatedAt, editionId, sheet }`.
+- Edition IDs are stable lowercase kebab-case machine identifiers. Their human-readable labels and rules behaviour will live in the edition registry, not on each character.
+- The reserved fallback is `mage-ascension-unconfirmed`. It identifies the current app's Mage: The Ascension sheet family while explicitly leaving the published rules edition unconfirmed. It must not be presented as a specific rules edition.
+- Missing/blank/invalid edition IDs resolve to the fallback. Valid explicit IDs, including IDs unknown to an older client, are preserved.
+- No edition is inferred from the sheet's field layout or field names.
+- `schemaVersion` is a separate concern describing serialized payload shape; it is defined in Task 2.2, not conflated with `editionId`.
+- Full contract: `docs/character-sheet-editions/METADATA-CONTRACT.md`.
+
 ## Proposed architecture (pending Phase 2 design)
-- A canonical character record wrapper should contain identity, timestamps, edition metadata, schema version and the edition-specific sheet payload.
+- A canonical character record wrapper contains identity, timestamps, `editionId` and the edition-specific sheet payload. Task 2.2 will add the independently managed `schemaVersion`.
 - Suggested metadata names: `editionId` and `schemaVersion`.
 - The edition registry should own schema defaults, renderer, creation flow, validation and import mapping.
 - PDF processing should use deterministic/local extraction first. AI interpretation should be reserved for ambiguous/unrecognised layouts and fields.
