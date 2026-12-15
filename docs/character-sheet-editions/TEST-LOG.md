@@ -254,7 +254,7 @@ Date: 2026-12-15
 - Guided and blank paths both use the registry-driven edition selector.
 - Blank creation uses the selected profile's registered default-sheet factory and stores the selected edition ID in the canonical wrapper.
 - Import / Restore uses the existing JSON, app-generated PDF and PDF ZIP import paths. The selected edition is not imposed on imported data; source metadata is retained and validated through the registry mapper.
-- Kept the roster component mounted while the chooser is displayed and trigger its existing importer through a request prop after the chooser closes.
+- Kept the roster component mounted while the chooser is displayed and exposed its existing importer through a ref. The chooser invokes the handler synchronously from the user click so browsers retain the user-activation context required for a file picker.
 
 ### Verification boundaries
 - Tests and build were **not executed**. No repository checkout/dependency runtime was available in this session.
