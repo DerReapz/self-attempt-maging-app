@@ -1,3 +1,4 @@
+import { m20Profile } from './mage-ascension-m20/profile.js';
 import { isValidEditionId } from '../utils/editionMetadata.js';
 import { isValidSchemaVersion } from '../utils/schemaVersion.js';
 import { MAGE_ASCENSION_UNCONFIRMED_EDITION } from './mageAscensionUnconfirmed.js';
@@ -240,6 +241,7 @@ export function mapImportedCharacterPayload(editionId, sourceType, payload) {
 }
 
 registerEdition(MAGE_ASCENSION_UNCONFIRMED_EDITION);
+registerEdition(m20Profile);
 
 // External PDFs produce review evidence, never a restorable character.
 export function mapPdfDraft(editionId, source) {

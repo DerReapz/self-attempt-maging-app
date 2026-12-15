@@ -20,7 +20,7 @@ function example() {
   return d;
 }
 
-test('distinct M20 starting traits are isolated and the unfinished profile is not selectable', () => {
+test('distinct M20 starting traits are isolated and the M20 profile is selectable', () => {
   const d = startM20Allocation();
   assert.equal(d.attributes.social.Appearance, 1);
   assert.equal(d.attributes.mental.Perception, 1);
@@ -30,7 +30,7 @@ test('distinct M20 starting traits are isolated and the unfinished profile is no
   assert.deepEqual(Object.values(d.abilities).map(row => Object.keys(row).length), [11,11,11]);
   d.attributes.social.Appearance = 5;
   assert.equal(startM20Allocation().attributes.social.Appearance, 1);
-  assert.equal(listEditions().some(row => row.id === 'mage-ascension-m20'), false);
+  assert.equal(listEditions().some(row => row.id === 'mage-ascension-m20'), true);
 });
 
 test('budgets are independent, include free starting dots and reject unsupported traits', () => {

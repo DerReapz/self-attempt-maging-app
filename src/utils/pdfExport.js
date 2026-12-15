@@ -1,3 +1,4 @@
+import { M20_ID } from '../editions/mage-ascension-m20/schema.js';
 import { jsPDF } from 'jspdf';
 import { normalizeCharacterRecord } from './storage.js';
 
@@ -148,7 +149,9 @@ function buildPDFDoc(ch) {
       keywords: 'MAGE_DATA:' + chToBase64(ch),
       creator:  'Mage Companion',
     });
-  } catch { /* non-critical */ }
+  } catch (error) {
+    throw new Error('Unable to embed character backup.', { cause: error });
+  }
 
   const colW = (PAGE_W - 2*M - 16) / 3;
   let y = M;
@@ -185,6 +188,34 @@ function buildPDFDoc(ch) {
   doc.setDrawColor(201, 168, 76); doc.setLineWidth(0.8);
   doc.line(M, y, PAGE_W - M, y);
   y += 10;
+
+  if (ch.editionId === M20_ID) {
+    title('20th Anniversary Edition');
+    const write = (value, path) => {
+      if (value && typeof value === 'object') {
+        for (const [k, child] of Object.entries(value)) write(child, [...path, k]);
+        return;
+      }
+      if (value === '' || value == null) return;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(40, 32, 16);
+      const lines = doc.splitTextToSize(path.join(' / ') + ': ' + String(value), PAGE_W - 2*M - 4);
+      for (const line of lines) {
+        ensure(14);
+        doc.text(line, M, y + 9);
+        y += 13;
+      }
+    };
+    for (const [key, value] of Object.entries(s)) {
+      if (value && typeof value === 'object') {
+        ensure(34);
+        title(key);
+        for (const [part, child] of Object.entries(value)) write(child, [part]);
+      } else write(value, [key]);
+    }
+    return doc;
+  }
 
   // Identity meta (2 columns)
   doc.setFontSize(8.5);

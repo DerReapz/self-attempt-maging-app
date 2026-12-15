@@ -9,7 +9,7 @@
 
 ## Next development target
 
-The user selected **Mage: The Ascension 20th Anniversary Edition (M20)** as the first published conversion destination. The current profile remains unconfirmed. The supplied core EPUB was used for an initial isolated creation module. See [the source audit](M20-RULES.md) for verified rules and gaps. No reviewed field mapping exists. M20 is planned, not selectable. Continue the schema and creation work with verified rules. The [final M20 task](PLAN.md#final-m20-task--resolve-ocr-gaps-on-pages-249-and-253) covers the sheet and cost table OCR issues. No page images are needed for the current work.
+The user selected **Mage: The Ascension 20th Anniversary Edition (M20)** as the first published conversion destination. The current profile remains unconfirmed. The supplied core EPUB informed a registered M20 profile. See [the source audit](M20-RULES.md) for verified rules and gaps. No reviewed field mapping exists. M20 is selectable for creation and review. Continue the schema and creation work with verified rules. The [final M20 task](PLAN.md#final-m20-task--resolve-ocr-gaps-on-pages-249-and-253) covers the sheet and cost table OCR issues. No page images are needed for the current work.
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -438,3 +438,6 @@ Date: 2026-12-15
 
 ## M20 schema and guided allocation
 Implemented an isolated v1 schema and standard guided ledger. Registration and UI are next. Optional systems and OCR work remain separate.
+
+## M20 profile integration
+M20 is selectable for blank, guided and external PDF creation. The editor uses explicit saves and flushes before returning or opening settings. App JSON, PDF and ZIP restore use the M20 schema. The DM app retains its read-only fallback for M20.

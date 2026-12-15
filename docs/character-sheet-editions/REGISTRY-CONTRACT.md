@@ -110,3 +110,6 @@ Draft review contains unknown, missing and ambiguous evidence plus parser warnin
 
 ## Conversion preview (5.4)
 A source profile may declare conversions[targetId] with sourceVersion, targetVersion and a deterministic convert(sheet) function returning { sheet, losses }. The converter must report every omission in losses, an array of descriptions. The registry cannot infer semantic loss. Use only reviewed converters pinned to current source and target versions. No production pair is defined.
+
+## M20 v1
+The second registered profile is mage-ascension-m20. Explicit M20 backup wrappers restore through its own schema. New guided sheets use a separate allocation ledger, while blank, restored and experienced sheets use structural validation. See M20-RULES.md for supported scope. The DM app currently displays M20 as original read-only data.

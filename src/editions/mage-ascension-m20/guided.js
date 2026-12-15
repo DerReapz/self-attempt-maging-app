@@ -45,8 +45,10 @@ const known = (row, key) => Object.hasOwn(row, key);
 // edited by this function, even when the final validation fails.
 export function evaluateCreation(base, purchases) {
   const sheet = normalizeM20(base);
-  const errors = allocationErrors(sheet, affinities[sheet.identity.affiliation]);
-  if (Object.keys(purchases).some(k => !known(newPurchases(), k))) errors.push('freebies.unknown');
+  const group = sheet.identity.affiliation;
+  const errors = allocationErrors(sheet, known(affinities, group) ? affinities[group] : []);
+  const template = newPurchases();
+  if (Object.keys(purchases).some(k => !known(template, k))) errors.push('freebies.unknown');
   if (!sheet.identity.name.trim()) errors.push('identity.name');
   const costs = { ability: 0, ordinaryBackground: 0, sphere: 0, arete: sheet.arete - 1,
     willpower: purchases.willpower, quintessenceBundleOfFour: purchases.bundles };

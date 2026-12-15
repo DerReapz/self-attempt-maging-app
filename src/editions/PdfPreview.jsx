@@ -64,8 +64,8 @@ export default function PdfPreview({ filename, source, editionId, onCancel, onDo
           <option value="">Sheet default</option><option value="true">Yes</option><option value="false">No</option>
         </select> : type === 'number' ? <input {...props} inputMode="text" placeholder="Sheet default" /> :
           <textarea {...props} rows={input.length > 36 || input.includes('\n') ? 4 : 1} placeholder="Sheet default" />}
-        {issue && <div role="alert">{issue.min == null ? 'Enter a whole number.' :
-          `Enter a whole number from ${issue.min} to ${issue.max}.`}</div>}
+        {issue && <div role="alert">{issue.message ?? (issue.min == null ? 'Enter a whole number.' :
+          `Enter a whole number from ${issue.min} to ${issue.max}.`)}</div>}
         {changed && <button className="undo" onClick={() => update(null)}>Undo edit</button>}
       </div>
     </div>;

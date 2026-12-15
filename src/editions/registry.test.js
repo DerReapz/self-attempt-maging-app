@@ -28,7 +28,7 @@ test('registry starts with the current app sheet under an explicitly unconfirmed
   assert.equal(edition.publishedEdition, null);
   assert.equal(edition.status, 'legacy-current-profile');
   const choices = listEditions();
-  assert.deepEqual(choices.map(({ id }) => id), [UNCONFIRMED_EDITION_ID]);
+  assert.deepEqual(choices.map(({ id }) => id), [UNCONFIRMED_EDITION_ID, 'mage-ascension-m20']);
   assert.equal(choices[0].name, edition.name);
   assert.equal(choices[0].description, edition.description);
   assert.equal(choices[0].publishedEdition, null);
