@@ -3,12 +3,29 @@ import { normalizeCharacterRecord } from '../utils/storage.js';
 const isRecordObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
+const SHEET_KEYS = [
+  'identity', 'physical', 'social', 'mental', 'physSkills', 'socSkills',
+  'mentSkills', 'spheres', 'arete', 'quint', 'health', 'willpower',
+  'chronicleTenets', 'touchstones', 'tradTenets', 'powerBonus', 'areteReroll',
+  'paradox', 'backgrounds', 'merits', 'flaws', 'noHaven', 'havenRating',
+  'havenName', 'havenRows', 'havenMerits', 'havenFlaws', 'havenLocation',
+  'havenDescription', 'gearCarried', 'equipmentOwned', 'vehicles', 'xpTotal',
+  'xpSpent', 'weapons', 'trueAge', 'apparentAge', 'dob', 'awakening',
+  'appearance', 'distFeatures', 'history', 'possessions', 'notes',
+];
+
+const isSheetObject = (value) =>
+  isRecordObject(value) && (
+    Object.keys(value).length === 0 ||
+    SHEET_KEYS.some((key) => Object.prototype.hasOwnProperty.call(value, key))
+  );
+
 // The current player_characters table intentionally stores sheet JSON plus a
 // client update timestamp. Outer character metadata is not part of this DB
 // contract yet; the original local ID is the stable cloud key.
 export function buildPlayerVaultRow(playerId, characterId, source) {
   const character = normalizeCharacterRecord(source, characterId);
-  if (!character?.sheet || !isRecordObject(character.sheet)) return null;
+  if (!character?.sheet || !isSheetObject(character.sheet)) return null;
 
   return {
     player_id: playerId,
@@ -24,7 +41,7 @@ export function buildPlayerVaultRow(playerId, characterId, source) {
 // has no client_created_at or metadata column, so on a new device createdAt
 // can only be approximated from the remote update timestamp.
 export function mapPlayerVaultRowToLocal(row, existingRecord = null) {
-  if (!row?.char_id || !isRecordObject(row.sheet)) return null;
+  if (!row?.char_id || !isSheetObject(row.sheet)) return null;
 
   const existing = normalizeCharacterRecord(existingRecord, row.char_id);
   const remoteUpdatedAt = row.client_updated_at
