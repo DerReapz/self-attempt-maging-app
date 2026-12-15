@@ -12,6 +12,7 @@ The canonical local character wrapper is:
   createdAt: 0,
   updatedAt: 0,
   editionId: "mage-ascension-unconfirmed",
+  schemaVersion: 1,
   sheet: {
     // Edition-specific character data.
   }
@@ -45,13 +46,27 @@ No rules edition is inferred from attributes, skills, spheres, tracks, field nam
 
 When edition selection is implemented in Phase 3, the selected registry ID will replace the fallback for characters created under a confirmed edition. Existing fallback records will remain unclassified until the user or a verified migration explicitly identifies their edition.
 
-## Separation from schema version
+## Schema version contract (Task 2.2)
 
 `editionId` answers: "Which rules edition/profile does this character use?"
 
 `schemaVersion` answers: "Which serialized data shape/version is this sheet payload encoded with?"
 
-They are independent. A given edition may evolve through multiple schema versions, and two editions may share some fields without being the same edition. The `schemaVersion` field and migration rules are intentionally defined in Task 2.2.
+They are independent. A given edition may evolve through multiple schema versions, and two editions may share some fields without being the same edition.
+
+- Location: outer character wrapper, next to `editionId`; it versions the serialized `sheet` payload, not the wrapper itself.
+- Type: positive safe integer (`Number.isSafeInteger(value) && value >= 1`).
+- Scope: interpreted within the selected `editionId`; version 2 for one edition need not have the same shape as version 2 for another.
+- Default: `1`, the legacy/bootstrap baseline for records that predate explicit schema metadata. It is not a declaration that every future edition will use the same current schema.
+- Missing or invalid values: resolve to `1` during normalisation. A raw legacy sheet's own similarly named field remains sheet data and is not promoted to wrapper metadata.
+- Future versions: valid explicit versions are preserved even when higher than the current client's known version. Older clients must not clamp them to a locally supported value or rewrite them to version 1.
+- Backup format: the JSON envelope's top-level `version` continues to describe the backup container format. It is independent of each character's `schemaVersion`.
+
+### Migration policy
+
+Migrations are edition-specific and must be registered against an exact `editionId` and source version. They should be deterministic, explicit, sequential and non-destructive: apply a migration only when the exact next step is available; never guess a conversion, silently downgrade, or discard unknown fields. Preserve the original payload until a migration has succeeded and the migrated record has been safely saved.
+
+Task 2.2 introduces and persists the version field and its validation/default rules. The edition registry (Task 2.3) will own each edition's supported/current version and migration functions. The player/DM editing paths must later prevent an older client from writing over an unsupported future schema; that guard is not claimed complete by this metadata task.
 
 ## Normalisation and persistence
 
@@ -65,6 +80,6 @@ They are independent. A given edition may evolve through multiple schema version
 ## Deferred decisions
 
 - Confirm the exact published rules edition represented by the current sheet.
-- Define the schema version default and migration policy (Task 2.2).
+- Define per-edition supported/current schema versions and register migration functions in the edition registry (Task 2.3).
 - Define labels, descriptions, capabilities and renderers in the edition registry (Task 2.3).
 - Define how unsupported edition IDs are presented in the player and DM applications.
