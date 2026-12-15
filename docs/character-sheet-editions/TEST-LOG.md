@@ -189,8 +189,8 @@ Date: 2026-12-15
 - Normalisation of partial sheets while preserving unknown fields.
 - Structural validation and non-mutation.
 - Unknown edition handling and schema compatibility states.
-- No-op migration safety, refusal of future versions/downgrades/newer targets.
-- App JSON/PDF payload mapping, legacy fallback handling, edition mismatch, future-schema and unsupported-source rejection.
+- No-op migration safety, sequential multi-step migrations, refusal of future versions/downgrades/newer targets.
+- App JSON/PDF payload mapping, legacy fallback handling, malformed-section rejection, edition mismatch, future-schema and unsupported-source rejection.
 
 ### Verification boundaries
 - The focused registry tests were **added but not executed** in this environment. There is no local repository checkout available and the container cannot resolve `raw.githubusercontent.com`; no passing result is claimed.
