@@ -16,7 +16,7 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 - [x] 1.1 Audit character storage and persistence paths (audit complete; findings in STATUS.md).
 - [x] 1.2 Repair character creation storage so all creation paths produce one canonical record shape.
 - [x] 1.3 Repair and cover existing character compatibility: local records, JSON, PDF and ZIP backups (PDF/ZIP runtime tests remain to be run in the full dependency environment).
-- [ ] 1.4 Check player vault and DM session synchronisation.
+- [x] 1.4 Audit and harden player vault and DM session synchronisation (payload round-trip tests added; live Supabase checks remain pending).
 
 ## Phase 2 — Edition architecture
 - [ ] 2.1 Define per-character edition metadata.
