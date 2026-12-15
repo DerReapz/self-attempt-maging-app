@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **3.2 — Unify guided, blank-sheet and import/restore creation methods**
-- Status: **Implementation complete: the roster opens a common method chooser; guided and blank creation then select an edition; blank creation uses the selected edition's default sheet; app JSON/PDF/ZIP restore is launched from the same chooser and preserves the edition metadata in each backup. Tests/build and device validation remain pending.**
+- Current task: **3.3 — Edition-specific wizard integration and rules-driven validation**
+- Status: **Implementation complete: the registered Mage creator continues to use the edition-owned rules catalogue; guided and blank creation now normalize and validate the resulting sheet through the selected edition schema before saving and stamp its current schema version. Import/restore already follows the same registry normalization and validation contract. Automated tests/build and device validation remain pending.**
 - Working branch: `feature/character-sheet-editions-foundation`
 - Base branch: `main`
-- Next task: **3.3 — Complete edition-specific wizard integration and rules-driven validation across creation methods**
+- Next task: **3.4 — Add per-character edition settings and guarded edition changes**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -346,3 +346,22 @@ No production database schema, Supabase rows, or user localStorage was changed. 
 ### Verification
 - Source changes and this checkpoint are committed to the feature branch.
 - No tests or build were executed in this session; no passing result is claimed. Browser/device interaction, JSON/PDF/ZIP restore round trips and blank-sheet creation remain pending in a runnable app environment.
+
+
+## Task 3.3 — Edition-specific wizard integration and rules-driven validation
+Date: 2026-12-15
+
+### Implemented
+- Confirmed the registered Mage creation profile and guided creator share the same edition-owned `MAGE_CREATION_RULES` object. The creator's pools, initial ratings, choices, caps, track lengths and freebie costs remain sourced from that profile rather than a second rules table.
+- Added `prepareEditionSheet(editionId, sheet)` to the registry as the shared creation gate. It resolves the selected profile, normalizes through its schema, validates the normalized result and returns the profile's current schema version.
+- Routed blank-sheet creation through the shared gate before creating its canonical record.
+- Routed guided wizard completion through the same gate before saving. Validation failure throws before local storage is changed.
+- Confirmed the existing JSON/PDF payload import mapper already normalizes and validates imported data and rejects unknown editions, unsupported sources and non-current schema versions. It does not silently assign a newly selected edition to restored data.
+- Added focused registry tests for successful preparation/default completion and rejection of malformed sheets.
+
+### Verification boundaries
+- Tests and build were **not executed**. The GitHub-connected workflow does not provide a local dependency runtime in this session; no passing result is claimed.
+- Browser/device checks of guided, blank and import/restore flows remain pending.
+- The current Mage profile validator remains a structural sheet-payload validator, not a complete tabletop rules adjudicator. Its creation UI allocation limits and costs are driven by the profile's rules object; a full rules legality engine is not claimed.
+- Third-party PDF extraction remains Phase 4. Supabase and DM edition metadata remain Phase 6.
+- No local character data, Supabase schema, production data or DM application code was changed.
