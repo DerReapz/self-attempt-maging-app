@@ -106,6 +106,7 @@ test('versioned JSON backup round-trips multiple canonical and legacy characters
     'legacy-id': {
       id: 'legacy-id', createdAt: 0, updatedAt: 0,
       editionId: UNCONFIRMED_EDITION_ID,
+      schemaVersion: DEFAULT_SCHEMA_VERSION,
       sheet: characters['legacy-id'],
     },
   });
