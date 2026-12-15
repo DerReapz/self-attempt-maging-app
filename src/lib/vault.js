@@ -15,7 +15,7 @@
 // user delete a character locally and recover it from the cloud later.
 
 import { supabase, isConfigured } from './supabase.js';
-import { loadAll, saveAll, subscribe } from '../utils/storage.js';
+import { loadAll, saveAll, subscribe, normalizeCharacterRecord } from '../utils/storage.js';
 
 const PUSH_DEBOUNCE_MS = 700;
 
@@ -120,12 +120,14 @@ function rowToLocal(row) {
 }
 
 function liveRow(uid, id, ch) {
+  const character = normalizeCharacterRecord(ch, id);
+  const sheet = character?.sheet || {};
   return {
     player_id:         uid,
     char_id:           id,
-    name:              ch?.sheet?.identity?.name || 'Unnamed Mage',
-    sheet:             ch?.sheet || {},
-    client_updated_at: new Date(ch?.updatedAt || Date.now()).toISOString(),
+    name:              sheet?.identity?.name || 'Unnamed Mage',
+    sheet,
+    client_updated_at: new Date(character?.updatedAt || Date.now()).toISOString(),
     deleted_at:        null,
   };
 }
