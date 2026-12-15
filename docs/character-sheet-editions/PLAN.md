@@ -26,7 +26,7 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 
 ## Phase 3 — Creation and settings
 - [x] 3.1 Add a registry-driven edition selector at the guided character-creation entry point (selected `editionId` is passed to the registered creator and persisted on the new character; publication uncertainty is labelled).
-- [ ] 3.2 Unify guided, blank-sheet and PDF-import routes under a creation-method flow.
+- [x] 3.2 Unify guided creation, blank-sheet creation and app-backup import/restore behind a common creation-method flow (new characters select an edition; restored records retain their embedded edition metadata).
 - [ ] 3.3 Complete edition-specific wizard integration and rules-driven validation across creation methods.
 - [ ] 3.4 Add per-character edition settings and guarded edition changes.
 
