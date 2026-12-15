@@ -123,9 +123,11 @@ async function pushBatch() {
   try {
     for (const [id, ch] of batch) {
       if (ch == null) continue; // never tombstone — the cloud is a backup
+      const payload = buildPlayerVaultRow(userId, id, ch);
+      if (!payload) continue;
       const { error } = await supabase
         .from('player_characters')
-        .upsert(buildPlayerVaultRow(userId, id, ch), { onConflict: 'player_id,char_id' });
+        .upsert(payload, { onConflict: 'player_id,char_id' });
       if (error) throw error;
       lastCloudLiveIds.add(id);
     }
