@@ -289,3 +289,7 @@ Date: 2026-12-15
 ## Task 4.1 — Partial checkpoint
 - Added three focused classification tests covering backup candidates, malformed markers, form hints, encrypted hints and parser-derived page inventories.
 - Tests and build not executed. Actual document parsing, real PDF fixtures, compressed/encrypted PDFs and browser/Android verification remain pending.
+
+## Baseline at 76d3396 and repairs
+- Windows, Node 24.15.0, npm 11.12.1. npm ci succeeded with a workspace cache. Initial npm test reported 58 passes and two failures including a syntax error preventing the backup suite loading. Correcting both filename expressions and the stale validation assertion exposed three PDF/ZIP failures from unsupported uint8array output. After repair npm test passed 63/63.
+- npm run build failed during esbuild config discovery on a sandbox-denied parent directory. Production build passed using Vite build({ ...config, configFile: false }) with vite.config.js imported directly, with chunk size and mixed import warnings.

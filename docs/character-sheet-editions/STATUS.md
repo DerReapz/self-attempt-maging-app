@@ -381,3 +381,6 @@ Date: 2026-12-15
 - Single PDF restore now checks provisional classification before existing backup extraction. External PDFs remain blocked; ZIP restore unchanged.
 - Raw markers are not definitive; compressed objects and page content require a real parser. No parser dependency or OCR implementation added. Task remains open.
 - Tests added but not executed; full build and device verification pending.
+
+## Baseline repairs before parser integration
+- Restored PDF and ZIP byte generation and fixed invalid export filename expressions. All 63 existing tests now pass, superseding earlier pending unit checks.

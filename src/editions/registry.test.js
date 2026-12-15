@@ -97,7 +97,7 @@ test('shared preparation normalizes and validates a new sheet at the current edi
 test('shared preparation rejects malformed sheets instead of saving them', () => {
   assert.throws(
     () => prepareEditionSheet(UNCONFIRMED_EDITION_ID, { identity: 'invalid' }),
-    /failed edition validation/,
+    /Invalid sheet field types: identity/,
   );
 });
 

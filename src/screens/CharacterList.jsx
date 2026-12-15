@@ -179,7 +179,7 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef }
 
   const handleExportSingleJson = async (ch) => {
     try {
-      const safeName = (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_\\- ]/gi, '_');
+      const safeName = (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_ -]/gi, '_');
       const uri = await exportCharsToJson({ [ch.id]: ch }, `${safeName}.json`);
       toast2(uri ? `Saved to ${uri}` : 'Character JSON exported ✓', 4000);
     } catch (e) {

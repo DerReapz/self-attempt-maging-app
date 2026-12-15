@@ -122,3 +122,6 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 - Use gpt-fork for subsequent player development, retaining the original branch as a checkpoint.
 - Treat raw PDF markers as provisional only. Real parser inspection must identify forms and page content; no text alone does not prove a scanned document.
 - Keep external PDF persistence blocked until extraction, mapping and review are available. Preserve existing backup validation.
+
+## Baseline repairs
+- Wrap jsPDF arraybuffer output in Uint8Array. Keep the early structural rejection of malformed identity and assert its specific error. Omit the unverified publication edition from exported PDF subjects.

@@ -143,7 +143,7 @@ function buildPDFDoc(ch) {
   try {
     doc.setProperties({
       title:    `Mage: The Ascension — ${id.name || 'Character Sheet'}`,
-      subject:  'Mage: The Ascension 2nd Edition Character Sheet',
+      subject:  'Mage: The Ascension Character Sheet',
       author:   'Mage Companion App',
       keywords: 'MAGE_DATA:' + chToBase64(ch),
       creator:  'Mage Companion',
@@ -353,14 +353,14 @@ async function detectNative() {
 export function buildPDFBytes(character) {
   const ch = normalizeCharacterRecord(character, character?.id);
   if (!ch?.sheet) throw new Error('Cannot export a character without valid sheet data.');
-  return buildPDFDoc(ch).output('uint8array');
+  return new Uint8Array(buildPDFDoc(ch).output('arraybuffer'));
 }
 
 // Download a single character as a PDF file in the browser.
 export async function exportCharAsPDF(character) {
   const ch = normalizeCharacterRecord(character, character?.id);
   if (!ch?.sheet) throw new Error('Cannot export a character without valid sheet data.');
-  const safeName = (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_\\- ]/gi, '_');
+  const safeName = (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_ -]/gi, '_');
   const isNative = await detectNative();
 
   if (isNative) {
