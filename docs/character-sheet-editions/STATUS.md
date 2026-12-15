@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **6.2 — Supabase metadata migration**
-- Status: **Implemented and tested. 25 of 27 tasks complete.**
+- Current task: **6.3 — Edition-aware DM dashboard**
+- Status: **Implemented and tested. 26 of 27 tasks complete.**
 - Working branch: `gpt-fork`
 - Base branch: `main`
-- Next task: **6.3 — Make the DM dashboard edition-aware**
+- Next task: **6.4 — Run cross-application regression tests**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -424,3 +424,6 @@ Date: 2026-12-15
 
 ## Task 6.2 — Supabase metadata migration
 - DM gpt-fork ddb8ffc contains migration 012 and matching schema.sql. Not deployed. New columns are nullable and no rows were backfilled.
+
+## Task 6.3 — Edition-aware DM dashboard
+- DM gpt-fork f7f1e4e displays edition and schema, preserves metadata on session JSON export and presents incompatible data read-only without merging defaults.

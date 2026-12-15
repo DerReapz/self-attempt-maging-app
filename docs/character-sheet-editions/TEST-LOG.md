@@ -334,3 +334,6 @@ Date: 2026-12-15
 
 ## Task 6.2 — Supabase metadata migration
 - Executed migration twice against isolated PGlite tables with legacy JSON. Verified retained data and nulls, accepted maximum safe version and rejected invalid slugs, zero and excessive versions. DM build and 84 player tests passed. No live RLS, realtime or deployment verification.
+
+## Task 6.3 — Edition-aware DM dashboard
+- DM node --test passed 3/3, npm run build passed. Covered legacy, unknown, future, malformed data and backup query fallback. No authenticated session or realtime test.

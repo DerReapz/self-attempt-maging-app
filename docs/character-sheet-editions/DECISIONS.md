@@ -166,3 +166,6 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 
 ## Task 6.2 — Supabase metadata migration
 - Add edition_id and schema_version to both tables, source_char_id to characters only. Enforce slug and safe integer ranges for non-null values. Migration leaves existing keys, policies and raw sheets untouched. Apply before enabling any nonlegacy profiles.
+
+## Task 6.3 — Edition-aware DM dashboard
+- Legacy rows use the unconfirmed v1 profile. Unknown profiles, unsupported schema versions and incompatible structures bypass profile-specific summaries and rendering. Export only the selected session fields, with a legacy column fallback.
