@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { Track, DamageTrack, Dots, Divider, Field, SkillRow, FreeRow, Lines, TArea, SphereBlock, Toast } from '../components/SharedUI.jsx';
-import { loadAll, saveAll } from '../utils/storage.js';
+import { loadAll, saveAll, normalizeCharacterRecord } from '../utils/storage.js';
 import { mergeSheet } from '../data/defaultSheet.js';
 import { exportToPDF } from '../utils/pdfExport.js';
 
@@ -21,7 +21,8 @@ export default function CharacterSheet({ charId, onBack }) {
   const isFirstLoad  = useRef(true);
 
   useEffect(() => {
-    const ch = loadAll()[charId] || null;
+    const stored = loadAll()[charId] || null;
+    const ch = normalizeCharacterRecord(stored, charId);
     charRef.current = ch;
     setSheet(mergeSheet(ch?.sheet ?? null));
   }, [charId]);
