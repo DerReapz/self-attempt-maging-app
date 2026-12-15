@@ -1,5 +1,5 @@
 import { DEFAULT_SHEET, mergeSheet } from '../data/defaultSheet.js';
-import { UNCONFIRMED_EDITION_ID, isValidEditionId, resolveEditionId } from '../utils/editionMetadata.js';
+import { UNCONFIRMED_EDITION_ID, resolveEditionId } from '../utils/editionMetadata.js';
 import {
   DEFAULT_SCHEMA_VERSION,
   isValidSchemaVersion,
