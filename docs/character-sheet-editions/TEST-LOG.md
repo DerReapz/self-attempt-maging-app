@@ -209,7 +209,7 @@ Date: 2026-12-15
 - Moved the existing `CharacterCreator.jsx` and `CharacterSheet.jsx` implementations into the edition module.
 - Retained the former `src/data/defaultSheet.js` and `src/screens/*` module paths as compatibility re-exports.
 - Added `EditionScreen.jsx`; `App.jsx` now dispatches creation and editing through the registry.
-- Added renderer schema compatibility gating. Unknown edition IDs, invalid schema metadata, migration-required records and future schema versions do not enter the editor.
+- Added renderer schema compatibility gating. Unknown edition IDs, valid future schema versions and schema versions requiring migration do not enter the editor. Missing or invalid schema-version values use the legacy version-1 fallback; malformed records that cannot be normalised are not opened.
 - Blank character creation now gets its default sheet through `createEditionDefaultSheet()`.
 - JSON backup, app-generated PDF and PDF ZIP restore paths in `CharacterList.jsx` now use the profile's `mapImportedCharacterPayload()` adapter.
 
