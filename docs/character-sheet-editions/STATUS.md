@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **1.4 — Player vault and DM session synchronisation**
-- Status: **Code-level audit and hardening complete; 8 sync-payload tests passed in an isolated Node run. Live Supabase/RLS and full app builds remain unverified.**
+- Current task: **2.1 — Define per-character edition metadata**
+- Status: **Metadata contract implemented; 4 standalone edition-identity tests passed. Existing storage and sync test suites have additional assertions committed but were not rerun as full suites in this runtime.**
 - Working branch: `feature/character-sheet-editions-foundation`
 - Base branch: `main`
-- Next task: **2.1 — Define per-character edition metadata**
+- Next task: **2.2 — Introduce character sheet schema versioning**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -108,7 +108,7 @@
 - Actual production Supabase schema may have migrations or live changes not represented by the checked-in schema file.
 - Existing user localStorage records were not available for inspection.
 - Nested schema equivalence and full player/DM renderer compatibility have not been exhaustively tested.
-- The precise edition represented by the current wizard/default sheet must be confirmed before naming its edition ID.
+- The precise published edition represented by the current wizard/default sheet remains unconfirmed. The reserved fallback `mage-ascension-unconfirmed` records that uncertainty and is not a published-edition assertion.
 - Scanned PDFs and XFA forms are outside the current importer and need separate implementation/design.
 
 ## Task 1.2 implementation checkpoint
@@ -197,4 +197,28 @@ No production database schema, Supabase rows, or user localStorage was changed. 
 - The tests cover full nested sheet preservation, stable local IDs, same-device outer-metadata retention, persisted creation/update timestamps, fallback for old vault rows without `created_at`, raw-sheet DM payload shape, legacy raw-sheet inputs, malformed-input rejection and future wrapped sheet shapes.
 - The full player app `npm test`, Vite build, and live Supabase push/pull/realtime/RLS tests were not run in this environment. No production data or database schema was changed.
 - The DM view's current-sheet compatibility was inspected in `SessionDetailScreen.jsx` and `CharacterSheetView.jsx`; a browser-level DM render test remains pending.
+
+
+## Task 2.1 implementation checkpoint
+
+### Confirmed metadata contract
+- Canonical local record wrapper: `{ id, createdAt, updatedAt, editionId, sheet }`.
+- `editionId` is a stable lowercase kebab-case machine ID. It is not a display label and does not carry renderer/rules configuration.
+- `mage-ascension-unconfirmed` is the reserved fallback for the current sheet until its exact published rules edition is confirmed. It must not be labelled as a specific published edition.
+- Missing, blank or invalid edition IDs resolve to the fallback. Valid explicit IDs, including IDs unknown to an older client, are retained.
+- Edition identity is never inferred from sheet fields.
+- `schemaVersion` is independent of `editionId` and remains Task 2.2 scope.
+
+### Changes committed on `feature/character-sheet-editions-foundation`
+- Added `src/utils/editionMetadata.js` with the sentinel ID, kebab-case validation and fallback resolver.
+- Updated `src/utils/storage.js`: new records receive the fallback unless given an explicit valid edition ID; legacy raw sheets and older wrappers are normalised with the fallback without mutating their source. Existing valid IDs are preserved.
+- Updated `src/lib/characterSyncPayloads.js`: a cloud-only vault restore now gives the new local wrapper the fallback; an existing local edition ID is retained on same-device merge.
+- Added `src/utils/editionMetadata.test.js` and extended the storage and sync mapping test files.
+- Added `docs/character-sheet-editions/METADATA-CONTRACT.md` as the detailed reference for the field contract and deferred questions.
+
+### Tests and verification
+- Standalone edition metadata unit tests: **4 passed, 0 failed** using Node's built-in test runner against the new pure metadata module.
+- Storage-helper and sync-mapper assertions for fallback/default behaviour have been committed but the complete test suites were not rerun in this environment.
+- Full player app `npm test`, Vite build, browser/Android checks and live Supabase checks remain unverified.
+- No Supabase schema migration or production data change was made. The current cloud payload limitation recorded in Task 1.4 remains for Phase 6.
 
