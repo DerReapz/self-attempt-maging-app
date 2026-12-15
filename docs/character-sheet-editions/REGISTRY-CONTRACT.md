@@ -97,3 +97,7 @@ Task 2.4 now makes the registry operational in the player application. `App.jsx`
 Guided and blank creation both call `prepareEditionSheet()` before `createCharacterRecord()` and `saveAll()`. The selected edition therefore controls normalization, validation and the schema version stamped on the new record. The current import mapper follows the same normalization/validation contract after checking source and schema compatibility. Future-version records are rejected for import/editing rather than downgraded.
 
 The Mage guided creator reads its creation catalogues and numerical creation parameters from the edition module's `rules.js`. The registered profile exposes the same `MAGE_CREATION_RULES` object, so the creator and registry do not maintain separate values. The current validator checks required payload structure and field types; it is not a full rules legality engine.
+
+
+## Task 3.4 — Settings eligibility
+`src/editions/editionSettings.js` exposes `getCharacterEditionSettings(record)` and `getEditionChangeStatus(record, targetEditionId)`. Both are read-only. No cross-edition conversion is authorized by the current implementation. The renderer receives an optional `onEditionSettings` callback; it must flush pending changes before invoking it. Phase 5 will introduce explicit conversion and review.
