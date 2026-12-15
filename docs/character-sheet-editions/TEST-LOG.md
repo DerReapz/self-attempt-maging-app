@@ -221,7 +221,7 @@ Date: 2026-12-15
 ### Verification boundaries
 - The focused registry suite, full `npm test`, Vite build and browser/Android UI tests were **not executed** in this environment. GitHub source access was available for editing, but no repository checkout/test runtime was available in the container.
 - End-to-end JSON/PDF/ZIP restore and blocked-future-schema UI behaviour remain to be verified in a working app runtime.
-- Player-facing edition selection remains Phase 3; the current guided/blank creation flows still use the explicitly unconfirmed profile until Task 3.1.
+- At the Task 2.4 checkpoint, player-facing edition selection had not yet been added. Task 3.1 subsequently added a registry-driven selector to guided creation; blank-sheet and import paths remain on their prior flows pending Task 3.2.
 - Third-party ordinary PDFs, AcroForms, XFA and scanned PDFs remain Phase 4. DM dashboard and Supabase edition metadata support remain Phase 6.
 - No local character data, Supabase schema, production data or DM repository was modified.
 
