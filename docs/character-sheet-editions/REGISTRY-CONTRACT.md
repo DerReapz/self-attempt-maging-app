@@ -85,3 +85,7 @@ Task 2.4 now makes the registry operational in the player application. `App.jsx`
 - Blank creation must call `createEditionDefaultSheet(editionId)` and persist that same ID on the canonical character wrapper.
 - Import / Restore must use the source record's edition metadata and the edition's import mapper; it must not substitute the edition currently selected for a new character.
 - Current PDF restore support is limited to the app's embedded `MAGE_DATA:` payload. General third-party PDF ingestion is a separate Phase 4 concern.
+
+
+## Import picker activation
+- The creation-method chooser must invoke the existing import handler synchronously from the user's Import / Restore click. Do not defer the file input click to a state-driven effect, because browsers may block file pickers when user activation has expired.
