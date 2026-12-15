@@ -163,7 +163,7 @@ No production database schema, Supabase rows, or user localStorage was changed. 
 - Third-party PDFs are still not general-importable; this is deliberately left for Phase 4.
 
 ### Tests and verification
-- Eleven storage/JSON tests passed in an isolated Node test run against the branch's storage-helper implementation.
+- Twelve storage/JSON tests passed in an isolated Node test run against the branch's storage-helper implementation.
 - Four PDF/ZIP regression tests were added, covering PDF round-trip, legacy-sheet PDF export, ZIP restore with unsupported-file reporting, and explicit rejection of third-party PDFs. They were not executed here because `jspdf`, `fflate` and the Vite/project dependencies are not installed in the available runtime.
 - Full repository `npm test`, Vite build, browser/Android testing and a live export/restore exercise remain pending.
 - GitHub Actions reported no push-triggered workflow run for this commit; the repository workflow available in prior inspection is manually dispatched.
