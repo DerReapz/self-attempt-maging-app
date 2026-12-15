@@ -1,0 +1,55 @@
+# Character Sheet Editions — Development Plan
+
+## Scope
+Add per-character edition selection, guided creation by edition, PDF ingestion (ordinary and form-fillable PDFs), import review, conversion safeguards, and compatibility with the DM application.
+
+## Working rules
+- Work in small, independently verifiable tasks.
+- Inspect dependencies before editing.
+- Keep each task's scope narrow.
+- Run relevant tests/builds after implementation.
+- Do not merge to main without review.
+- Update STATUS.md, DECISIONS.md, and TEST-LOG.md at each checkpoint.
+- Preserve backward compatibility with existing character records unless a migration is explicitly planned and tested.
+
+## Phase 1 — Stabilise existing character storage
+- [x] 1.1 Audit character storage and persistence paths (audit complete; findings in STATUS.md).
+- [ ] 1.2 Repair character creation storage so all creation paths produce one canonical record shape.
+- [ ] 1.3 Check existing character compatibility: local records, JSON, PDF and ZIP backups.
+- [ ] 1.4 Check player vault and DM session synchronisation.
+
+## Phase 2 — Edition architecture
+- [ ] 2.1 Define per-character edition metadata.
+- [ ] 2.2 Introduce schema versioning.
+- [ ] 2.3 Create an edition registry for schemas, rules, renderers, validation and import mappings.
+- [ ] 2.4 Isolate the current sheet as the first supported edition module.
+
+## Phase 3 — Creation and settings
+- [ ] 3.1 Add edition selection to character creation.
+- [ ] 3.2 Add guided, blank and PDF-import creation methods.
+- [ ] 3.3 Connect the selected edition to its creation wizard.
+- [ ] 3.4 Add per-character edition settings and guarded edition changes.
+
+## Phase 4 — PDF ingestion
+- [ ] 4.1 Detect ordinary PDFs, AcroForms, XFA forms and image-only/scanned PDFs.
+- [ ] 4.2 Extract standard AcroForm fields and values.
+- [ ] 4.3 Extract ordinary PDF text and useful positional information.
+- [ ] 4.4 Map extracted values into the selected edition schema.
+- [ ] 4.5 Flag unknown, missing and ambiguous fields.
+- [ ] 4.6 Validate mapped values against edition rules.
+
+## Phase 5 — Import review and conversion
+- [ ] 5.1 Build an import preview.
+- [ ] 5.2 Allow manual correction before saving.
+- [ ] 5.3 Create an interactive character from confirmed import data.
+- [ ] 5.4 Add explicit edition conversion.
+- [ ] 5.5 Preserve source data and require confirmation for lossy conversion.
+
+## Phase 6 — Player/DM integration
+- [ ] 6.1 Preserve edition metadata in player synchronisation.
+- [ ] 6.2 Update Supabase data contract where needed.
+- [ ] 6.3 Make DM dashboard edition-aware.
+- [ ] 6.4 Run cross-application regression tests.
+
+## Initial implementation target
+Keep the existing Mage: The Ascension sheet behaviour as the first supported edition while its exact publication edition/rules profile is confirmed. Do not infer edition identity solely from the current field layout.
