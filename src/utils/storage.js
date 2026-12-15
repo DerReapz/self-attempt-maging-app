@@ -79,6 +79,12 @@ export const CHARACTER_BACKUP_VERSION = 1;
 const SHEET_KEYS = [
   'identity', 'physical', 'social', 'mental', 'physSkills', 'socSkills',
   'mentSkills', 'spheres', 'arete', 'quint', 'health', 'willpower',
+  'chronicleTenets', 'touchstones', 'tradTenets', 'powerBonus', 'areteReroll',
+  'paradox', 'backgrounds', 'merits', 'flaws', 'noHaven', 'havenRating',
+  'havenName', 'havenRows', 'havenMerits', 'havenFlaws', 'havenLocation',
+  'havenDescription', 'gearCarried', 'equipmentOwned', 'vehicles', 'xpTotal',
+  'xpSpent', 'weapons', 'trueAge', 'apparentAge', 'dob', 'awakening',
+  'appearance', 'distFeatures', 'history', 'possessions', 'notes',
 ];
 
 const isCharacterSheet = (value) =>
