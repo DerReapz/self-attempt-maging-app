@@ -375,7 +375,7 @@ function Step2({ wiz, setWiz }) {
     <div>
       <SectionHead>Attributes</SectionHead>
       <div style={{ fontSize: 12, color: G.muted, marginBottom: 10, fontStyle: 'italic' }}>
-        Assign priorities, then distribute bonus dots. All attributes start at 1.
+        Assign priorities, then distribute bonus dots. All attributes start at {CREATION.startingDotsPerAttribute}.
       </div>
       <div style={{ fontSize: 12, color: G.textDim, marginBottom: 12 }}>
         Pools: <strong style={{ color: G.gold }}>{ATTR_POOLS.join(' / ')}</strong> bonus dots for Primary / Secondary / Tertiary
