@@ -41,7 +41,7 @@
 - New exports use a versioned `mage-character-backup` JSON envelope with a `characters` map.
 - Whole-library export writes all valid local records; the per-character JSON action writes a one-entry backup using the same format.
 - Import recognises the new envelope, the former unversioned whole-library map, and direct single-character wrapper/raw-sheet JSON.
-- Legacy raw-sheet records are normalised into the canonical wrapper for export and restore.
+- Legacy raw-sheet records are normalised into the canonical wrapper for export and restore. Historical wrapper records with `sheet: null` are preserved as empty sheets for default-sheet initialisation.
 - Unsupported backup format/version and malformed character data produce explicit errors.
 
 ### F4 — PDF export/import is an app-specific backup format, not general PDF ingestion (partially resolved in Task 1.3)
@@ -163,7 +163,7 @@ No production database schema, Supabase rows, or user localStorage was changed. 
 - Third-party PDFs are still not general-importable; this is deliberately left for Phase 4.
 
 ### Tests and verification
-- Ten storage/JSON tests passed in an isolated Node test run against the branch's storage-helper implementation.
+- Eleven storage/JSON tests passed in an isolated Node test run against the branch's storage-helper implementation.
 - Four PDF/ZIP regression tests were added, covering PDF round-trip, legacy-sheet PDF export, ZIP restore with unsupported-file reporting, and explicit rejection of third-party PDFs. They were not executed here because `jspdf`, `fflate` and the Vite/project dependencies are not installed in the available runtime.
 - Full repository `npm test`, Vite build, browser/Android testing and a live export/restore exercise remain pending.
 - GitHub Actions reported no push-triggered workflow run for this commit; the repository workflow available in prior inspection is manually dispatched.
