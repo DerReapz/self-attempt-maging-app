@@ -23,6 +23,52 @@ export const saveAll = (data) => {
 export const newId = () =>
   Math.random().toString(36).slice(2) + Date.now().toString(36);
 
+// Character records use one wrapper shape throughout the app:
+// { id, createdAt, updatedAt, sheet }.
+// Keep this helper here so creation, display and sync paths share one contract.
+const isRecordObject = (value) =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+export const createCharacterRecord = (sheet, metadata = {}) => {
+  const now = Date.now();
+  const {
+    id,
+    createdAt,
+    updatedAt,
+    ...rest
+  } = metadata;
+
+  return {
+    ...rest,
+    id: id || newId(),
+    createdAt: Number.isFinite(createdAt) ? createdAt : now,
+    updatedAt: Number.isFinite(updatedAt) ? updatedAt : now,
+    sheet: isRecordObject(sheet) ? sheet : null,
+  };
+};
+
+// Older guided-creation builds stored the sheet object directly in mage_chars.
+// Read those legacy records as wrapped characters without mutating the source.
+// The storage-map key is authoritative for the local character id.
+export const normalizeCharacterRecord = (record, fallbackId) => {
+  if (!isRecordObject(record)) return null;
+
+  const hasWrapper = Object.prototype.hasOwnProperty.call(record, 'sheet');
+  const sheet = hasWrapper ? record.sheet : record;
+  const createdAt = Number.isFinite(record.createdAt)
+    ? record.createdAt
+    : Number.isFinite(record.updatedAt) ? record.updatedAt : 0;
+  const updatedAt = Number.isFinite(record.updatedAt) ? record.updatedAt : createdAt;
+
+  return {
+    ...(hasWrapper ? record : {}),
+    id: fallbackId || record.id || newId(),
+    createdAt,
+    updatedAt,
+    sheet: isRecordObject(sheet) ? sheet : null,
+  };
+};
+
 export const exportCharsToJson = async () => {
   const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem').catch(() => null) || {};
   const data = loadAll();
