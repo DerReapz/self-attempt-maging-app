@@ -22,7 +22,7 @@ Date: 2026-12-15
 - Confirmed cloud vault and DM session sync currently transfer raw sheet data, not outer metadata.
 - Player/DM default sheet top-level keys matched in the comparison performed; nested equivalence not fully verified.
 
-### Required tests for Task 1.2
+### Task 1.2 test scope (implementation complete; runtime checks pending)
 - Guided-created character opens with all entered values intact.
 - Blank-created character initialises to the current default sheet and saves in canonical wrapper format.
 - Editing then reloading preserves every sheet field and timestamps.
