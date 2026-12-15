@@ -131,3 +131,18 @@ test('JSON importer rejects unknown versions, malformed collections and non-char
   assert.throws(() => parseCharacterBackup({ characters: [] }), /recognised character records/);
   assert.throws(() => parseCharacterBackup({ 'bad-record': { id: 'bad-record' } }), /recognised character records/);
 });
+
+
+test('single-character JSON backup can be imported as one character', () => {
+  const backup = createCharacterBackup({
+    'single-backup-id': {
+      id: 'single-backup-id',
+      createdAt: 21,
+      updatedAt: 22,
+      sheet: { identity: { name: 'Single backup' } },
+    },
+  });
+  const restored = parseCharacterBackup(backup);
+  assert.deepEqual(Object.keys(restored), ['single-backup-id']);
+  assert.equal(restored['single-backup-id'].sheet.identity.name, 'Single backup');
+});
