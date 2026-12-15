@@ -46,7 +46,7 @@
 
 ### F4 — PDF export/import is an app-specific backup format, not general PDF ingestion (partially resolved in Task 1.3)
 - App-generated PDFs carry a `MAGE_DATA:` base64 payload in PDF metadata, and the importer restores that payload.
-- Browser/PWA single-character PDF export now uses the same metadata-bearing PDF generator as Android. The previous browser print-dialog route could not reliably preserve restore metadata.
+- Browser/PWA PDF export from both the roster and open character editor now uses the same metadata-bearing PDF generator as Android. The previous browser print-dialog route could not reliably preserve restore metadata; PDFs created through that older route still lack the restore payload and must be re-exported from the local character record.
 - PDF and ZIP export paths normalise legacy raw-sheet records before rendering, including scheduled cloud PDF backups.
 - ZIP restore recovers supported app-generated PDFs and reports skipped PDFs.
 - Ordinary third-party PDFs, AcroForms, XFA forms and scanned PDFs are still outside the importer. Unsupported PDFs are rejected clearly; general PDF ingestion remains Phase 4.
