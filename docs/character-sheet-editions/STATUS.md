@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **1.1 — Audit character storage**
-- Status: **Audit complete; no application code changed**
+- Current task: **1.2 — Repair character creation storage**
+- Status: **Complete; canonical creation record and legacy read compatibility added**
 - Working branch: `feature/character-sheet-editions-foundation`
 - Base branch: `main`
-- Next task: **1.2 — Repair character creation storage**
+- Next task: **1.3 — Check existing character compatibility**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -105,5 +105,41 @@
 - The precise edition represented by the current wizard/default sheet must be confirmed before naming its edition ID.
 - Scanned PDFs and XFA forms are outside the current importer and need separate implementation/design.
 
-## No changes made
-No application source, database schema, migrations, or production data were changed during Task 1.1.
+## Task 1.2 implementation checkpoint
+
+### Canonical record contract
+All newly created characters now use:
+```js
+{
+  id: "local-character-id",
+  createdAt: 0,
+  updatedAt: 0,
+  sheet: { /* character sheet fields */ }
+}
+```
+Creation helpers preserve additional outer metadata so future edition identifiers and schema versions can be added without changing the wrapper contract.
+
+### Changes committed on `feature/character-sheet-editions-foundation`
+- `src/utils/storage.js`: added `createCharacterRecord()` and `normalizeCharacterRecord()`.
+- `src/screens/CharacterCreator.jsx`: guided creation now stores a wrapped character record.
+- `src/screens/CharacterList.jsx`: blank creation now stores a fully initialised default sheet in the wrapper; roster, PDF ZIP backup and export preparation normalise legacy records.
+- `src/screens/CharacterSheet.jsx`: opening a legacy raw-sheet record now wraps it before editing, rather than treating it as an empty sheet.
+- `src/screens/DMSyncSection.jsx`: legacy characters remain selectable for session linking.
+- `src/lib/vault.js`: vault uploads unwrap legacy sheet content correctly.
+- `src/lib/dmSync.js`: DM uploads unwrap legacy sheet content correctly.
+- `package.json` and `src/utils/storage.test.js`: added the Node built-in test runner and five record-helper tests.
+
+### Tests and verification
+- Five storage-helper unit tests passed in an isolated Node test run against the updated storage helper implementation.
+- The complete repository `npm test` and Vite production build were not run in this environment because a working repository checkout/dependency install was unavailable.
+- JSX and cross-application runtime behaviour still require a full CI/build and device/browser pass.
+
+### Compatibility behaviour
+- Legacy records stored as raw sheet objects are read as canonical wrappers without mutating the original object.
+- They are persisted in canonical form when next saved through the character editor.
+- Existing wrapper records retain their sheet and additional metadata.
+- No destructive bulk migration of localStorage or Supabase data was performed.
+- The JSON interchange mismatch and general third-party PDF import remain Task 1.3 / Phase 4 scope, not Task 1.2.
+
+## No production migration performed
+No production database schema, Supabase rows, or user localStorage was changed. Code updates are isolated to the feature branch.
