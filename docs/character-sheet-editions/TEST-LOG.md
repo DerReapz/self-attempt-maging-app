@@ -37,11 +37,13 @@ Date: 2026-12-15
 - Confirm unsupported third-party PDF is reported clearly, not partially imported.
 - Existing records with missing fields remain readable.
 
-### Required tests for Task 1.4
-- Player vault push/pull/restore retains all required character fields.
-- DM session sync retains sheet values and, after edition metadata is introduced, edition identity.
-- DM view renders legacy characters without failure.
-- One-character-per-player-per-session constraint is understood and accepted or redesigned.
+### Task 1.4 regression coverage checklist (implementation added; results below)
+- Player vault payload preserves nested sheet values, stable IDs and creation/update timestamps.
+- Player vault restore retains existing local metadata and supports older cloud rows without `created_at`.
+- DM sync sends the raw sheet shape expected by the DM renderer.
+- Legacy raw-sheet records and wrapped future-edition sheet shapes are handled.
+- Invalid legacy raw objects are not sent to cloud tables.
+- Leaving a session removes the shared DM character row before removing membership.
 
 ## Task 1.2 — Character creation storage repair
 Date: 2026-12-15
@@ -87,4 +89,38 @@ Date: 2026-12-15
 - Existing user localStorage data was not available for a real-device restore test.
 - Importing a backup with a character ID already present replaces the local record with that ID; no production/local data was modified during this task.
 - Task 1.4 remains focused on player vault and DM-session synchronisation.
+
+
+
+## Task 1.4 — Player vault and DM session synchronisation
+Date: 2026-12-15
+
+### Inspected
+- Player private-vault implementation in `src/lib/vault.js`.
+- Player-to-DM session synchronisation and link storage in `src/lib/dmSync.js`.
+- Player session binding and leave UI in `src/screens/DMSyncSection.jsx`.
+- Cloud restore UI in `src/components/CloudVaultModal.jsx`.
+- DM schema and migrations, including `supabase/migrations/005_player_vault.sql`.
+- DM session character listing and sheet rendering in `src/screens/SessionDetailScreen.jsx` and `src/screens/CharacterSheetView.jsx`.
+
+### Implemented
+- Extracted the pure vault and DM row mappers into `src/lib/characterSyncPayloads.js`.
+- Updated the private vault push, pull, realtime merge and single-character restore paths to use the shared mapping helpers.
+- Vault upserts now persist the local character creation timestamp in the existing `created_at` column, alongside `client_updated_at`.
+- Same-device cloud merges retain local outer metadata while applying the newer remote sheet. New-device restore still cannot reconstruct outer metadata that the database does not store.
+- Updated DM sync to send the raw sheet object, matching the DM app's current `mergeSheet(character.sheet)` contract.
+- Fixed `leaveSession()` to delete the player's shared DM-visible character row before deleting session membership and clearing the local link. The local character and player-vault backup remain intact.
+- Added eight focused sync-mapper tests.
+
+### Test results
+- Sync payload tests: **8 passed, 0 failed** in an isolated Node test run against copied branch source and test files.
+- Full player-app `npm test` and Vite build: **not run**; project dependencies are not installed in the available runtime.
+- Live Supabase push/pull/realtime/RLS tests: **not run**; no production database was modified.
+- DM browser-render test: pending; the current raw-sheet contract was checked against the DM view code.
+
+### Confirmed data-model behaviour
+- Player private vault: one row per `(player_id, char_id)`, storing each local character's sheet separately.
+- DM session share: one row per `(session_id, player_id)`, matching the player's single selected local character per session. The same player may be in multiple sessions and may own multiple private characters.
+- Leaving a session deletes only the DM-shared row and membership; it does not delete the player's local character or private-vault backup.
+- Edition metadata outside the raw sheet is not carried through the current cloud schemas. Phase 6 sync/schema tasks must address this before edition identity and schema version are relied on across devices or in the DM dashboard.
 
