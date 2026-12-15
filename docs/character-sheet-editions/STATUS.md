@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **3.3 — Edition-specific wizard integration and rules-driven validation**
-- Status: **Implementation complete: the registered Mage creator continues to use the edition-owned rules catalogue; guided and blank creation now normalize and validate the resulting sheet through the selected edition schema before saving and stamp its current schema version. Import/restore already follows the same registry normalization and validation contract. Automated tests/build and device validation remain pending.**
+- Current task: **3.4 — Per-character edition settings and guarded edition changes**
+- Status: **Settings and non-mutating eligibility guards implemented; actual conversion intentionally unavailable until Phase 5. Automated and device verification pending.**
 - Working branch: `feature/character-sheet-editions-foundation`
 - Base branch: `main`
-- Next task: **3.4 — Add per-character edition settings and guarded edition changes**
+- Next task: **4.1 — Detect ordinary PDFs, AcroForms, XFA forms and image-only/scanned PDFs**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -365,3 +365,11 @@ Date: 2026-12-15
 - The current Mage profile validator remains a structural sheet-payload validator, not a complete tabletop rules adjudicator. Its creation UI allocation limits and costs are driven by the profile's rules object; a full rules legality engine is not claimed.
 - Third-party PDF extraction remains Phase 4. Supabase and DM edition metadata remain Phase 6.
 - No local character data, Supabase schema, production data or DM application code was changed.
+
+
+## Task 3.4 — Per-character edition settings
+- Added a character edition settings screen reachable from the current sheet editor. Pending edits are flushed before leaving the editor; returning reloads the stored character.
+- Displays registered profile, edition ID, schema version/status, publication uncertainty and alternative registered editions.
+- Pure eligibility helper blocks same-edition, unknown target, unknown source, non-current schema and absent reviewed converters. No relabeling, conversion or metadata write is performed by settings.
+- Only one production edition is registered. Actual conversion and source preservation/review remain Phase 5.
+- Tests added but not executed; full build and device checks pending. No DM or database changes.
