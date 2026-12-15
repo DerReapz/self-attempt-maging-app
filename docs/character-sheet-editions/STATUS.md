@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **2.3 — Create the edition registry**
-- Status: **Registry API and initial unconfirmed Mage app-profile definition implemented; focused tests added but not executed in this environment. Full app tests/build and screen dispatch integration remain pending.**
+- Current task: **2.4 — Isolate the current sheet as the first supported edition module**
+- Status: **Implemented: defaults, rule catalogue, guided creator and renderer are edition-owned; app screen dispatch, blank creation and JSON/PDF import flows use the registry. Focused tests have been added but not executed; full app tests/build and device validation remain pending.**
 - Working branch: `feature/character-sheet-editions-foundation`
 - Base branch: `main`
-- Next task: **2.4 — Isolate the current sheet as the first supported edition module**
+- Next task: **3.1 — Add edition selection to character creation**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -276,3 +276,29 @@ No production database schema, Supabase rows, or user localStorage was changed. 
 - Added 15 focused tests for registration, duplicate rejection, initial profile metadata, rules descriptor, default sheet isolation, normalisation/unknown-field retention, structural validation, unknown editions, schema compatibility, sequential migration behaviour and app backup/PDF import mapping/rejection.
 - Tests and Vite build were **not executed**: the available container has no repository checkout and cannot resolve `raw.githubusercontent.com` to retrieve the branch. This is an environment limitation, not a passing test result.
 - No character records, Supabase schemas or production data were changed.
+
+
+## Task 2.4 implementation checkpoint
+
+### Edition module extraction
+- Created `src/editions/mage-ascension-unconfirmed/` as the first implementation module.
+- Moved the existing `DEFAULT_SHEET` and `mergeSheet` implementation into its `defaultSheet.js`.
+- Extracted guided-creation catalogues and mechanics into `rules.js`. The same `MAGE_CREATION_RULES` object is exposed through the registry profile and consumed by the guided creator for pools, rating caps, starting values, track sizes, background/sphere limits, freebie points and costs.
+- Moved `CharacterCreator.jsx` and `CharacterSheet.jsx` into the edition directory.
+- Preserved `src/data/defaultSheet.js`, `src/screens/CharacterCreator.jsx` and `src/screens/CharacterSheet.jsx` as compatibility re-exports. Other existing imports therefore keep their previous module paths.
+
+### Runtime dispatch and import wiring
+- Updated the registered profile lazy loaders to point at the edition-owned editor and creator modules.
+- Added `src/editions/EditionScreen.jsx`. It resolves the character's `editionId`, loads the matching registered renderer/creation flow, and checks schema compatibility before opening a character.
+- Updated `src/App.jsx` to route creator and editor rendering through `EditionScreen`.
+- Updated blank-sheet creation to request the default payload from `createEditionDefaultSheet()` instead of importing a global sheet default.
+- Updated JSON backup, app-generated PDF and PDF ZIP restoration in `CharacterList.jsx` to run through `mapImportedCharacterPayload()`. Import mapping now validates the target profile and retains unknown sheet fields before saving.
+- Unsupported edition IDs, future schema versions, migration-required records and invalid schema metadata are blocked from editing with an explanatory screen; their stored payload is not rewritten by this dispatch layer.
+
+### Tests and verification
+- Extended `src/editions/registry.test.js` to check that the old default-sheet import path is a compatibility facade over the edition module and that the creator's rule catalogue is the exact object exposed by the registered profile.
+- The existing registry suite also covers profile registration, default sheet isolation, rule metadata, schema validation/compatibility, sequential migrations, and import mapping/rejection.
+- Tests were **not executed** in this environment. The GitHub connector can inspect and commit source files, but no repository checkout or build runtime is available here; the container also cannot resolve `raw.githubusercontent.com`.
+- Full `npm test`, Vite build, runtime UI test, Android/browser checks and end-to-end import round trips remain pending.
+- No local character records, Supabase schema, DM repository or production data were changed. Edition metadata persistence in cloud remains Phase 6.
+
