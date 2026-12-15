@@ -132,6 +132,25 @@ export function validateEditionSheet(editionId, sheet) {
   return edition.schema.validateSheet(sheet);
 }
 
+// Shared gate for every newly-created sheet: normalize through its edition,
+// validate the normalized result, and stamp the current schema version.
+// This does not migrate or downgrade existing/future-version records.
+export function prepareEditionSheet(editionId, sheet) {
+  const edition = requireEdition(editionId);
+  const normalized = normalizeEditionSheet(editionId, sheet);
+  const validation = validateEditionSheet(editionId, normalized);
+  if (!validation.valid) {
+    const error = new Error(`Character sheet failed edition validation: ${validation.errors.join('; ')}`);
+    error.validation = validation;
+    throw error;
+  }
+  return {
+    sheet: normalized,
+    schemaVersion: edition.schema.currentVersion,
+    validation,
+  };
+}
+
 export function migrateEditionSheet(editionId, sheet, fromVersion, targetVersion = null) {
   const edition = requireEdition(editionId);
   const target = targetVersion === null ? edition.schema.currentVersion : targetVersion;
