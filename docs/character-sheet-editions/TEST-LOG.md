@@ -148,3 +148,24 @@ Date: 2026-12-15
 - Edition metadata is local and backup-preserved for now. Supabase vault and DM session contracts still need the Phase 6 metadata extension for reliable cross-device and DM propagation.
 - No database migration or production data change was made.
 
+
+
+## Task 2.2 — Edition-scoped character sheet schema versioning
+Date: 2026-12-15
+
+### Implemented
+- Added `src/utils/schemaVersion.js` with a bootstrap/legacy default of `1`, positive-safe-integer validation and a resolver that preserves all valid explicit versions, including higher versions unknown to an older client.
+- Added `schemaVersion` to the canonical local wrapper beside `editionId`. It versions the serialized `sheet` payload within that edition, not the wrapper or the JSON backup envelope.
+- Updated record creation and non-mutating normalisation. Old wrappers and raw legacy sheets receive version 1; a similarly named field inside a raw sheet remains payload data.
+- Updated vault restore mapping: same-device merges preserve the local version; cloud-only restores default to version 1 because the current Supabase table does not store outer metadata.
+- Documented the edition-specific, sequential, explicit and non-destructive migration policy. The registry and migration functions remain Task 2.3 work.
+
+### Test coverage
+- Added four standalone tests in `src/utils/schemaVersion.test.js` for the default, positive safe integers, invalid values and preservation of future versions.
+- Extended `src/utils/storage.test.js` to cover canonical/default values, normalisation, JSON backup metadata, explicit versions and raw-sheet isolation.
+- Extended `src/lib/characterSyncPayloads.test.js` to cover same-device preservation and cloud/legacy fallback behaviour.
+
+### Verification boundaries
+- The standalone schema-version test file has been added but was not executed in this environment.
+- Full storage/sync suites, full `npm test`, Vite build and browser/Android validation remain pending.
+- No schema transformation, data migration, Supabase DDL or production-data update was performed.
