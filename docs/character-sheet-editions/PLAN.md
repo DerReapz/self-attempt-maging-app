@@ -14,7 +14,7 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 
 ## Phase 1 — Stabilise existing character storage
 - [x] 1.1 Audit character storage and persistence paths (audit complete; findings in STATUS.md).
-- [ ] 1.2 Repair character creation storage so all creation paths produce one canonical record shape.
+- [x] 1.2 Repair character creation storage so all creation paths produce one canonical record shape.
 - [ ] 1.3 Check existing character compatibility: local records, JSON, PDF and ZIP backups.
 - [ ] 1.4 Check player vault and DM session synchronisation.
 
