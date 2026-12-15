@@ -322,3 +322,6 @@ Date: 2026-12-15
 
 ## Task 5.3 — Confirmed PDF character creation
 - 79/79 tests and npm run build passed. Node tests covered stale schema, absent consent, invalid drafts and unreadable roster protection. Isolated production Chrome verified disabled save, reconfirmation after edits, preserving the existing roster, opening a new sheet and reloading. No live sync or device verification.
+
+## Task 5.4 — Explicit edition conversion workflow
+- 81/81 tests and npm run build passed. Synthetic profiles exercised one-way mapping, stale versions, source mutation isolation, invalid output, missing loss reports and relabelling rejection. No published edition conversion claimed.

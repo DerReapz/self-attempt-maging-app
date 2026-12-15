@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **5.3 — Confirmed PDF character creation**
-- Status: **Implemented and tested. 21 of 27 tasks complete.**
+- Current task: **5.4 — Explicit edition conversion workflow**
+- Status: **Implemented and tested. 22 of 27 tasks complete.**
 - Working branch: `gpt-fork`
 - Base branch: `main`
-- Next task: **5.4 — Add explicit edition conversion**
+- Next task: **5.5 — Preserve source data and require confirmation**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -412,3 +412,6 @@ Date: 2026-12-15
 
 ## Task 5.3 — Confirmed PDF character creation
 - Final review shows the exact assignments, warns about omissions and requires confirmation after the last edit. Creation opens a new interactive character. App backup restoration retains its separate behaviour.
+
+## Task 5.4 — Explicit edition conversion workflow
+- Character settings support preview through an explicit directional converter. Only synthetic tests have a converter. No real conversion is available until a second profile and reviewed mapping are supplied.

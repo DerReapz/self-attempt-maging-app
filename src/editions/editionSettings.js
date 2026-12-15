@@ -1,7 +1,13 @@
-import { getEdition, getEditionSchemaStatus, listEditions } from './registry.js';
+import { getEdition, getEditionSchemaStatus, listEditions, prepareEditionSheet } from './registry.js';
 
-// Phase 3 exposes settings and eligibility only. Phase 5 supplies explicit
-// converters and review/confirmation. Never relabel a sheet as a conversion.
+// Converters are directional and pinned to both sheet versions.
+function converterFor(record, target) {
+  const conversion = getEdition(record.editionId)?.conversions?.[target.id];
+  if (conversion?.sourceVersion !== record.schemaVersion ||
+      conversion.targetVersion !== target.schema.currentVersion ||
+      typeof conversion.convert !== 'function') return null;
+  return conversion;
+}
 export function getEditionChangeStatus(record, targetEditionId) {
   if (!record || !record.sheet || typeof record.sheet !== 'object' || Array.isArray(record.sheet)) {
     return { allowed: false, code: 'invalid-record', message: 'The character sheet is unavailable.' };
@@ -15,6 +21,9 @@ export function getEditionChangeStatus(record, targetEditionId) {
   }
   if (record.editionId === targetEditionId) {
     return { allowed: false, code: 'same-edition', message: 'This character already uses this edition.' };
+  }
+  if (converterFor(record, getEdition(targetEditionId))) {
+    return { allowed: true, code: 'review', message: 'Review the converted sheet before deciding.' };
   }
   return { allowed: false, code: 'conversion-unavailable', message: 'No reviewed conversion is available yet. The original character will remain unchanged.' };
 }
@@ -31,5 +40,34 @@ export function getCharacterEditionSettings(record) {
       ...item,
       change: getEditionChangeStatus(record, item.id),
     })),
+  };
+}
+
+
+function sameData(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b, k) && sameData(a[k], b[k]));
+}
+
+export function previewConversion(record, targetEditionId) {
+  const status = getEditionChangeStatus(record, targetEditionId);
+  if (!status.allowed) throw new Error(status.message);
+  const target = getEdition(targetEditionId);
+  const converter = converterFor(record, target);
+  const source = prepareEditionSheet(record.editionId, structuredClone(record.sheet));
+  const result = converter.convert(structuredClone(source.sheet));
+  if (!result?.sheet || typeof result.sheet !== 'object' || Array.isArray(result.sheet)
+    || !Array.isArray(result.losses) || result.losses.some(item => typeof item !== 'string' || !item.trim())) {
+    throw new Error('The converter must provide a sheet and an explicit loss report.');
+  }
+  const prepared = prepareEditionSheet(target.id, result.sheet);
+  if (sameData(prepared.sheet, source.sheet) || sameData(prepared.sheet, record.sheet)) {
+    throw new Error('An unchanged sheet cannot be relabelled as another edition.');
+  }
+  return {
+    source: structuredClone(record), targetEditionId, schemaVersion: prepared.schemaVersion,
+    sheet: prepared.sheet, losses: [...result.losses], warnings: prepared.validation.warnings ?? [],
   };
 }

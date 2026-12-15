@@ -107,3 +107,6 @@ mapPdfDraft(editionId, source) requires an explicitly selected registered profil
 
 ## PDF review and validation (4.5–4.6)
 Draft review contains unknown, missing and ambiguous evidence plus parser warnings and mixed-content status. Draft validation applies to assignments only. Use validatePdfAssignments(editionId, assignments) to recheck edits. A valid result cannot authorise saving or resolve review flags. Confirm the current edition schema and run the complete sheet preparation gate before any future save.
+
+## Conversion preview (5.4)
+A source profile may declare conversions[targetId] with sourceVersion, targetVersion and a deterministic convert(sheet) function returning { sheet, losses }. The converter must report every omission in losses, an array of descriptions. The registry cannot infer semantic loss. Use only reviewed converters pinned to current source and target versions. No production pair is defined.

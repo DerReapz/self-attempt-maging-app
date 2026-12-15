@@ -154,3 +154,6 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 
 ## Task 5.3 — Confirmed PDF character creation
 - Use current-schema checks, assignment validation and prepareEditionSheet on a fresh default sheet. Read the roster strictly before adding a new ID. Do not retain source PDFs or draft evidence in the character. Users must explicitly accept omissions and are advised to keep their originals. Standard sync subscriptions apply.
+
+## Task 5.4 — Explicit edition conversion workflow
+- Check both schema versions, clone input, validate both profiles, require a loss report and block unchanged sheets even with reordered keys. Preview remains read-only.

@@ -1,7 +1,16 @@
+import { useState } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
-import { getCharacterEditionSettings } from './editionSettings.js';
+import { getCharacterEditionSettings, previewConversion } from './editionSettings.js';
 
 export default function CharacterEditionSettings({ record, onBack }) {
+  const [preview, setPreview] = useState(null);
+  const [error, setError] = useState('');
+  function review(id) {
+    setError('');
+    setPreview(null);
+    try { setPreview(previewConversion(record, id)); }
+    catch (e) { setError(e.message); }
+  }
   const G = useTheme();
   const settings = getCharacterEditionSettings(record);
   const button = { background: 'transparent', color: G.gold, border: `1px solid ${G.goldDim}`, padding: '8px 14px', borderRadius: 4, cursor: 'pointer', fontFamily: 'Cinzel,serif' };
@@ -23,9 +32,24 @@ export default function CharacterEditionSettings({ record, onBack }) {
           <section key={choice.id} style={{ border: `1px solid ${G.border}`, padding: 12, marginBottom: 8 }}>
             <strong>{choice.name}</strong>
             <p>{choice.change.message}</p>
-            <button disabled style={{ ...button, opacity: 0.5, cursor: 'not-allowed' }}>Conversion unavailable</button>
+            {choice.change.allowed
+              ? <button style={button} onClick={() => review(choice.id)}>Preview conversion</button>
+              : <button disabled style={{ ...button, opacity: 0.5, cursor: 'not-allowed' }}>Conversion unavailable</button>}
+            {preview?.targetEditionId === choice.id && <div>
+              <h3>Conversion review</h3>
+              <p>{settings.name} → {choice.name}</p>
+              <p>{preview.losses.length ? 'Information missing from the converted sheet' : 'The converter reported no losses.'}</p>
+              {preview.losses.map((loss, i) => <p key={i}>{loss}</p>)}
+              {preview.warnings.map((warning, i) => <p key={i}>{String(warning)}</p>)}
+              {[['Original sheet', preview.source.sheet], ['Converted sheet', preview.sheet]].map(([title, sheet]) =>
+                <details key={title}><summary>{title}</summary>
+                  <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{JSON.stringify(sheet, null, 2)}</pre>
+                </details>)}
+              <button style={button} onClick={() => setPreview(null)}>Cancel preview</button>
+            </div>}
           </section>
         ))}
+        {error && <p role="alert">{error}</p>}
         <p style={{ color: G.textDim }}>No edition metadata or sheet data is changed on this screen.</p>
       </div>
     </div>
