@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **5.2 — Manual PDF corrections**
-- Status: **Implemented and tested. 20 of 27 tasks complete.**
+- Current task: **5.3 — Confirmed PDF character creation**
+- Status: **Implemented and tested. 21 of 27 tasks complete.**
 - Working branch: `gpt-fork`
 - Base branch: `main`
-- Next task: **5.3 — Create a character from confirmed import data**
+- Next task: **5.4 — Add explicit edition conversion**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -409,3 +409,6 @@ Date: 2026-12-15
 
 ## Task 5.2 — Manual PDF corrections
 - Proposed and ambiguous fields can be edited. Search the missing field list to enter values from unmatched evidence. Each edit can be undone. Original evidence remains available.
+
+## Task 5.3 — Confirmed PDF character creation
+- Final review shows the exact assignments, warns about omissions and requires confirmation after the last edit. Creation opens a new interactive character. App backup restoration retains its separate behaviour.

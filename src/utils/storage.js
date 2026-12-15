@@ -5,6 +5,15 @@ export const loadAll = () => {
   catch { return {}; }
 };
 
+// A failed read must never look like an empty roster on a write path.
+export function readRosterForUpdate() {
+  const raw = localStorage.getItem(LS_KEY);
+  if (raw === null) return {};
+  const roster = JSON.parse(raw);
+  if (!isRecordObject(roster)) throw new Error('The saved roster is unreadable.');
+  return roster;
+}
+
 // Subscribers are notified every time saveAll runs. Used by dmSync to push
 // linked characters to Supabase without coupling the editor to network code.
 const subscribers = new Set();

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
-import { fieldDefault, reviewPdf } from './pdfReview.js';
+import { createFromPdf, fieldDefault, reviewPdf } from './pdfReview.js';
 import { createEditionDefaultSheet, getEdition, mapPdfDraft } from './registry.js';
 import './pdfPreview.css';
 
@@ -19,12 +19,22 @@ function Evidence({ entries, source }) {
   });
 }
 
-export default function PdfPreview({ filename, source, editionId, onCancel }) {
+export default function PdfPreview({ filename, source, editionId, onCancel, onDone }) {
   const G = useTheme();
   const draft = useMemo(() => mapPdfDraft(editionId, source), [editionId, source]);
   const sheet = useMemo(() => createEditionDefaultSheet(editionId), [editionId]);
   const [edits, setEdits] = useState(new Map());
   const [query, setQuery] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const [error, setError] = useState('');
+  function save() {
+    try {
+      const id = createFromPdf(draft, edits, confirmed);
+      onDone(id);
+    } catch (e) {
+      setError(e.message);
+    }
+  }
   const { review, assignments } = draft;
   const reviewed = reviewPdf(draft, sheet, edits);
   function nameOf(path) {
@@ -41,6 +51,8 @@ export default function PdfPreview({ filename, source, editionId, onCancel }) {
       const next = new Map(edits);
       if (text == null) next.delete(key);
       else next.set(key, text);
+      setConfirmed(false);
+      setError('');
       setEdits(next);
     };
     const props = { value: input, 'aria-label': nameOf(path), 'aria-invalid': !!issue,
@@ -92,6 +104,24 @@ export default function PdfPreview({ filename, source, editionId, onCancel }) {
         <details><summary>All extracted entries ({draft.candidates.length})</summary>
           <Evidence entries={draft.candidates} source={source} />
         </details>
+        <h2>Final review</h2>
+        {reviewed.validation.valid ? <>
+          <details>
+            <summary>Values to save ({reviewed.assignments.length})</summary>
+            {reviewed.assignments.map(({ path, value }) =>
+              <div className="pdf-row" key={path.join('.')}><span>{nameOf(path)}</span><strong>{String(value)}</strong></div>)}
+          </details>
+          <p>All other fields use sheet defaults. The original PDF and unmatched entries stay out of the character record. Keep your PDF for reference.</p>
+          <p>The new character uses your usual sync and backup settings.</p>
+          <label className="confirm">
+            <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
+            I reviewed the values and agree to leave out any unresolved, unmatched or cleared information.
+          </label>
+          {error && <p role="alert">{error}</p>}
+          <button disabled={!confirmed} onClick={save}>Create new character</button>
+        </> : <p role="alert">{reviewed.assignments.length
+          ? 'Correct these fields before saving — ' + reviewed.validation.errors.map(e => nameOf(e.path)).join(', ')
+          : 'Enter at least one value to create a character.'}</p>}
       </div>
     </section>
   );

@@ -17,3 +17,6 @@
 .pdf-review .pdf-row > div { min-width: 0; }
 .pdf-review .undo { font-size: 14px; padding: 4px 8px; }
 .pdf-review [role=alert] { color: var(--accent); margin: 4px 0; }
+.pdf-review .confirm { display: flex; gap: 12px; margin: 18px 0; cursor: pointer; }
+.pdf-review .confirm input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent); }
+.pdf-review button:disabled { opacity: .55; cursor: default; }

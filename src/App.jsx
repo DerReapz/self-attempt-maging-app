@@ -191,7 +191,7 @@ export default function App() {
           background: G.bg,
         }}>
           {pdf && creationEditionId ? (
-            <PdfPreview {...pdf} editionId={creationEditionId} onCancel={handleCreatorCancel} />
+            <PdfPreview onDone={handleCreatorDone} {...pdf} editionId={creationEditionId} onCancel={handleCreatorCancel} />
           ) : creationEditionId ? (
             <EditionScreen area="creation" editionId={creationEditionId} onDone={handleCreatorDone} onCancel={handleCreatorCancel} />
           ) : creationMethod ? (

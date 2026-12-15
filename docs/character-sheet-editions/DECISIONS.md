@@ -151,3 +151,6 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 
 ## Task 5.2 — Manual PDF corrections
 - Keep edits in memory and separate from the source. Whitespace-only or cleared input uses defaults. Use explicit yes/no choices and reject invalid numeric strings without rounding or coercion.
+
+## Task 5.3 — Confirmed PDF character creation
+- Use current-schema checks, assignment validation and prepareEditionSheet on a fresh default sheet. Read the roster strictly before adding a new ID. Do not retain source PDFs or draft evidence in the character. Users must explicitly accept omissions and are advised to keep their originals. Standard sync subscriptions apply.
