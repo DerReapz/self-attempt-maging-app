@@ -124,3 +124,17 @@ test('player vault mapper rejects malformed remote rows', () => {
   assert.equal(mapPlayerVaultRowToLocal({ char_id: 'bad', sheet: null }), null);
   assert.equal(mapPlayerVaultRowToLocal({ char_id: '', sheet: {} }), null);
 });
+
+
+test('wrapped future-edition sheets pass through without current-edition key assumptions', () => {
+  const futureRecord = {
+    id: 'future-char',
+    createdAt: 1,
+    updatedAt: 2,
+    editionId: 'future-edition',
+    schemaVersion: 1,
+    sheet: { attributes: { body: 2 }, customRules: { focus: ['one', 'two'] } },
+  };
+  const payload = buildSessionCharacterRow('session-future', 'player-future', futureRecord, 'future-char');
+  assert.deepEqual(payload.sheet, futureRecord.sheet);
+});
