@@ -192,7 +192,16 @@ export function mapImportedCharacterPayload(editionId, sourceType, payload) {
     };
   }
 
-  const sheet = normalizeEditionSheet(editionId, character.sheet);
+  let sheet;
+  try {
+    sheet = normalizeEditionSheet(editionId, character.sheet);
+  } catch (error) {
+    return {
+      ok: false,
+      code: 'invalid-sheet',
+      message: error?.message || 'Imported character sheet could not be normalised.',
+    };
+  }
   const validation = validateEditionSheet(editionId, sheet);
   if (!validation.valid) {
     return {
