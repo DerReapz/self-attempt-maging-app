@@ -46,7 +46,7 @@ test('normalizeCharacterRecord preserves a canonical wrapper and metadata', () =
 
   const normalized = normalizeCharacterRecord(source, 'storage-key');
 
-  assert.deepEqual(normalized, source);
+  assert.deepEqual(normalized, { ...source, id: 'storage-key' });
   assert.notEqual(normalized, source);
   assert.equal(normalized.id, 'storage-key');
 });
