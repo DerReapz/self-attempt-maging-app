@@ -195,5 +195,33 @@ Date: 2026-12-15
 ### Verification boundaries
 - The focused registry tests were **added but not executed** in this environment. There is no local repository checkout available and the container cannot resolve `raw.githubusercontent.com`; no passing result is claimed.
 - Full `npm test`, Vite build, browser/Android tests and end-to-end import tests remain pending.
-- Existing screens and import buttons do not yet call the registry; Task 2.4 and later phases wire the registry into runtime flows.
+- At the Task 2.3 checkpoint, the legacy screens and import buttons were not yet routed through the registry; Task 2.4 completed that integration as recorded below.
 - No Supabase schema migration, production data update or local character migration was performed.
+
+
+## Task 2.4 — Isolate the current sheet as the first edition module
+Date: 2026-12-15
+
+### Implemented
+- Moved the current default sheet object and merge helper into `src/editions/mage-ascension-unconfirmed/defaultSheet.js`.
+- Extracted the current guided creator's traditions, archetypes, essences, attributes, abilities, spheres, backgrounds, priority pools, starting values, caps, track lengths and freebie costs into `rules.js`.
+- The registry profile and guided creator now reference the same `MAGE_CREATION_RULES` object. Creation UI limits and costs are read from the edition configuration rather than being duplicated in the legacy screen.
+- Moved the existing `CharacterCreator.jsx` and `CharacterSheet.jsx` implementations into the edition module.
+- Retained the former `src/data/defaultSheet.js` and `src/screens/*` module paths as compatibility re-exports.
+- Added `EditionScreen.jsx`; `App.jsx` now dispatches creation and editing through the registry.
+- Added renderer schema compatibility gating. Unknown edition IDs, invalid schema metadata, migration-required records and future schema versions do not enter the editor.
+- Blank character creation now gets its default sheet through `createEditionDefaultSheet()`.
+- JSON backup, app-generated PDF and PDF ZIP restore paths in `CharacterList.jsx` now use the profile's `mapImportedCharacterPayload()` adapter.
+
+### Test coverage added/updated
+- Registry suite now contains **16 focused tests**.
+- Added assertions that the registered profile and creator share the same rule object, starting values are edition-configured, and the previous default-sheet import path remains compatible with the edition-owned implementation.
+- Existing tests cover default-sheet isolation, normalisation with unknown-field preservation, structural validation, unknown editions, schema compatibility, no-op and sequential migrations, downgrade protection, and JSON/PDF mapper success and rejection paths.
+
+### Verification boundaries
+- The focused registry suite, full `npm test`, Vite build and browser/Android UI tests were **not executed** in this environment. GitHub source access was available for editing, but no repository checkout/test runtime was available in the container.
+- End-to-end JSON/PDF/ZIP restore and blocked-future-schema UI behaviour remain to be verified in a working app runtime.
+- Player-facing edition selection remains Phase 3; the current guided/blank creation flows still use the explicitly unconfirmed profile until Task 3.1.
+- Third-party ordinary PDFs, AcroForms, XFA and scanned PDFs remain Phase 4. DM dashboard and Supabase edition metadata support remain Phase 6.
+- No local character data, Supabase schema, production data or DM repository was modified.
+
