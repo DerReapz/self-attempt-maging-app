@@ -124,3 +124,27 @@ Date: 2026-12-15
 - Leaving a session deletes only the DM-shared row and membership; it does not delete the player's local character or private-vault backup.
 - Edition metadata outside the raw sheet is not carried through the current cloud schemas. Phase 6 sync/schema tasks must address this before edition identity and schema version are relied on across devices or in the DM dashboard.
 
+
+
+## Task 2.1 — Per-character edition metadata contract
+Date: 2026-12-15
+
+### Implemented
+- Defined `editionId` as stable lowercase kebab-case outer character metadata, separate from the sheet payload and its eventual schema version.
+- Reserved `mage-ascension-unconfirmed` as the fallback for current and legacy sheet records until the exact published rules edition is verified.
+- Added central validation/resolution helpers in `src/utils/editionMetadata.js`.
+- New character creation, local record normalisation and cloud-only vault restore now apply the fallback when no valid edition ID is present.
+- Explicit valid edition IDs, including IDs unknown to an older client, survive normalisation.
+- Added the detailed `docs/character-sheet-editions/METADATA-CONTRACT.md` and standalone edition identity regression tests.
+
+### Test results
+- Standalone edition metadata tests: **4 passed, 0 failed** using Node's built-in test runner against the pure metadata module.
+- Added/updated storage-helper and sync-mapper test assertions for new-character defaults, legacy wrapper/raw-sheet fallback, explicit edition preservation and cloud-only restore fallback. Full storage/sync suites were not rerun in this runtime.
+- Full `npm test`, Vite build and browser/Android validation remain pending.
+
+### Boundaries
+- No specific published Mage: The Ascension edition has been assigned to existing characters. The fallback is explicitly unconfirmed.
+- `schemaVersion` is not added in Task 2.1; its contract and migrations are Task 2.2.
+- Edition metadata is local and backup-preserved for now. Supabase vault and DM session contracts still need the Phase 6 metadata extension for reliable cross-device and DM propagation.
+- No database migration or production data change was made.
+
