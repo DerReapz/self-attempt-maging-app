@@ -7,7 +7,8 @@
 // Hook into the existing save path via storage.subscribe().
 
 import { supabase, ensureProfile, isConfigured } from './supabase.js';
-import { loadAll, subscribe, normalizeCharacterRecord } from '../utils/storage.js';
+import { loadAll, subscribe } from '../utils/storage.js';
+import { buildSessionCharacterRow } from './characterSyncPayloads.js';
 
 const LINKS_KEY = 'mage_session_links';
 
@@ -88,12 +89,21 @@ export async function joinSession(code) {
 export async function leaveSession(sessionId) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not signed in');
-  const { error } = await supabase
+  // Remove the shared DM-visible copy before leaving the session. The
+  // player's local character and private vault backup remain untouched.
+  const { error: characterError } = await supabase
+    .from('characters')
+    .delete()
+    .eq('session_id', sessionId)
+    .eq('player_id', user.id);
+  if (characterError) throw characterError;
+
+  const { error: membershipError } = await supabase
     .from('session_members')
     .delete()
     .eq('session_id', sessionId)
     .eq('player_id', user.id);
-  if (error) throw error;
+  if (membershipError) throw membershipError;
   clearLink(sessionId);
 }
 
@@ -102,15 +112,11 @@ export async function leaveSession(sessionId) {
 async function pushOne(sessionId, ch, localId) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not signed in');
-  const character = normalizeCharacterRecord(ch, localId);
-  const sheet = character?.sheet || {};
-  const name = sheet?.identity?.name || 'Unnamed Mage';
+  const payload = buildSessionCharacterRow(sessionId, user.id, ch, localId);
+  if (!payload) throw new Error('Character has no valid sheet data');
   const { error } = await supabase
     .from('characters')
-    .upsert(
-      { session_id: sessionId, player_id: user.id, name, sheet },
-      { onConflict: 'session_id,player_id' },
-    );
+    .upsert(payload, { onConflict: 'session_id,player_id' });
   if (error) throw error;
 }
 
