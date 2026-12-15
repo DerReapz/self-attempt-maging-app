@@ -182,3 +182,7 @@ Proposed profile ID is `mage-ascension-m20`. Use the M20 core rulebook as the pr
 ## M20 source checkpoint
 
 Use the supplied core EPUB for the new M20 profile. Keep the allocation ledger isolated until the complete schema, creation and renderer contract is ready. Do not copy unverified costs from the existing app. See [M20 rules](M20-RULES.md).
+
+## M20 task order
+
+Defer the p. 249 sheet and p. 253 freebie and experience table corrections to one final M20 task. These OCR gaps do not block independent development. Do not assign guessed prices or mappings.

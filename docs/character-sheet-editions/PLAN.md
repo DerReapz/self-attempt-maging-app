@@ -60,3 +60,11 @@ Keep the existing Mage: The Ascension sheet behaviour as the first supported edi
 - [ ] Build and test a distinct profile with its own defaults, creator, renderer, validation and PDF mapping. Verify both standard and interactive sheets. Preserve unsupported DM views until the DM renderer supports M20.
 - [ ] Review each source field as a direct mapping, a player choice or an omission. Test custom fields, conflicting values and experienced characters. Do not equate ratings by position.
 - [ ] Enable the forward converter only after validating the mapping and loss report. Test consent, cancellation, separate-copy creation, backup and sync round trips. Keep the source unchanged.
+
+### Final M20 task — Resolve OCR gaps on pages 249 and 253
+
+- [ ] After the other M20 tasks, check legible copies of both pages, correct affected mappings and costs, and record the results in [the rules audit](M20-RULES.md) and TEST-LOG.md. Continue earlier work using verified rules only.
+
+**Page 249.** Compare the printed sheet with the implemented field names, grouping and track layout. Correct any discrepancies and retest ordinary and fillable PDF mapping.
+
+**Page 253.** Verify the Freebie Points and Experience Costs tables, especially the Attribute price per dot and obscured experience multipliers. Confirm units, caps and exceptions. Add regression tests for corrected values and run the player suite and production build before closing this task.

@@ -17,9 +17,12 @@ Source: the supplied *Mage: The Ascension 20th Anniversary Edition Core Rulebook
 
 ## Unresolved checks before registration
 
-- The EPUB uses OCR. The blank sheet on p. 249 is unreliable. Use pp. 250 and 252 for core labels. The p. 253 Attribute freebie price is obscured. Verify against a legible page before accepting this purchase.
 - Verify individual faction restrictions, the full primary and secondary Ability rules, special Background costs and eligibility, Merits, Flaws and health and resource tracking. Backgrounds receive seven initial points (pp. 250, 256). Budget enforcement is pending.
 - Track base ratings separately from purchased increases. Before finishing creation, reconcile all purchases, including Arete increases, against the sheet. Initial allocation checks alone cannot authorise saving.
 - Keep optional Technocratic Sphere variants (p. 253), alternate Flaw limits (p. 642) and optional Resonance (p. 333) separate from the standard baseline.
 - Existing Composure and Resolve ratings have no automatic destination in Appearance or Perception. Narrative appearance is also distinct from the M20 Appearance rating. Never equate the app's Avatar text with an Avatar Background rating or its damage-style Willpower track with permanent Willpower.
 - Recheck ordinary and interactive M20 sheet fixtures before enabling PDF mapping. Existing characters must never be reassessed against starting budgets.
+
+## Deferred to the final M20 task
+
+The [last task in the M20 plan](PLAN.md#final-m20-task--resolve-ocr-gaps-on-pages-249-and-253) covers the blank sheet on p. 249 and both cost tables on p. 253. Continue with the core labels on pp. 250 and 252 and independently verified costs. Leave the Attribute freebie purchase and any unverified experience calculations unavailable until confirmed.

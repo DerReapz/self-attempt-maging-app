@@ -351,3 +351,7 @@ Documentation checkpoint only. Searched both development checkouts for M20 refer
 
 - 88/88 player tests passed including four new M20 tests. Three cross-repository checks passed. Player npm run build passed with existing mixed-import and chunk warnings.
 - Verified fresh defaults, independent priorities, initial caps, affinity eligibility, focus, Sphere allocations, Avatar-dependent resources, partial price accounting and the p. 261 worked expenditure. No interactive M20 sheet, real conversion or complete rules legality test is claimed.
+
+## M20 task order update
+
+Documentation only. Checked that the OCR task follows all four existing M20 tasks and covers both pages and both cost tables. Application code and rules are unchanged.
