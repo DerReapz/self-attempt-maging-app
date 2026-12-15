@@ -240,3 +240,14 @@ export function mapImportedCharacterPayload(editionId, sourceType, payload) {
 }
 
 registerEdition(MAGE_ASCENSION_UNCONFIRMED_EDITION);
+
+// External PDFs produce review evidence, never a restorable character.
+export function mapPdfDraft(editionId, source) {
+  const edition = requireEdition(editionId);
+  if (typeof edition.mapPdfDraft !== 'function') throw new Error('No PDF mapping for this profile.');
+  const evidence = structuredClone(source);
+  return {
+    editionId, schemaVersion: edition.schema.currentVersion, source: evidence,
+    ...edition.mapPdfDraft(evidence),
+  };
+}

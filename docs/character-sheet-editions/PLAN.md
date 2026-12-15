@@ -34,7 +34,7 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 - [x] 4.1 Detect ordinary PDFs, AcroForms, XFA forms and image-only/scanned PDFs (PDF.js integration and fixture verification complete).
 - [x] 4.2 Extract standard AcroForm fields and values.
 - [x] 4.3 Extract ordinary PDF text and useful positional information.
-- [ ] 4.4 Map extracted values into the selected edition schema.
+- [x] 4.4 Map extracted values into the selected edition schema.
 - [ ] 4.5 Flag unknown, missing and ambiguous fields.
 - [ ] 4.6 Validate mapped values against edition rules.
 

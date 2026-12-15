@@ -101,3 +101,6 @@ The Mage guided creator reads its creation catalogues and numerical creation par
 
 ## Task 3.4 — Settings eligibility
 `src/editions/editionSettings.js` exposes `getCharacterEditionSettings(record)` and `getEditionChangeStatus(record, targetEditionId)`. Both are read-only. No cross-edition conversion is authorized by the current implementation. The renderer receives an optional `onEditionSettings` callback; it must flush pending changes before invoking it. Phase 5 will introduce explicit conversion and review.
+
+## External PDF drafts (4.4)
+mapPdfDraft(editionId, source) requires an explicitly selected registered profile with a mapPdfDraft function. Pass inspectPdf output with extractText or extractFields enabled. Source evidence, candidates and typed path assignments stay in memory, separate from the backup mapper. Paths are arrays of profile keys with zero-based numeric string indices. No record or ID is created.

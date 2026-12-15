@@ -304,3 +304,6 @@ Date: 2026-12-15
 
 ## Task 4.3 — Ordinary PDF text and positions
 - npm test passed 71/71. Generated three-page fixture verified accents, separate runs, blank pages, crop and rotation. A form with printed text stayed on the form path. Vite production API build passed with existing warnings. Headless Chrome 159 read positioned text and repeated backup and form smoke checks. No offline or Android test.
+
+## Task 4.4 — Map PDF evidence to the selected profile
+- npm test passed 73/73. Generated text PDF and synthetic widget evidence covered typed assignments, arrays, unknown labels, conflicting names, attempted edition overrides, unsupported sources and explicit edition selection. Production Vite API build passed with existing warnings. No real third-party sheet template was supplied.

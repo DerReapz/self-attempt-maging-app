@@ -1,0 +1,75 @@
+import { DEFAULT_SHEET } from './defaultSheet.js';
+
+// Only profile-owned paths can become targets. Never interpret a document
+// label as an arbitrary property path or as an edition identifier.
+const labels = new Map();
+const key = label => label.trim().toLowerCase().replace(/[ _-]+/g, '');
+
+function indexSheet(value, path = []) {
+  if (value !== null && typeof value === 'object') {
+    for (const [part, child] of Object.entries(value)) indexSheet(child, [...path, part]);
+    return;
+  }
+  const target = { path, type: typeof value };
+  labels.set(key(path.join('.')), target);
+  if (['identity', 'physical', 'social', 'mental'].includes(path[0])) {
+    labels.set(key(path[1]), target);
+  }
+}
+indexSheet(DEFAULT_SHEET);
+labels.set('charactername', labels.get('identity.name'));
+for (const section of ['physSkills', 'socSkills', 'mentSkills']) {
+  DEFAULT_SHEET[section].forEach(({ label }, index) => {
+    labels.delete(key(`${section}.${index}.label`));
+    labels.set(key(label), labels.get(key(`${section}.${index}.value`)));
+  });
+}
+
+function convert(raw, type) {
+  const value = Array.isArray(raw) && raw.length === 1 ? raw[0] : raw;
+  if (typeof value !== 'string' || !value.trim()) return undefined;
+  if (type === 'string') return value;
+  if (type === 'number' && /^-?\d+$/.test(value.trim()) && Number.isSafeInteger(Number(value))) {
+    return Number(value);
+  }
+  if (type === 'boolean') {
+    if (/^(yes|true|on)$/i.test(value.trim())) return true;
+    if (/^(no|false|off)$/i.test(value.trim())) return false;
+  }
+}
+
+function evidence(source) {
+  if (source.kind === 'acroform' && Array.isArray(source.fields)) {
+    return source.fields.map(({ name, value }, fieldIndex) => ({ label: name, value, fieldIndex }));
+  }
+  if (source.kind === 'ordinary' && Array.isArray(source.textPages)) {
+    return source.textPages.flatMap(({ pageNumber, items }) => items.map(({ str }, itemIndex) => {
+      const match = /^([^:\n]+):\s*(.*)$/.exec(str);
+      return { label: match?.[1] ?? '', value: match?.[2] ?? str, pageNumber, itemIndex };
+    }));
+  }
+  throw new TypeError('Extract ordinary text or standard AcroForm fields before mapping.');
+}
+
+export function mapMagePdfDraft(source) {
+  const candidates = evidence(source).map(entry => {
+    const target = labels.get(key(entry.label));
+    if (!target) return entry;
+    return { ...entry, path: [...target.path], converted: convert(entry.value, target.type) };
+  });
+  const grouped = new Map();
+  for (const candidate of candidates) {
+    if (!candidate.path) continue;
+    const name = candidate.path.join('.');
+    if (!grouped.has(name)) grouped.set(name, []);
+    grouped.get(name).push(candidate);
+  }
+  const assignments = [];
+  for (const group of grouped.values()) {
+    const { path, converted } = group[0];
+    if (converted !== undefined && group.every(c => c.converted === converted)) {
+      assignments.push({ path, value: converted });
+    }
+  }
+  return { candidates, assignments };
+}

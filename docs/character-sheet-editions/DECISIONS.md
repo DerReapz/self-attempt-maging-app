@@ -136,3 +136,6 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 
 ## Task 4.3 — Ordinary PDF text and positions
 - Keep every page in parser order and preserve text item strings, direction, dimensions, line endings and source transforms. The additional x/y coordinates locate baseline origins in the scale-one display viewport from its top left, accounting for page rotation and crop. No assumptions about column reading order.
+
+## Task 4.4 — Map PDF evidence to the selected profile
+- Restrict paths to known schema leaves, omit fixed skill labels, support direct attribute, identity and ability names. No assignment for conflicts, multiple choices or unconvertible input. Retain all source evidence, including unmatched runs. Only a supplied profile selects the mapper.
