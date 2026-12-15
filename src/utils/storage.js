@@ -69,30 +69,120 @@ export const normalizeCharacterRecord = (record, fallbackId) => {
   };
 };
 
-export const exportCharsToJson = async () => {
+// JSON backups use a versioned envelope. The importer below also accepts the
+// original unversioned library map and historical single-character JSON files.
+export const CHARACTER_BACKUP_FORMAT = 'mage-character-backup';
+export const CHARACTER_BACKUP_VERSION = 1;
+
+const SHEET_KEYS = [
+  'identity', 'physical', 'social', 'mental', 'physSkills', 'socSkills',
+  'mentSkills', 'spheres', 'arete', 'quint', 'health', 'willpower',
+];
+
+const isCharacterSheet = (value) =>
+  isRecordObject(value) && SHEET_KEYS.some((key) =>
+    Object.prototype.hasOwnProperty.call(value, key),
+  );
+
+const isCharacterRecord = (value) => {
+  if (!isRecordObject(value)) return false;
+  if (Object.prototype.hasOwnProperty.call(value, 'sheet')) {
+    return isRecordObject(value.sheet);
+  }
+  return isCharacterSheet(value);
+};
+
+// Produce a portable backup without changing the objects held in localStorage.
+// Pass a one-entry map to create a single-character JSON backup.
+export const createCharacterBackup = (characters) => {
+  if (!isRecordObject(characters)) {
+    throw new Error('No character records were supplied for backup.');
+  }
+
+  const entries = Object.entries(characters)
+    .map(([id, record]) => [id, normalizeCharacterRecord(record, id)])
+    .filter(([, record]) => record && isRecordObject(record.sheet));
+
+  if (!entries.length) throw new Error('No valid characters to export.');
+
+  return {
+    format: CHARACTER_BACKUP_FORMAT,
+    version: CHARACTER_BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    characters: Object.fromEntries(entries),
+  };
+};
+
+// Accept current versioned backups, older whole-library maps, and direct
+// single-character records/sheets. IDs in a collection map remain authoritative.
+export const parseCharacterBackup = (data) => {
+  if (!isRecordObject(data)) {
+    throw new Error('The selected JSON file is not a character backup.');
+  }
+
+  let entries;
+  if (Object.prototype.hasOwnProperty.call(data, 'format')) {
+    if (data.format !== CHARACTER_BACKUP_FORMAT) {
+      throw new Error('This JSON file uses an unsupported backup format.');
+    }
+    if (data.version !== CHARACTER_BACKUP_VERSION) {
+      throw new Error(`Unsupported character backup version: ${String(data.version)}.`);
+    }
+    if (!isRecordObject(data.characters)) {
+      throw new Error('The character backup does not contain a valid character collection.');
+    }
+    entries = Object.entries(data.characters);
+  } else if (isCharacterRecord(data)) {
+    entries = [[data.id || newId(), data]];
+  } else {
+    entries = Object.entries(data);
+    if (!entries.length || !entries.every(([, record]) => isCharacterRecord(record))) {
+      throw new Error('No recognised character records were found in this JSON file.');
+    }
+  }
+
+  const imported = {};
+  for (const [key, record] of entries) {
+    if (!isCharacterRecord(record)) {
+      throw new Error(`Invalid character record in backup: ${key}.`);
+    }
+    const character = normalizeCharacterRecord(record, key || record.id || newId());
+    if (!character || !isRecordObject(character.sheet)) {
+      throw new Error(`Character record has no valid sheet data: ${key}.`);
+    }
+    imported[character.id] = character;
+  }
+
+  if (!Object.keys(imported).length) {
+    throw new Error('The JSON backup contains no restorable characters.');
+  }
+  return imported;
+};
+
+export const exportCharsToJson = async (characters = loadAll(), filename = 'mage_characters.json') => {
   const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem').catch(() => null) || {};
-  const data = loadAll();
-  const json = JSON.stringify(data, null, 2);
+  const backup = createCharacterBackup(characters);
+  const json = JSON.stringify(backup, null, 2);
+  const safeFilename = String(filename || 'mage_characters.json').replace(/[^a-z0-9_. -]/gi, '_');
 
   if (Filesystem) {
     try {
       const result = await Filesystem.writeFile({
-        path: 'mage_characters.json',
+        path: safeFilename,
         data: json,
         directory: Directory.Documents,
         encoding: Encoding.UTF8,
       });
-      return result.uri || 'Documents/mage_characters.json';
+      return result.uri || `Documents/${safeFilename}`;
     } catch (e) {
-      // Fall through to blob download
+      // Fall through to blob download.
     }
   }
 
-  // Fallback for browser
   const blob = new Blob([json], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement('a'), {
-    href: url, download: 'mage_characters.json',
+    href: url, download: safeFilename,
   });
   document.body.appendChild(a);
   a.click();
