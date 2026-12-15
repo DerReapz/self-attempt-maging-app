@@ -142,3 +142,6 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 
 ## Task 4.5 — Flag unknown, missing and ambiguous evidence
 - Missing means absent or blank, including optional fields. It is informational. Identical repeated values agree. Conflicts, unconvertible values and multi-selects for scalar fields require review. Keep raw candidates and locations.
+
+## Task 4.6 — Validate mapped PDF values
+- Validate known, unique schema leaves and exact types, editor dot values 0–5 and DamageTrack states -1, 0, 1, 2. Existing characters may exceed starting budgets. Never clamp ratings or claim publication rules compliance. Validation of assignments alone does not permit saving.

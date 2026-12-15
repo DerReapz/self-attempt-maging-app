@@ -104,3 +104,6 @@ The Mage guided creator reads its creation catalogues and numerical creation par
 
 ## External PDF drafts (4.4)
 mapPdfDraft(editionId, source) requires an explicitly selected registered profile with a mapPdfDraft function. Pass inspectPdf output with extractText or extractFields enabled. Source evidence, candidates and typed path assignments stay in memory, separate from the backup mapper. Paths are arrays of profile keys with zero-based numeric string indices. No record or ID is created.
+
+## PDF review and validation (4.5–4.6)
+Draft review contains unknown, missing and ambiguous evidence plus parser warnings and mixed-content status. Draft validation applies to assignments only. Use validatePdfAssignments(editionId, assignments) to recheck edits. A valid result cannot authorise saving or resolve review flags. Confirm the current edition schema and run the complete sheet preparation gate before any future save.

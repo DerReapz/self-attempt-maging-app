@@ -310,3 +310,6 @@ Date: 2026-12-15
 
 ## Task 4.5 — Flag unknown, missing and ambiguous evidence
 - npm test passed 74/74 and the Vite API production build passed with existing warnings. Focused review tests checked blanks, missing paths, unknown keys, conflicting and agreeing aliases, multiple choices and warning propagation.
+
+## Task 4.6 — Validate mapped PDF values
+- npm test passed 76/76. Checked legitimate advanced ratings, excessive ratings, locked damage, unsupported states, corrections, unknown paths, empty mappings, duplicates and incompatible types. Vite API production build passed with existing warnings. No device, live database or third-party character saves tested.

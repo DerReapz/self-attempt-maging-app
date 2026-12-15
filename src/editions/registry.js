@@ -246,8 +246,19 @@ export function mapPdfDraft(editionId, source) {
   const edition = requireEdition(editionId);
   if (typeof edition.mapPdfDraft !== 'function') throw new Error('No PDF mapping for this profile.');
   const evidence = structuredClone(source);
+  const mapped = edition.mapPdfDraft(evidence);
   return {
     editionId, schemaVersion: edition.schema.currentVersion, source: evidence,
-    ...edition.mapPdfDraft(evidence),
+    ...mapped,
+    validation: validatePdfAssignments(editionId, mapped.assignments),
   };
+}
+
+
+export function validatePdfAssignments(editionId, assignments) {
+  const edition = requireEdition(editionId);
+  if (typeof edition.validatePdfAssignments !== 'function') {
+    throw new Error('No PDF validation for this profile.');
+  }
+  return edition.validatePdfAssignments(assignments);
 }

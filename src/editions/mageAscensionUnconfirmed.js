@@ -1,4 +1,4 @@
-import { mapMagePdfDraft } from './mage-ascension-unconfirmed/pdfMapping.js';
+import { mapMagePdfDraft, validateMagePdfAssignments } from './mage-ascension-unconfirmed/pdfMapping.js';
 import { DEFAULT_SHEET, mergeSheet } from './mage-ascension-unconfirmed/defaultSheet.js';
 import { MAGE_CREATION_RULES } from './mage-ascension-unconfirmed/rules.js';
 import { UNCONFIRMED_EDITION_ID, resolveEditionId } from '../utils/editionMetadata.js';
@@ -152,6 +152,7 @@ export const MAGE_ASCENSION_UNCONFIRMED_EDITION = {
     load: () => import('./mage-ascension-unconfirmed/CharacterCreator.jsx'),
   },
   mapPdfDraft: mapMagePdfDraft,
+  validatePdfAssignments: validateMagePdfAssignments,
   importMapping: {
     'app-json-backup-record': mapAppCharacterPayload,
     'mage-data-pdf-payload': mapAppCharacterPayload,

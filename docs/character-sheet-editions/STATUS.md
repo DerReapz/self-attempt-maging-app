@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **4.5 — Flag unknown, missing and ambiguous evidence**
-- Status: **Implemented and tested. 17 of 27 tasks complete.**
+- Current task: **4.6 — Validate mapped PDF values**
+- Status: **Implemented and tested. 18 of 27 tasks complete.**
 - Working branch: `gpt-fork`
 - Base branch: `main`
-- Next task: **4.6 — Validate mapped values against edition rules**
+- Next task: **5.1 — Build an import preview**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -400,3 +400,6 @@ Date: 2026-12-15
 
 ## Task 4.5 — Flag unknown, missing and ambiguous evidence
 - Draft review exposes unknown evidence, missing schema paths, ambiguous candidate groups, parser warnings and mixed-content status. No UI or storage changes.
+
+## Task 4.6 — Validate mapped PDF values
+- Phase 4 implementation complete. Registry drafts now include validation of mapped values. Unknown evidence, missing fields, conflicts and warnings remain separate. Only app backups can be restored. Phase 5 has no external PDF UI or persistence yet.

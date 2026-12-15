@@ -36,7 +36,7 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 - [x] 4.3 Extract ordinary PDF text and useful positional information.
 - [x] 4.4 Map extracted values into the selected edition schema.
 - [x] 4.5 Flag unknown, missing and ambiguous fields.
-- [ ] 4.6 Validate mapped values against edition rules.
+- [x] 4.6 Validate mapped values against edition rules.
 
 ## Phase 5 — Import review and conversion
 - [ ] 5.1 Build an import preview.
