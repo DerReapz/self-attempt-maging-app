@@ -6,6 +6,7 @@ import { startAutoSync } from './lib/dmSync.js';
 import { startVaultAutoSync } from './lib/vault.js';
 import CharacterList    from './screens/CharacterList.jsx';
 import EditionScreen from './editions/EditionScreen.jsx';
+import EditionSelectionScreen from './editions/EditionSelectionScreen.jsx';
 import { UNCONFIRMED_EDITION_ID } from './utils/editionMetadata.js';
 import SphereReference  from './screens/SphereReference.jsx';
 import SpellsRituals    from './screens/SpellsRituals.jsx';
@@ -86,18 +87,33 @@ export default function App() {
   }, []);
   const [openCharId,   setOpenCharId]   = useState(null);
   const [showCreator,  setShowCreator]  = useState(false);
+  const [creationEditionId, setCreationEditionId] = useState(null);
 
   const handleOpenChar    = (id) => setOpenCharId(id);
   const handleCloseSheet  = ()   => setOpenCharId(null);
   const handleTabChange   = (tab) => setActiveTab(tab);
-  const handleStartCreate = ()   => setShowCreator(true);
-  const handleCreatorDone = (id) => { setShowCreator(false); setOpenCharId(id); };
-  const handleCreatorCancel = () => setShowCreator(false);
+  const handleStartCreate = () => {
+    setCreationEditionId(null);
+    setShowCreator(true);
+  };
+  const handleCreatorDone = (id) => {
+    setCreationEditionId(null);
+    setShowCreator(false);
+    setOpenCharId(id);
+  };
+  const handleCreatorCancel = () => {
+    setCreationEditionId(null);
+    setShowCreator(false);
+  };
 
   if (showCreator) {
     return (
       <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: G.bg }}>
-        <EditionScreen area="creation" editionId={UNCONFIRMED_EDITION_ID} onDone={handleCreatorDone} onCancel={handleCreatorCancel} />
+        {creationEditionId ? (
+          <EditionScreen area="creation" editionId={creationEditionId} onDone={handleCreatorDone} onCancel={handleCreatorCancel} />
+        ) : (
+          <EditionSelectionScreen onSelect={setCreationEditionId} onCancel={handleCreatorCancel} />
+        )}
       </div>
     );
   }
