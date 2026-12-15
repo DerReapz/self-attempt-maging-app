@@ -334,7 +334,7 @@ No production database schema, Supabase rows, or user localStorage was changed. 
 - Guided Creation proceeds to the registry-driven edition selector and then loads the selected profile's creator.
 - Blank Sheet proceeds to the same edition selector, creates the sheet using `createEditionDefaultSheet(editionId)`, saves a canonical wrapper with that `editionId`, and opens the new character.
 - Import / Restore launches the existing importer without asking for a new edition. JSON backups, app-generated PDF payloads and PDF ZIP backups retain the edition identity recorded in the source character wrapper.
-- The roster remains mounted behind the creation overlay so its existing import handler can be triggered after the chooser closes; the importer continues to update the roster through the shared storage subscription.
+- The roster remains mounted behind the creation overlay and exposes its import handler through a ref. The method chooser invokes that handler synchronously from the Import / Restore click, preserving the browser's user-activation requirement for opening a file picker. The importer continues to update the roster through the shared storage subscription.
 - The chooser explicitly states that import currently restores app-generated backups. General third-party PDF text extraction, AcroForms, XFA and scanned PDFs remain Phase 4.
 
 ### Scope and compatibility
