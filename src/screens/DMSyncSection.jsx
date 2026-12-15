@@ -7,7 +7,7 @@ import {
   getLinks, setLink, clearLink, pushBoundCharacter,
 } from '../lib/dmSync.js';
 import { pullVaultNow, subscribeVaultStatus } from '../lib/vault.js';
-import { loadAll } from '../utils/storage.js';
+import { loadAll, normalizeCharacterRecord } from '../utils/storage.js';
 
 function Hint({ children }) {
   const G = useTheme();
@@ -160,7 +160,9 @@ export default function DMSyncSection() {
   }
 
   // ── Signed in: sessions list + join + bindings ─────────────────────────
-  const myChars = Object.values(loadAll());
+  const myChars = Object.entries(loadAll())
+    .map(([id, record]) => normalizeCharacterRecord(record, id))
+    .filter(Boolean);
   return (
     <Section title="DM Sync">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
