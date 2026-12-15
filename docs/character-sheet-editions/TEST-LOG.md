@@ -76,7 +76,7 @@ Date: 2026-12-15
 - Added PDF and ZIP regression tests, including explicit failure for third-party PDFs without the Mage Companion payload.
 
 ### Test results
-- Storage and JSON compatibility tests: **11 passed, 0 failed** in an isolated Node test run using the branch's storage-helper implementation. Coverage includes legacy blank wrappers whose sheet payload was `null`.
+- Storage and JSON compatibility tests: **12 passed, 0 failed** in an isolated Node test run using the branch's storage-helper implementation. Coverage includes legacy blank wrappers whose sheet payload was `null`, and filtering malformed local entries from exports.
 - Added four PDF/ZIP tests in `src/utils/backup.test.js`; **not executed** in this environment because `jspdf` and `fflate` are not installed.
 - Full repository `npm test` and Vite production build: **not run**; the project dependencies are unavailable in the current runtime and the container cannot resolve GitHub to clone/install them.
 - GitHub Actions: no push-triggered run was returned for the latest implementation commit.
