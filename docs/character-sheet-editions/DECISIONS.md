@@ -94,3 +94,11 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 - Should PDF originals be stored locally, in Supabase Storage, or discarded after successful extraction?
 - The single-character and whole-library JSON formats share one versioned backup envelope; the number of records in its `characters` map distinguishes the two.
 - Should the DM dashboard support rendering every edition, or initially display a safe read-only generic view for unsupported editions?
+
+
+## Confirmed creation-method flow (Task 3.2)
+- The character roster's primary creation action opens one method chooser containing Guided Creation, Blank Sheet and Import / Restore.
+- Guided Creation and Blank Sheet both require edition selection before creating a character. The selected ID is persisted on the canonical record.
+- Blank Sheet obtains its payload from the selected edition's `createEditionDefaultSheet()` registry path; it does not use a global default-sheet import.
+- Import / Restore does not ask the user to select a new edition. Supported app backups carry their own character edition metadata and are restored through the edition import mapper.
+- At this stage, PDF import means app-generated PDFs carrying the app's embedded character payload, plus JSON and PDF ZIP backups. Third-party PDF extraction remains Phase 4.
