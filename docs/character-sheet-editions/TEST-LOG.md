@@ -278,3 +278,9 @@ Date: 2026-12-15
 - Full application test suite and production build: **not executed**.
 - Browser/device creation and import/restore regression checks: pending.
 - No tests/build are represented as passing. No production data or cloud schema was changed.
+
+
+## Task 3.4 — Character edition settings
+- Added focused tests for metadata display, no mutation, same edition, unknown source/target, future schema, invalid record and an alternate registered edition with no converter.
+- Source inspection confirms settings have no persistence calls; current editor flushes edits before navigating.
+- Tests, production build and browser/device checks not executed. Verify entry, return, persistence of pending edits and disabled conversion UI in a working runtime.
