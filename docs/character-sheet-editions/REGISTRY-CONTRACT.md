@@ -23,6 +23,7 @@ Implementation: `src/editions/registry.js`.
 - `listEditions()`: returns UI-safe edition metadata without exposing functions.
 - `getEditionSchemaStatus(editionId, schemaVersion)`: distinguishes current, future, invalid, unknown and migration-available/unavailable schema states.
 - `createEditionDefaultSheet(editionId)`, `normalizeEditionSheet(editionId, sheet)` and `validateEditionSheet(editionId, sheet)`: delegate to the selected schema.
+- `prepareEditionSheet(editionId, sheet)`: the required gate for new character creation. It normalizes, validates, and returns the current schema version with the prepared sheet; it throws before persistence when validation fails.
 - `migrateEditionSheet(editionId, sheet, fromVersion, targetVersion?)`: runs exact, sequential migration functions and validates the result. It refuses missing migration steps and downgrades.
 - `mapImportedCharacterPayload(editionId, sourceType, payload)`: invokes the matching edition import mapper, checks schema compatibility, normalises without dropping unknown fields and validates the resulting sheet.
 
@@ -89,3 +90,10 @@ Task 2.4 now makes the registry operational in the player application. `App.jsx`
 
 ## Import picker activation
 - The creation-method chooser must invoke the existing import handler synchronously from the user's Import / Restore click. Do not defer the file input click to a state-driven effect, because browsers may block file pickers when user activation has expired.
+
+
+## Creation validation integration (Task 3.3)
+
+Guided and blank creation both call `prepareEditionSheet()` before `createCharacterRecord()` and `saveAll()`. The selected edition therefore controls normalization, validation and the schema version stamped on the new record. The current import mapper follows the same normalization/validation contract after checking source and schema compatibility. Future-version records are rejected for import/editing rather than downgraded.
+
+The Mage guided creator reads its creation catalogues and numerical creation parameters from the edition module's `rules.js`. The registered profile exposes the same `MAGE_CREATION_RULES` object, so the creator and registry do not maintain separate values. The current validator checks required payload structure and field types; it is not a full rules legality engine.
