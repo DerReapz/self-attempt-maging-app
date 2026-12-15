@@ -20,7 +20,8 @@
     id: "local-character-id",
     createdAt: 0,
     updatedAt: 0,
-    sheet: { /* character sheet fields */ }
+    editionId: "mage-ascension-unconfirmed",
+    sheet: { /* edition-specific character sheet fields */ }
   }
   ```
 - `src/utils/storage.js` owns `loadAll()`, `saveAll()`, ID generation, storage subscriptions and whole-library JSON export.
