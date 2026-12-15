@@ -166,6 +166,6 @@ Date: 2026-12-15
 - Extended `src/lib/characterSyncPayloads.test.js` to cover same-device preservation and cloud/legacy fallback behaviour.
 
 ### Verification boundaries
-- The standalone schema-version test file has been added but was not executed in this environment.
+- Standalone schema-version tests: **4 passed, 0 failed** using Node's built-in test runner against the pure helper and test file copied into an isolated temporary directory.
 - Full storage/sync suites, full `npm test`, Vite build and browser/Android validation remain pending.
 - No schema transformation, data migration, Supabase DDL or production-data update was performed.
