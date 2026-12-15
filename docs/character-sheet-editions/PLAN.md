@@ -28,7 +28,7 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 - [x] 3.1 Add a registry-driven edition selector at the guided character-creation entry point (selected `editionId` is passed to the registered creator and persisted on the new character; publication uncertainty is labelled).
 - [x] 3.2 Unify guided creation, blank-sheet creation and app-backup import/restore behind a common creation-method flow (new characters select an edition; restored records retain their embedded edition metadata).
 - [x] 3.3 Complete edition-specific wizard integration and rules-driven validation across creation methods (guided and blank creation now share a registry-backed normalize/validate/schema-stamp gate; imported payloads already use the same edition schema checks).
-- [ ] 3.4 Add per-character edition settings and guarded edition changes.
+- [x] 3.4 Add per-character edition settings and guarded edition changes (inspection and eligibility UI implemented; actual conversion remains blocked until Phase 5).
 
 ## Phase 4 — PDF ingestion
 - [ ] 4.1 Detect ordinary PDFs, AcroForms, XFA forms and image-only/scanned PDFs.
