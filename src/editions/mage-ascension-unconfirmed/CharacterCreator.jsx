@@ -40,12 +40,12 @@ function initWiz() {
     mental:   { Intelligence: CREATION.startingDotsPerAttribute, Wits: CREATION.startingDotsPerAttribute, Resolve: CREATION.startingDotsPerAttribute },
     // Step 3 – skill priority & values
     skillPriority: [null, null, null],
-    physSkills:  PHYS_SKILLS.map(l => ({ label: l, spec: '', value: 0 })),
-    socSkills:   SOC_SKILLS.map(l  => ({ label: l, spec: '', value: 0 })),
-    mentSkills:  MENT_SKILLS.map(l => ({ label: l, spec: '', value: 0 })),
+    physSkills:  PHYS_SKILLS.map(l => ({ label: l, spec: '', value: CREATION.startingDotsPerAbility })),
+    socSkills:   SOC_SKILLS.map(l  => ({ label: l, spec: '', value: CREATION.startingDotsPerAbility })),
+    mentSkills:  MENT_SKILLS.map(l => ({ label: l, spec: '', value: CREATION.startingDotsPerAbility })),
     // Step 4
-    spheres:     ALL_SPHERES.map(n => ({ name: n, value: 0 })),
-    backgrounds: Array(CREATION.backgroundSlots).fill(null).map(() => ({ name: '', value: 0 })),
+    spheres:     ALL_SPHERES.map(n => ({ name: n, value: CREATION.startingSphereRating })),
+    backgrounds: Array(CREATION.backgroundSlots).fill(null).map(() => ({ name: '', value: CREATION.startingBackgroundRating })),
     arete: CREATION.startingArete,
     // Step 5 – freebies
     fbAttrExtra:  {}, // attr name -> extra dots bought
