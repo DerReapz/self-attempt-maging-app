@@ -262,3 +262,19 @@ Date: 2026-12-15
 - Round-trip checks for JSON, app-generated PDF and PDF ZIP remain pending in the full app runtime.
 - Third-party ordinary PDFs, AcroForms, XFA and scanned PDFs remain Phase 4.
 - No local character records, Supabase schema, production data or DM application code was changed.
+
+
+## Task 3.3 — Edition-specific creation validation
+Date: 2026-12-15
+
+### Implemented and inspected
+- Added `prepareEditionSheet()` to the registry and routed both blank and guided creation through it before persistence.
+- Confirmed the Mage creator's rule catalogues and numerical creation settings are sourced from the edition module and exposed by the registry as the same object.
+- Added tests for normalization/default completion, current schema stamping, preservation of unknown sheet fields and rejection of malformed sheets.
+- Inspected the existing import mapper: it checks edition/schema compatibility, normalizes, validates and rejects unsupported payloads before CharacterList writes imported records.
+
+### Verification status
+- New and existing registry tests: **not executed**.
+- Full application test suite and production build: **not executed**.
+- Browser/device creation and import/restore regression checks: pending.
+- No tests/build are represented as passing. No production data or cloud schema was changed.
