@@ -70,7 +70,7 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 
 ## Confirmed guided-creation edition selection (Task 3.1)
 - Guided character creation begins with a registry-driven selector sourced from `listEditions()`; the UI does not maintain a separate hard-coded list of edition IDs.
-- The selector only lists registered profiles that expose a creation loader. The selected stable `editionId` is passed to the registry-based creation dispatcher.
+- The selector only lists registered profiles that expose a creation loader. The selected stable `editionId` is passed to the registry-based creation dispatcher and persisted on the new canonical character record.
 - When a profile's `publishedEdition` is null, the selector identifies its publication edition as unverified. The current Mage profile remains `mage-ascension-unconfirmed`.
 - The separate Blank Sheet and Import / Restore actions are not yet routed through this selector. Task 3.2 is responsible for unifying the creation methods behind a common flow.
 
