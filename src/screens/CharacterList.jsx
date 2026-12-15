@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { Toast } from '../components/SharedUI.jsx';
 import CloudVaultModal from '../components/CloudVaultModal.jsx';
-import { loadAll, saveAll, newId, createCharacterRecord, normalizeCharacterRecord, exportCharsToJson, parseCharacterBackup, subscribe } from '../utils/storage.js';
+import { loadAll, saveAll, newId, normalizeCharacterRecord, exportCharsToJson, parseCharacterBackup, subscribe } from '../utils/storage.js';
 import { exportCharAsPDF } from '../utils/pdfExport.js';
 import { exportAllAsPDFZip, importFromPDF, importFromPDFZip } from '../utils/backup.js';
 import { pushAllVault, subscribeVaultStatus } from '../lib/vault.js';
