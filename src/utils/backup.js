@@ -78,7 +78,7 @@ export async function importFromPDF(file) {
   return extractFromPDFBytes(new Uint8Array(buffer));
 }
 
-function extractFromPDFBytes(bytes) {
+export function extractFromPDFBytes(bytes) {
   // PDF info dictionary is uncompressed; decode as latin-1 to preserve every byte.
   let text = '';
   for (let i = 0; i < bytes.length; i++) {
