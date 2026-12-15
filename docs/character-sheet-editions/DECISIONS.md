@@ -46,9 +46,17 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 - `schemaVersion` is a separate concern describing serialized payload shape; it is defined in Task 2.2, not conflated with `editionId`.
 - Full contract: `docs/character-sheet-editions/METADATA-CONTRACT.md`.
 
+## Confirmed character sheet schema version contract (Task 2.2)
+- Canonical local wrappers now use `schemaVersion` alongside `editionId`: `{ id, createdAt, updatedAt, editionId, schemaVersion, sheet }`.
+- `schemaVersion` is a positive safe integer scoped to the serialized `sheet` payload for its `editionId`. It does not version the outer wrapper or the JSON backup envelope.
+- The legacy/bootstrap default is version `1`. Missing or invalid values resolve to 1.
+- Explicit valid future versions are preserved even when an older client does not support them. Clients must never clamp a future version down to the locally supported version.
+- Edition-specific current versions and exact migration functions belong in the edition registry. Migrations must be explicit, sequential and non-destructive; no automatic sheet transformation is introduced by Task 2.2.
+- The current Supabase vault and DM session payloads still omit wrapper metadata. Task 2.2 preserves/defaults schemaVersion locally; Phase 6 must extend database and sync contracts for reliable cross-device propagation.
+
 ## Proposed architecture (pending Phase 2 design)
-- A canonical character record wrapper contains identity, timestamps, `editionId` and the edition-specific sheet payload. Task 2.2 will add the independently managed `schemaVersion`.
-- `editionId` is confirmed in Task 2.1. `schemaVersion` is the separate serialized-payload version field to be defined in Task 2.2.
+- A canonical character record wrapper contains identity, timestamps, `editionId`, `schemaVersion` and the edition-specific sheet payload.
+- `editionId` and the edition-scoped serialized-payload `schemaVersion` are confirmed in Tasks 2.1 and 2.2 respectively.
 - The edition registry should own schema defaults, renderer, creation flow, validation and import mapping.
 - PDF processing should use deterministic/local extraction first. AI interpretation should be reserved for ambiguous/unrecognised layouts and fields.
 - Ordinary PDF text extraction and AcroForm field extraction are distinct paths. XFA and scanned/image-only PDFs should be detected and handled explicitly rather than silently misread.
