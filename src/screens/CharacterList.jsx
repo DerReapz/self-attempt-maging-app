@@ -137,7 +137,9 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef }
     }
   };
 
-  if (importActionRef) importActionRef.current = handleImport;
+  useEffect(() => {
+    if (importActionRef) importActionRef.current = handleImport;
+  }, [importActionRef, handleImport]);
 
   const handleExportAll = async () => {
     try {
