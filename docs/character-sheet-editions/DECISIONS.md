@@ -102,3 +102,11 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 - Blank Sheet obtains its payload from the selected edition's `createEditionDefaultSheet()` registry path; it does not use a global default-sheet import.
 - Import / Restore does not ask the user to select a new edition. Supported app backups carry their own character edition metadata and are restored through the edition import mapper.
 - At this stage, PDF import means app-generated PDFs carrying the app's embedded character payload, plus JSON and PDF ZIP backups. Third-party PDF extraction remains Phase 4.
+
+
+## Confirmed creation validation contract (Task 3.3)
+- Every newly created sheet must pass through `prepareEditionSheet(editionId, sheet)` before it is saved. The helper uses the selected registered profile's normalizer and validator and stamps that profile's current schema version.
+- Guided and blank creation use this shared gate. Existing app JSON/PDF imports continue to use the registered source mapper, which applies the same normalize-then-validate sequence and refuses unsupported/future schema versions.
+- The guided creator's rule catalogue and numeric creation parameters are edition-owned. The registry's `rules` reference and the creator's `MAGE_CREATION_RULES` import are the same object; there must not be a second independently maintained copy of those values.
+- The current profile validator is a structural payload validator. It must not be described as a complete rules legality engine or as verification against a published Mage edition.
+- A failed preparation must stop before local storage is modified. No implicit edition conversion or schema downgrade is allowed.
