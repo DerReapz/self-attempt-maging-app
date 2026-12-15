@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { Toast } from '../components/SharedUI.jsx';
 import CloudVaultModal from '../components/CloudVaultModal.jsx';
-import { loadAll, saveAll, newId, createCharacterRecord, normalizeCharacterRecord, exportCharsToJson, subscribe } from '../utils/storage.js';
+import { loadAll, saveAll, newId, createCharacterRecord, normalizeCharacterRecord, exportCharsToJson, parseCharacterBackup, subscribe } from '../utils/storage.js';
 import { exportCharAsPDF } from '../utils/pdfExport.js';
 import { exportAllAsPDFZip, importFromPDF, importFromPDFZip } from '../utils/backup.js';
 import { pushAllVault, subscribeVaultStatus } from '../lib/vault.js';
@@ -70,32 +70,47 @@ export default function CharacterList({ onOpen, onStartCreate }) {
       const name = file.name.toLowerCase();
 
       if (name.endsWith('.pdf')) {
-        const ch      = await importFromPDF(file);
-        const id      = ch.id || newId();
-        const updated = { ...loadAll(), [id]: { ...ch, id, updatedAt: Date.now() } };
+        const imported = await importFromPDF(file);
+        const record = normalizeCharacterRecord(imported, imported?.id || newId());
+        if (!record?.sheet) throw new Error('The PDF did not contain a valid character sheet.');
+        const id = record.id;
+        const updated = { ...loadAll(), [id]: { ...record, updatedAt: Date.now() } };
         saveAll(updated);
         setChars(updated);
-        toast2(`Restored "${ch.sheet?.identity?.name || 'Unnamed Mage'}" from PDF ✓`);
+        toast2(`Restored "${record.sheet?.identity?.name || 'Unnamed Mage'}" from PDF ✓`);
 
       } else if (name.endsWith('.zip')) {
-        const { chars, skipped } = await importFromPDFZip(file);
+        const { chars: importedChars, skipped } = await importFromPDFZip(file);
         const all = loadAll();
-        for (const ch of chars) {
-          const id = ch.id || newId();
-          all[id]  = { ...ch, id, updatedAt: Date.now() };
+        let restored = 0;
+        let invalid = 0;
+        for (const imported of importedChars) {
+          const record = normalizeCharacterRecord(imported, imported?.id || newId());
+          if (!record?.sheet) {
+            invalid += 1;
+            continue;
+          }
+          all[record.id] = { ...record, updatedAt: Date.now() };
+          restored += 1;
         }
+        if (!restored) throw new Error('No valid character sheets could be restored from this ZIP.');
         saveAll(all);
-        setChars(loadAll());
-        const skipNote = skipped.length ? ` (${skipped.length} skipped)` : '';
-        toast2(`Restored ${chars.length} character${chars.length !== 1 ? 's' : ''} from ZIP${skipNote} ✓`, 4000);
+        setChars(all);
+        const skippedCount = skipped.length + invalid;
+        const skipNote = skippedCount ? ` (${skippedCount} skipped)` : '';
+        toast2(`Restored ${restored} character${restored !== 1 ? 's' : ''} from ZIP${skipNote} ✓`, 4000);
 
       } else {
-        const data    = JSON.parse(await file.text());
-        const id      = data.id || newId();
-        const updated = { ...loadAll(), [id]: { ...data, id, updatedAt: Date.now() } };
+        const data = JSON.parse(await file.text());
+        const imported = parseCharacterBackup(data);
+        const updated = { ...loadAll() };
+        for (const [id, record] of Object.entries(imported)) {
+          updated[id] = { ...record, id, updatedAt: Date.now() };
+        }
         saveAll(updated);
         setChars(updated);
-        toast2('Character imported ✓');
+        const count = Object.keys(imported).length;
+        toast2(`Restored ${count} character${count !== 1 ? 's' : ''} from JSON ✓`, 4000);
       }
     } catch (e) {
       if (e.message !== 'No file') toast2('Import failed: ' + e.message);
@@ -106,7 +121,7 @@ export default function CharacterList({ onOpen, onStartCreate }) {
 
   const handleExportAll = async () => {
     try {
-      const uri = await exportCharsToJson();
+      const uri = await exportCharsToJson(chars);
       toast2(uri ? `Saved to ${uri}` : 'Characters exported ✓', 4000);
     } catch (e) {
       toast2('Export failed: ' + e.message);
@@ -138,6 +153,16 @@ export default function CharacterList({ onOpen, onStartCreate }) {
     delete updated[id];
     saveAll(updated);
     setChars(updated);
+  };
+
+  const handleExportSingleJson = async (ch) => {
+    try {
+      const safeName = (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_\\- ]/gi, '_');
+      const uri = await exportCharsToJson({ [ch.id]: ch }, `${safeName}.json`);
+      toast2(uri ? `Saved to ${uri}` : 'Character JSON exported ✓', 4000);
+    } catch (e) {
+      toast2('JSON export failed: ' + e.message);
+    }
   };
 
   const handleExportSingle = async (ch) => {
@@ -220,7 +245,7 @@ export default function CharacterList({ onOpen, onStartCreate }) {
       <div style={{ display: 'flex', gap: 10, padding: '0 16px 12px', flexWrap: 'wrap' }}>
         <button style={btnS({ fontSize: 10, color: G.goldDim, borderColor: `${G.gold}55` })} onClick={handleNew}>+ Blank Sheet</button>
         <button style={btnS({ fontSize: 10, color: G.goldDim, borderColor: `${G.gold}55` })} onClick={handleImport} disabled={busy}>{busy ? 'Importing…' : '↑ Import / Restore'}</button>
-        <button style={btnS({ fontSize: 10, color: G.goldDim, borderColor: `${G.gold}55` })} onClick={handleExportAll}>↓ Export .mage</button>
+        <button style={btnS({ fontSize: 10, color: G.goldDim, borderColor: `${G.gold}55` })} onClick={handleExportAll}>↓ Export JSON backup</button>
         <button style={btnS({ fontSize: 10, color: G.teal, borderColor: `${G.teal}55` })} onClick={handleBackupZip} disabled={busy}>{busy ? 'Building…' : '↓ Backup PDF ZIP'}</button>
         {signedIn && (
           <button
@@ -278,9 +303,15 @@ export default function CharacterList({ onOpen, onStartCreate }) {
               </div>
               <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                 <button
+                  onClick={(e) => { e.stopPropagation(); handleExportSingleJson(ch); }}
+                  title="Export character JSON backup"
+                  style={{ fontFamily: 'Cinzel,serif', fontSize: 9, border: `1px solid ${G.gold}44`, borderRadius: 3, background: 'transparent', color: G.goldDim, padding: '5px 7px', cursor: 'pointer' }}
+                >JSON</button>
+                <button
                   onClick={(e) => { e.stopPropagation(); handleExportSingle(ch); }}
+                  title="Export character PDF"
                   style={{ fontFamily: 'Cinzel,serif', fontSize: 10, border: `1px solid ${G.gold}44`, borderRadius: 3, background: 'transparent', color: G.goldDim, padding: '5px 10px', cursor: 'pointer' }}
-                >↓</button>
+                >PDF</button>
                 <button
                   onClick={(e) => { e.stopPropagation(); handleDelete(ch.id, name); }}
                   style={{ fontFamily: 'Cinzel,serif', fontSize: 10, border: `1px solid ${G.red}`, borderRadius: 3, background: 'transparent', color: G.red, padding: '5px 10px', cursor: 'pointer' }}
