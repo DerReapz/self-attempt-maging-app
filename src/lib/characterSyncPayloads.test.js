@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  upsertCharacter,
   buildPlayerVaultRow,
   mapPlayerVaultRowToLocal,
   buildSessionCharacterRow,
@@ -34,6 +35,7 @@ test('player vault payload preserves the complete sheet and stable local ID', ()
   const payload = buildPlayerVaultRow('player-1', 'local-character-1', record);
   assert.deepEqual(payload, {
     player_id: 'player-1',
+    edition_id: 'future-edition-metadata', schema_version: 1,
     char_id: 'local-character-1',
     name: 'Test Adept',
     sheet,
@@ -108,6 +110,7 @@ test('DM session payload keeps the raw sheet shape expected by the DM renderer',
   );
   assert.deepEqual(payload, {
     session_id: 'session-1',
+    edition_id: 'future-edition', schema_version: 1, source_char_id: 'local-character-3',
     player_id: 'player-1',
     name: 'Test Adept',
     sheet,
@@ -158,4 +161,39 @@ test('older player vault rows without created_at use client update time as a fal
   assert.equal(restored.createdAt, 950);
   assert.equal(restored.updatedAt, 950);
   assert.equal(restored.schemaVersion, 1);
+});
+
+
+test('cloud identity travels with the sheet, including unknown profiles and future versions', () => {
+  const record = createCharacterRecord(sampleSheet(), { editionId: 'other', schemaVersion: 17 });
+  const row = buildPlayerVaultRow('p', 'c', record);
+  const restored = mapPlayerVaultRowToLocal(JSON.parse(JSON.stringify(row)));
+  assert.equal(restored.editionId, 'other');
+  assert.equal(restored.schemaVersion, 17);
+  const local = { ...record, editionId: 'different', schemaVersion: 42, custom: 'kept' };
+  const replaced = mapPlayerVaultRowToLocal(row, local);
+  assert.equal(replaced.editionId, 'other');
+  assert.equal(replaced.schemaVersion, 17);
+  assert.equal(replaced.custom, 'kept');
+  assert.equal(mapPlayerVaultRowToLocal({ ...row, schema_version: null }, local).schemaVersion, 1);
+  assert.equal(buildSessionCharacterRow('s','p',record,'c').schema_version, 17);
+});
+
+test('retry only known legacy schema failures for unconfirmed v1 characters', async () => {
+  const rows = [];
+  let code = 'PGRST204';
+  const table = { upsert(row) {
+    rows.push(row);
+    return { error: row.edition_id ? { code, message: 'missing edition_id' } : null };
+  } };
+  const row = buildSessionCharacterRow('s', 'p', sampleSheet(), 'c');
+  assert.equal((await upsertCharacter(table, row, 'session_id,player_id')).error, null);
+  assert.equal(rows.length, 2);
+  assert.deepEqual(Object.keys(rows[1]).sort(), ['name', 'player_id', 'session_id', 'sheet']);
+  for (const extra of [{ edition_id: 'future' }, { schema_version: 2 }]) {
+    assert.ok((await upsertCharacter(table, { ...row, ...extra }, 'x')).error);
+  }
+  code = '42501';
+  assert.ok((await upsertCharacter(table, row, 'x')).error);
+  assert.equal(rows.length, 5);
 });

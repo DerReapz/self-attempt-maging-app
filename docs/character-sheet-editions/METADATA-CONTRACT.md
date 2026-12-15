@@ -85,3 +85,6 @@ Task 2.2 introduces and persists the version field and its validation/default ru
 - Verify the current app profile against the exact published Mage rules edition before assigning a more specific public edition identity.
 - Add additional edition modules only when their schemas, rules, creation flows, renderers and import mappings can be independently specified and tested.
 - Extend DM and cloud-vault metadata persistence in Phase 6.
+
+## Phase 6 update (supersedes the earlier sync limitation once migration 012 is deployed)
+Player vault and session writes include edition_id and schema_version beside the raw sheet. Session shares include source_char_id. Explicit remote metadata travels with the sheet. Legacy rows without it retain compatible local metadata, otherwise use the documented fallback. No provenance, PDF originals or arbitrary wrapper fields are uploaded. Legacy schemas can accept only unconfirmed v1 writes. Other profiles and versions require migration 012.

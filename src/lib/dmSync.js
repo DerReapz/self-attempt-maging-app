@@ -8,7 +8,7 @@
 
 import { supabase, ensureProfile, isConfigured } from './supabase.js';
 import { loadAll, subscribe } from '../utils/storage.js';
-import { buildSessionCharacterRow } from './characterSyncPayloads.js';
+import { upsertCharacter, buildSessionCharacterRow } from './characterSyncPayloads.js';
 
 const LINKS_KEY = 'mage_session_links';
 
@@ -114,9 +114,7 @@ async function pushOne(sessionId, ch, localId) {
   if (!user) throw new Error('Not signed in');
   const payload = buildSessionCharacterRow(sessionId, user.id, ch, localId);
   if (!payload) throw new Error('Character has no valid sheet data');
-  const { error } = await supabase
-    .from('characters')
-    .upsert(payload, { onConflict: 'session_id,player_id' });
+  const { error } = await upsertCharacter(supabase.from('characters'), payload, 'session_id,player_id');
   if (error) throw error;
 }
 

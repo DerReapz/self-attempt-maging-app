@@ -328,3 +328,6 @@ Date: 2026-12-15
 
 ## Task 5.5 — Preserve sources and confirm conversion losses
 - 82/82 tests and npm run build passed. Synthetic tests checked confirmation, loss acceptance, changed source, tampered report and source preservation. Chrome verified the single-profile settings block, return to editor and PDF flow. No live conversion, Android or cloud tests.
+
+## Task 6.1 — Player sync metadata
+- 84/84 tests and npm run build passed. Tested fresh-device metadata, explicit profile replacement, legacy rows, unknown IDs, future versions and restricted retry. No live Supabase access.

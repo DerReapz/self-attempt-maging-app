@@ -16,7 +16,7 @@
 
 import { supabase, isConfigured } from './supabase.js';
 import { loadAll, saveAll, subscribe } from '../utils/storage.js';
-import { buildPlayerVaultRow, mapPlayerVaultRowToLocal } from './characterSyncPayloads.js';
+import { upsertCharacter, buildPlayerVaultRow, mapPlayerVaultRowToLocal } from './characterSyncPayloads.js';
 
 const PUSH_DEBOUNCE_MS = 700;
 
@@ -125,9 +125,7 @@ async function pushBatch() {
       if (ch == null) continue; // never tombstone — the cloud is a backup
       const payload = buildPlayerVaultRow(userId, id, ch);
       if (!payload) continue;
-      const { error } = await supabase
-        .from('player_characters')
-        .upsert(payload, { onConflict: 'player_id,char_id' });
+      const { error } = await upsertCharacter(supabase.from('player_characters'), payload, 'player_id,char_id');
       if (error) throw error;
       lastCloudLiveIds.add(id);
     }
@@ -205,7 +203,7 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } = 
   try {
     const { data, error } = await supabase
       .from('player_characters')
-      .select('char_id, name, sheet, created_at, client_updated_at, deleted_at')
+      .select('*')
       .eq('player_id', userId);
     if (error) throw error;
 
@@ -310,9 +308,7 @@ export async function pushAllVault() {
   let pushed = 0;
   try {
     for (const payload of entries) {
-      const { error } = await supabase
-        .from('player_characters')
-        .upsert(payload, { onConflict: 'player_id,char_id' });
+      const { error } = await upsertCharacter(supabase.from('player_characters'), payload, 'player_id,char_id');
       if (error) throw error;
       lastCloudLiveIds.add(payload.char_id);
       pushed++;
@@ -341,7 +337,7 @@ export async function listCloudCharacters() {
   try {
     const { data, error } = await supabase
       .from('player_characters')
-      .select('char_id, name, sheet, created_at, client_updated_at, deleted_at')
+      .select('*')
       .eq('player_id', userId)
       .order('client_updated_at', { ascending: false });
     if (error) throw error;
@@ -358,7 +354,7 @@ export async function restoreOneFromCloud(charId) {
   try {
     const { data, error } = await supabase
       .from('player_characters')
-      .select('char_id, name, sheet, created_at, client_updated_at, deleted_at')
+      .select('*')
       .eq('player_id', userId)
       .eq('char_id', charId)
       .maybeSingle();

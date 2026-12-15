@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **5.5 — Preserve sources and confirm conversion losses**
-- Status: **Implemented and tested. 23 of 27 tasks complete.**
+- Current task: **6.1 — Player sync metadata**
+- Status: **Implemented and tested. 24 of 27 tasks complete.**
 - Working branch: `gpt-fork`
 - Base branch: `main`
-- Next task: **6.1 — Preserve edition metadata in player synchronisation**
+- Next task: **6.2 — Update the Supabase data contract**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -418,3 +418,6 @@ Date: 2026-12-15
 
 ## Task 5.5 — Preserve sources and confirm conversion losses
 - Confirmed conversion creates a separate record and opens it. Original ID, sheet, timestamps, custom metadata and session links remain untouched. Only synthetic converters were tested. No second production profile or real converter exists.
+
+## Task 6.1 — Player sync metadata
+- Player vault and session writes now include separate edition metadata. Cloud and realtime restores accept legacy and new rows. Database rollout pending.

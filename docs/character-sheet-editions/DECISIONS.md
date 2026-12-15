@@ -160,3 +160,6 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 
 ## Task 5.5 — Preserve sources and confirm conversion losses
 - Recompute against the current roster before writing, reject stale or modified previews and require separate loss acknowledgement. A distinct ID preserves the original and avoids replacing the linked session sheet. Normal vault behaviour applies to copies.
+
+## Task 6.1 — Player sync metadata
+- Use nullable sibling columns and select complete vault rows for compatibility. Retry only recognised missing-column failures for the legacy v1 profile. Never strip a valid unknown profile or future version for a legacy server.
