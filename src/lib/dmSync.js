@@ -7,7 +7,7 @@
 // Hook into the existing save path via storage.subscribe().
 
 import { supabase, ensureProfile, isConfigured } from './supabase.js';
-import { loadAll, subscribe } from '../utils/storage.js';
+import { loadAll, subscribe, normalizeCharacterRecord } from '../utils/storage.js';
 
 const LINKS_KEY = 'mage_session_links';
 
@@ -99,14 +99,16 @@ export async function leaveSession(sessionId) {
 
 // ── Pushing a character ───────────────────────────────────────────────────
 
-async function pushOne(sessionId, ch) {
+async function pushOne(sessionId, ch, localId) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not signed in');
-  const name = ch?.sheet?.identity?.name || 'Unnamed Mage';
+  const character = normalizeCharacterRecord(ch, localId);
+  const sheet = character?.sheet || {};
+  const name = sheet?.identity?.name || 'Unnamed Mage';
   const { error } = await supabase
     .from('characters')
     .upsert(
-      { session_id: sessionId, player_id: user.id, name, sheet: ch.sheet || {} },
+      { session_id: sessionId, player_id: user.id, name, sheet },
       { onConflict: 'session_id,player_id' },
     );
   if (error) throw error;
@@ -117,7 +119,7 @@ export async function pushBoundCharacter(sessionId) {
   if (!localId) throw new Error('No character bound to this session');
   const ch = loadAll()[localId];
   if (!ch) throw new Error('Bound character no longer exists');
-  await pushOne(sessionId, ch);
+  await pushOne(sessionId, ch, localId);
 }
 
 // ── Shared story log ──────────────────────────────────────────────────────
@@ -288,7 +290,7 @@ function scheduleSync(allChars) {
     const links = getLinks();
     const tasks = Object.entries(links)
       .filter(([, localId]) => chars[localId])
-      .map(([sessionId, localId]) => pushOne(sessionId, chars[localId]).catch((e) => {
+      .map(([sessionId, localId]) => pushOne(sessionId, chars[localId], localId).catch((e) => {
         // eslint-disable-next-line no-console
         console.warn('[dmSync] push failed', sessionId, e.message);
       }));
