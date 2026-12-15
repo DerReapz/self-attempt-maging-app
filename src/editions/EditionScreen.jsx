@@ -90,7 +90,7 @@ export default function EditionScreen({ area, editionId, charId, ...props }) {
         fontFamily: 'Cinzel,serif', letterSpacing: '.16em', fontSize: 11,
       }}>LOADING EDITION…</div>
     }>
-      <Screen {...props} charId={charId} />
+      <Screen {...props} charId={charId} editionId={resolvedEditionId} />
     </Suspense>
   );
 }
