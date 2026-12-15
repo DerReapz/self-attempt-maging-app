@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **4.4 — Map PDF evidence to the selected profile**
-- Status: **Implemented and tested. 16 of 27 tasks complete.**
+- Current task: **4.5 — Flag unknown, missing and ambiguous evidence**
+- Status: **Implemented and tested. 17 of 27 tasks complete.**
 - Working branch: `gpt-fork`
 - Base branch: `main`
-- Next task: **4.5 — Flag unknown, missing and ambiguous fields**
+- Next task: **4.6 — Validate mapped values against edition rules**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -397,3 +397,6 @@ Date: 2026-12-15
 
 ## Task 4.4 — Map PDF evidence to the selected profile
 - Implemented in-memory mapping of AcroForm values and ordinary single-run label/value text. No template-specific dot recognition, cross-run guessing or automatic save.
+
+## Task 4.5 — Flag unknown, missing and ambiguous evidence
+- Draft review exposes unknown evidence, missing schema paths, ambiguous candidate groups, parser warnings and mixed-content status. No UI or storage changes.

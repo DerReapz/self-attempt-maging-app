@@ -139,3 +139,6 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 
 ## Task 4.4 — Map PDF evidence to the selected profile
 - Restrict paths to known schema leaves, omit fixed skill labels, support direct attribute, identity and ability names. No assignment for conflicts, multiple choices or unconvertible input. Retain all source evidence, including unmatched runs. Only a supplied profile selects the mapper.
+
+## Task 4.5 — Flag unknown, missing and ambiguous evidence
+- Missing means absent or blank, including optional fields. It is informational. Identical repeated values agree. Conflicts, unconvertible values and multi-selects for scalar fields require review. Keep raw candidates and locations.

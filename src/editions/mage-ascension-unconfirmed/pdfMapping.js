@@ -71,5 +71,21 @@ export function mapMagePdfDraft(source) {
       assignments.push({ path, value: converted });
     }
   }
-  return { candidates, assignments };
+  const unknown = candidates.filter(c => !c.path && (c.label || c.value?.trim?.() || c.fieldIndex != null));
+  const missing = [];
+  const ambiguous = [];
+  for (const { path } of new Set(labels.values())) {
+    const group = grouped.get(path.join('.'));
+    const empty = c => c.value == null || (typeof c.value === 'string' && !c.value.trim())
+      || (Array.isArray(c.value) && !c.value.length);
+    if (!group || group.every(empty)) {
+      missing.push([...path]);
+    } else if (group.some(c => c.converted === undefined || c.converted !== group[0].converted)) {
+      ambiguous.push({ path: [...path], candidates: group });
+    }
+  }
+  return {
+    candidates, assignments,
+    review: { unknown, missing, ambiguous, warnings: source.warnings ?? [], mixedContent: !!source.mixedContent },
+  };
 }

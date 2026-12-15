@@ -40,3 +40,22 @@ test('form drafts retain collisions, unfamiliar keys and array values without wr
     { path: ['gearCarried', '0'], value: 'Book' },
   ]);
 });
+
+test('review flags distinguish absent, blank, unknown, repeated and conflicting evidence', () => {
+  const fields = [
+    ['Name', 'Ana'], ['name', 'Ana'], ['Tradition', ' '],
+    ['Strength', '1'], ['physical.Strength', '3'], ['Wits', 'dots'],
+    ['Concept', ['A', 'B']], ['Custom', 'Keep'],
+  ].map(([name, value]) => ({ name, value }));
+  const warnings = [{ code: 'missing-widget', id: '18R' }];
+  const { review, assignments } = mapPdfDraft(id, { kind: 'acroform', fields, warnings });
+  assert.equal(assignments.length, 1);
+  assert.deepEqual(review.warnings, warnings);
+  assert.deepEqual(review.unknown.map(c => c.fieldIndex), [7]);
+  const missing = review.missing.map(path => path.join('.'));
+  assert.ok(missing.includes('identity.tradition') && missing.includes('notes'));
+  assert.ok(!missing.includes('identity.name') && !missing.includes('mental.Wits'));
+  assert.deepEqual(review.ambiguous.map(a => a.path.join('.')).sort(),
+    ['identity.concept', 'mental.Wits', 'physical.Strength']);
+  assert.deepEqual(review.ambiguous.find(a => a.path[0] === 'physical').candidates.map(c => c.value), ['1', '3']);
+});

@@ -307,3 +307,6 @@ Date: 2026-12-15
 
 ## Task 4.4 — Map PDF evidence to the selected profile
 - npm test passed 73/73. Generated text PDF and synthetic widget evidence covered typed assignments, arrays, unknown labels, conflicting names, attempted edition overrides, unsupported sources and explicit edition selection. Production Vite API build passed with existing warnings. No real third-party sheet template was supplied.
+
+## Task 4.5 — Flag unknown, missing and ambiguous evidence
+- npm test passed 74/74 and the Vite API production build passed with existing warnings. Focused review tests checked blanks, missing paths, unknown keys, conflicting and agreeing aliases, multiple choices and warning propagation.
