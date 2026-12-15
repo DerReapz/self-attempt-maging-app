@@ -58,7 +58,7 @@ Keep the existing Mage: The Ascension sheet behaviour as the first supported edi
 
 - [x] Verify the standard M20 schema, creation rules and validation against the core rulebook. Document source references and optional rules separately. [Initial allocation checks and source audit](M20-RULES.md) complete. Standard ledger verified within the documented scope. Optional systems and deferred prices excluded.
 - [x] Build and test a distinct profile with its own defaults, creator, renderer, validation and PDF mapping. Verified generated standard and interactive fixtures. Publisher layout checks remain pending. Preserve unsupported DM views until the DM renderer supports M20.
-- [ ] Review each source field as a direct mapping, a player choice or an omission. Test custom fields, conflicting values and experienced characters. Do not equate ratings by position.
+- [x] Review each source field as a direct mapping, a player choice or an omission. Test custom fields, conflicting values and experienced characters. Do not equate ratings by position.
 - [ ] Enable the forward converter only after validating the mapping and loss report. Test consent, cancellation, separate-copy creation, backup and sync round trips. Keep the source unchanged.
 
 ### Final M20 task — Resolve OCR gaps on pages 249 and 253

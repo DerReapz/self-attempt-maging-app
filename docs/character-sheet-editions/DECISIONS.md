@@ -192,3 +192,6 @@ Keep character data independent of creation budgets. Preserve extensions and sep
 
 ## M20 profile integration
 Keep the legacy profile first. Share PDF evidence grouping but use separate approved target paths. Leave ambiguous Appearance and Avatar labels for manual review. The M20 PDF is a readable summary with a complete embedded backup. The editor blocks overwriting a concurrently changed record.
+
+## M20 source field review
+Legacy Wizard stores Essence under Avatar and may combine Nature and Demeanor in Paradigm. Do not assign those values automatically. Match named traits uniquely, preserve the original and report unmatched evidence.

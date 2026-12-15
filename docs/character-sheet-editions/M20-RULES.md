@@ -32,3 +32,15 @@ The [last task in the M20 plan](PLAN.md#final-m20-task--resolve-ocr-gaps-on-page
 - Backgrounds use seven base points. Enhancement, Sanctum and Totem cost two per dot (pp. 313, 324, 327). Requisitions and Secret Weapons require the Union (pp. 321, 325). Storyteller eligibility, role prerequisites, pooled or extended Backgrounds, custom specialisations and individual Merit and Flaw descriptions require manual review.
 - The guided path uses primary Abilities, ordinary Spheres and standard ratings up to five. Record secondary abilities and additional traits as text. Track permanent and current Willpower separately (p. 330), permanent Paradox as a subset of total Paradox (pp. 313, 331), and seven standard wound levels (p. 406). Defer the printed wheel capacity to the last task.
 - Guided point reconciliation uses Arete increases, additional Ability, Background and Sphere dots, Willpower, Quintessence bundles and manually priced Merits and Flaws. Unknown costs are excluded. This does not certify every possible character.
+
+## Unconfirmed v1 to M20 v1 review
+
+| Source | Treatment |
+|---|---|
+| Name, concept, chronicle, tradition | Transfer text. Tradition becomes the affiliation label only. No inferred affinity. |
+| Strength, Dexterity, Stamina, Charisma, Manipulation, Intelligence, Wits | Copy nonnegative integer ratings by exact key. |
+| Skills, Backgrounds and Spheres | Copy uniquely named ratings across groups. Keep named ability specialties as text. No positional equivalence. Report unassigned ratings, descriptions, duplicates and extra fields. |
+| Arete and Quintessence | Count boolean marks. A missing or unusable Arete rating needs review. |
+| XP, appearance, history and notes | Copy integer XP and narrative text. Keep narrative appearance separate from the Attribute. |
+| Composure, Resolve, Avatar, Paradigm, Willpower, health and Paradox | Require player review. Start with M20 defaults and list original values. |
+| Other identity details, tenets, touchstones, merits, flaws, haven, gear, other narrative, custom data | Preserve the complete original. Report populated unmapped leaves with source paths. The new sheet receives no arbitrary foreign fields. |

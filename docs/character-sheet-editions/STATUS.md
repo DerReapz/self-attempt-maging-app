@@ -441,3 +441,6 @@ Implemented an isolated v1 schema and standard guided ledger. Registration and U
 
 ## M20 profile integration
 M20 is selectable for blank, guided and external PDF creation. The editor uses explicit saves and flushes before returning or opening settings. App JSON, PDF and ZIP restore use the M20 schema. The DM app retains its read-only fallback for M20.
+
+## M20 source field review
+Reviewed the v1 forward map. Exact name matches and conservative omissions are documented in M20-RULES.md. Registration follows confirmation tests.

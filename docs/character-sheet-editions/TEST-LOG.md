@@ -361,3 +361,6 @@ Documentation only. Checked that the OCR task follows all four existing M20 task
 
 ## M20 profile integration
 95 player and three cross-app tests passed, including generated ordinary and AcroForm fixtures, extended JSON/PDF/ZIP round trips and rejection of mismatched profiles and future schemas. Production build passed. Isolated Chrome at 375px verified guided and blank creation, overspend blocking, save, settings and reload, plus the old profile PDF flow. Publisher forms, device use and live sync remain unverified.
+
+## M20 source field review
+98 player tests and 3 cross-app checks passed, production build passed. An initial fixture accidentally duplicated Occult across skill groups and was correctly left unmapped. Fixed the single-match fixture and retained duplicate coverage. Tested custom data, malformed values, all top-level sections, advanced ratings and non-mutation.
