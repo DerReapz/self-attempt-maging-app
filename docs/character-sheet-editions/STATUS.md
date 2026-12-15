@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 - Current task: **2.4 — Isolate the current sheet as the first supported edition module**
-- Status: **Implemented: defaults, rule catalogue, guided creator and renderer are edition-owned; app screen dispatch, blank creation and JSON/PDF import flows use the registry. Focused tests have been added but not executed; full app tests/build and device validation remain pending.**
+- Status: **Implementation complete: defaults, rule catalogue, guided creator and renderer are edition-owned; app screen dispatch, blank creation and JSON/PDF import flows use the registry. The 16-test registry suite is committed but not executed; full app tests/build and device validation remain pending.**
 - Working branch: `feature/character-sheet-editions-foundation`
 - Base branch: `main`
 - Next task: **3.1 — Add edition selection to character creation**
@@ -296,7 +296,7 @@ No production database schema, Supabase rows, or user localStorage was changed. 
 - Unsupported edition IDs, future schema versions, migration-required records and invalid schema metadata are blocked from editing with an explanatory screen; their stored payload is not rewritten by this dispatch layer.
 
 ### Tests and verification
-- Extended `src/editions/registry.test.js` to check that the old default-sheet import path is a compatibility facade over the edition module and that the creator's rule catalogue is the exact object exposed by the registered profile.
+- Extended `src/editions/registry.test.js` to check that the old default-sheet import path is a compatibility facade over the edition module, the creator's rule catalogue is the exact object exposed by the registered profile, and starting ratings come from the edition rule configuration. The registry test file currently contains 16 test cases.
 - The existing registry suite also covers profile registration, default sheet isolation, rule metadata, schema validation/compatibility, sequential migrations, and import mapping/rejection.
 - Tests were **not executed** in this environment. The GitHub connector can inspect and commit source files, but no repository checkout or build runtime is available here; the container also cannot resolve `raw.githubusercontent.com`.
 - Full `npm test`, Vite build, runtime UI test, Android/browser checks and end-to-end import round trips remain pending.
