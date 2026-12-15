@@ -56,14 +56,14 @@
 
 ### F6 — Player cloud vault drops outer character metadata
 - Supabase table `player_characters` stores `char_id`, `name`, `sheet`, `client_updated_at`, `deleted_at`.
-- `vault.js` writes only `ch.sheet` into the cloud `sheet` column.
+- `vault.js` now normalises current and legacy records before writing only the character `sheet` into the cloud `sheet` column.
 - `rowToLocal()` reconstructs `{ id, sheet, createdAt, updatedAt }`.
-- Any future outer fields such as `editionId`, `schemaVersion`, import provenance or custom metadata would be lost unless the cloud contract is extended or metadata is embedded in the sheet payload.
+- Legacy sheet content is no longer mistaken for an empty `ch.sheet`, but future outer fields such as `editionId`, `schemaVersion`, import provenance or custom metadata would still be lost unless the cloud contract is extended or metadata is embedded in the sheet payload.
 
 ### F7 — DM session sync also sends only raw sheet data
-- `dmSync.js` upserts `{ session_id, player_id, name, sheet: ch.sheet || {} }`.
-- DM app reads the `characters.sheet` JSONB column and passes it to `mergeSheet()`.
-- Edition metadata outside `sheet` is not currently sent to the DM dashboard.
+- `dmSync.js` now normalises current and legacy character records before upserting the `sheet` JSONB payload.
+- DM app reads `characters.sheet` and passes it to `mergeSheet()`.
+- Legacy sheet values are now preserved on push, but edition metadata outside `sheet` is still not sent to the DM dashboard.
 
 ### F8 — Player and DM sheet defaults are not identical
 - Both repositories have `src/data/defaultSheet.js`.
