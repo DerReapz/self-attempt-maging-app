@@ -435,3 +435,6 @@ Date: 2026-12-15
 ## Task 6.4 — Cross-application regression checks
 - Both branches contain the implementation. The DM checkpoint is f7f1e4e. Run node scripts/check-editions.mjs ../dm from the player checkout with both repositories available. Historical findings above describe earlier checkpoints.
 - No production rollout or main merge. No second production rules profile, real edition conversion, OCR or XFA extraction. Mapping recognises explicit labels and same-run label/value text. Other layouts need review. The APK workflow still targets Node 20. Use Node 24 for parser tests.
+
+## M20 schema and guided allocation
+Implemented an isolated v1 schema and standard guided ledger. Registration and UI are next. Optional systems and OCR work remain separate.

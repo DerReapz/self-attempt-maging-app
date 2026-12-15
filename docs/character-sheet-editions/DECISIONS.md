@@ -186,3 +186,6 @@ Use the supplied core EPUB for the new M20 profile. Keep the allocation ledger i
 ## M20 task order
 
 Defer the p. 249 sheet and p. 253 freebie and experience table corrections to one final M20 task. These OCR gaps do not block independent development. Do not assign guessed prices or mappings.
+
+## M20 schema and guided allocation
+Keep character data independent of creation budgets. Preserve extensions and separate permanent and current Willpower. Count base purchases and freebie additions separately. Leave unsupported costs unavailable.

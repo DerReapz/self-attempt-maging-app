@@ -355,3 +355,6 @@ Documentation checkpoint only. Searched both development checkouts for M20 refer
 ## M20 task order update
 
 Documentation only. Checked that the OCR task follows all four existing M20 tasks and covers both pages and both cost tables. Application code and rules are unchanged.
+
+## M20 schema and guided allocation
+92 player tests, 3 cross-app tests and production build passed. Covered custom data, advanced characters, allocations, special costs, restrictions and point reconciliation. No UI verification at this checkpoint.

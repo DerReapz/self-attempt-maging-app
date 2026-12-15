@@ -26,3 +26,9 @@ Source: the supplied *Mage: The Ascension 20th Anniversary Edition Core Rulebook
 ## Deferred to the final M20 task
 
 The [last task in the M20 plan](PLAN.md#final-m20-task--resolve-ocr-gaps-on-pages-249-and-253) covers the blank sheet on p. 249 and both cost tables on p. 253. Continue with the core labels on pp. 250 and 252 and independently verified costs. Leave the Attribute freebie purchase and any unverified experience calculations unavailable until confirmed.
+
+## Standard schema and creation ledger
+- Identity, primary traits and ordinary Sphere affinities follow pp. 248, 250–252 and 255–257. The guided path uses a named group and one allowed affinity. The editor accepts custom affiliations.
+- Backgrounds use seven base points. Enhancement, Sanctum and Totem cost two per dot (pp. 313, 324, 327). Requisitions and Secret Weapons require the Union (pp. 321, 325). Storyteller eligibility, role prerequisites, pooled or extended Backgrounds, custom specialisations and individual Merit and Flaw descriptions require manual review.
+- The guided path uses primary Abilities, ordinary Spheres and standard ratings up to five. Record secondary abilities and additional traits as text. Track permanent and current Willpower separately (p. 330), permanent Paradox as a subset of total Paradox (pp. 313, 331), and seven standard wound levels (p. 406). Defer the printed wheel capacity to the last task.
+- Guided point reconciliation uses Arete increases, additional Ability, Background and Sphere dots, Willpower, Quintessence bundles and manually priced Merits and Flaws. Unknown costs are excluded. This does not certify every possible character.
