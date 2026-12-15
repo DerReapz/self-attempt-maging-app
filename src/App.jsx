@@ -7,7 +7,6 @@ import { startVaultAutoSync } from './lib/vault.js';
 import CharacterList    from './screens/CharacterList.jsx';
 import EditionScreen from './editions/EditionScreen.jsx';
 import EditionSelectionScreen from './editions/EditionSelectionScreen.jsx';
-import { UNCONFIRMED_EDITION_ID } from './utils/editionMetadata.js';
 import SphereReference  from './screens/SphereReference.jsx';
 import SpellsRituals    from './screens/SpellsRituals.jsx';
 import OracleScreen     from './screens/OracleScreen.jsx';
