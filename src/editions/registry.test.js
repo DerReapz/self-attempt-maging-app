@@ -94,10 +94,47 @@ test('schema compatibility distinguishes current, future and invalid versions', 
 
 test('migration runner returns an unchanged copy for an already-current sheet', () => {
   const source = { ...DEFAULT_SHEET, identity: { ...DEFAULT_SHEET.identity, name: 'Current' }, customField: { nested: true } };
+  const before = structuredClone(source);
   const result = migrateEditionSheet(UNCONFIRMED_EDITION_ID, source, 1);
   assert.deepEqual(result, { sheet: source, schemaVersion: 1 });
   assert.notEqual(result.sheet, source);
-  assert.deepEqual(source, { identity: { name: 'Current' }, customField: { nested: true } });
+  assert.deepEqual(source, before);
+});
+
+test('registered migrations run sequentially and preserve the original source payload', () => {
+  const migrationEditionId = 'registry-migration-test';
+  registerEdition({
+    id: migrationEditionId,
+    name: 'Registry migration test',
+    schema: {
+      currentVersion: 3,
+      defaultSheet: () => ({ value: 0 }),
+      normalizeSheet: (sheet) => ({ ...sheet }),
+      validateSheet: (sheet) => ({
+        valid: typeof sheet.value === 'number' && sheet.stageOne === true && sheet.stageTwo === true,
+        errors: ['Migration markers are required.'],
+        warnings: [],
+      }),
+      migrations: {
+        1: (sheet) => ({ ...sheet, stageOne: true }),
+        2: (sheet) => ({ ...sheet, stageTwo: true }),
+      },
+    },
+    rules: {},
+    renderer: { id: 'test-renderer', load: async () => ({ default: () => null }) },
+    creation: { id: 'test-creator', load: async () => ({ default: () => null }) },
+    importMapping: {},
+  });
+
+  const source = { value: 9 };
+  const before = structuredClone(source);
+  assert.equal(getEditionSchemaStatus(migrationEditionId, 1).status, 'migration-available');
+  const result = migrateEditionSheet(migrationEditionId, source, 1);
+  assert.deepEqual(result, {
+    sheet: { value: 9, stageOne: true, stageTwo: true },
+    schemaVersion: 3,
+  });
+  assert.deepEqual(source, before);
 });
 
 test('migration runner refuses unsupported future versions, downgrades and newer targets', () => {
@@ -145,6 +182,16 @@ test('legacy raw sheet import gets the reserved fallback without reading sheet f
   assert.equal(result.character.schemaVersion, 1);
   assert.equal(result.character.sheet.schemaVersion, 77);
   assert.equal(result.character.sheet.customField, true);
+});
+
+test('malformed imported sections are rejected rather than coerced into the current shape', () => {
+  const result = mapImportedCharacterPayload(
+    UNCONFIRMED_EDITION_ID,
+    'app-json-backup-record',
+    { editionId: UNCONFIRMED_EDITION_ID, sheet: { identity: 'not-an-object' } },
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'invalid-sheet');
 });
 
 test('imports with unsupported edition IDs, future schema versions and unsupported sources fail safely', () => {
