@@ -1,0 +1,86 @@
+import { lazy, Suspense, useMemo } from 'react';
+import { loadAll, normalizeCharacterRecord } from '../utils/storage.js';
+import { UNCONFIRMED_EDITION_ID, resolveEditionId } from '../utils/editionMetadata.js';
+import { getEdition, getEditionSchemaStatus } from './registry.js';
+
+function UnsupportedEdition({ editionId, status, onBack, onCancel }) {
+  const leave = onBack || onCancel;
+  const reason = status?.status === 'future-schema'
+    ? `This character uses schema version ${status.recordVersion}, but this client supports version ${status.currentVersion}. Editing is blocked to avoid overwriting newer data.`
+    : status?.status === 'migration-available' || status?.status === 'migration-unavailable'
+      ? `This character needs schema migration (${status.recordVersion} → ${status.currentVersion}) before it can be edited.`
+      : `This client does not have a renderer for edition "${editionId}". The character data has not been changed.`;
+
+  return (
+    <div style={{
+      minHeight: '100%', height: '100%', display: 'flex', alignItems: 'center',
+      justifyContent: 'center', padding: 24, boxSizing: 'border-box',
+      background: '#0b0a08', color: '#e6d9bd', fontFamily: 'Georgia,serif',
+    }}>
+      <div style={{ width: '100%', maxWidth: 520, border: '1px solid #92743a',
+        borderRadius: 5, padding: 22, background: '#15120d' }}>
+        <div style={{ color: '#d2b46a', fontFamily: 'Cinzel,serif', fontSize: 14,
+          letterSpacing: '.12em', marginBottom: 12 }}>
+          CHARACTER EDITING UNAVAILABLE
+        </div>
+        <p style={{ lineHeight: 1.5, margin: '0 0 18px' }}>{reason}</p>
+        {leave && (
+          <button onClick={leave} style={{
+            border: '1px solid #92743a', background: 'transparent', color: '#d2b46a',
+            borderRadius: 3, padding: '8px 14px', cursor: 'pointer',
+            fontFamily: 'Cinzel,serif', fontSize: 11,
+          }}>← Back</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function EditionScreen({ area, editionId, charId, ...props }) {
+  const record = area === 'renderer' && charId
+    ? normalizeCharacterRecord(loadAll()[charId], charId)
+    : null;
+  const resolvedEditionId = resolveEditionId(
+    area === 'renderer' ? record?.editionId : (editionId || UNCONFIRMED_EDITION_ID),
+  );
+  const edition = getEdition(resolvedEditionId);
+  const loader = area === 'renderer'
+    ? edition?.renderer?.load
+    : area === 'creation' ? edition?.creation?.load : null;
+  const schemaStatus = area === 'renderer'
+    ? getEditionSchemaStatus(resolvedEditionId, record?.schemaVersion)
+    : null;
+  const componentReady = area !== 'renderer'
+    || (record && schemaStatus?.supported && schemaStatus.status === 'current');
+
+  const Screen = useMemo(
+    () => loader && componentReady ? lazy(loader) : null,
+    [loader, componentReady],
+  );
+
+  if (!edition || !Screen) {
+    return (
+      <UnsupportedEdition
+        editionId={resolvedEditionId}
+        status={schemaStatus ? {
+          ...schemaStatus,
+          recordVersion: record?.schemaVersion,
+        } : null}
+        onBack={props.onBack}
+        onCancel={props.onCancel}
+      />
+    );
+  }
+
+  return (
+    <Suspense fallback={
+      <div style={{
+        minHeight: '100%', display: 'flex', alignItems: 'center',
+        justifyContent: 'center', background: '#0b0a08', color: '#c8a84b',
+        fontFamily: 'Cinzel,serif', letterSpacing: '.16em', fontSize: 11,
+      }}>LOADING EDITION…</div>
+    }>
+      <Screen {...props} charId={charId} />
+    </Suspense>
+  );
+}
