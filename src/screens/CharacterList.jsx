@@ -2,11 +2,12 @@ import { useEffect, useState, useRef } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { Toast } from '../components/SharedUI.jsx';
 import CloudVaultModal from '../components/CloudVaultModal.jsx';
-import { loadAll, saveAll, newId, exportCharsToJson, subscribe } from '../utils/storage.js';
+import { loadAll, saveAll, newId, createCharacterRecord, normalizeCharacterRecord, exportCharsToJson, subscribe } from '../utils/storage.js';
 import { exportCharAsPDF } from '../utils/pdfExport.js';
 import { exportAllAsPDFZip, importFromPDF, importFromPDFZip } from '../utils/backup.js';
 import { pushAllVault, subscribeVaultStatus } from '../lib/vault.js';
 import { getUser } from '../lib/dmSync.js';
+import { mergeSheet } from '../data/defaultSheet.js';
 
 export default function CharacterList({ onOpen, onStartCreate }) {
   const G = useTheme();
@@ -42,11 +43,11 @@ export default function CharacterList({ onOpen, onStartCreate }) {
   };
 
   const handleNew = () => {
-    const id = newId();
-    const updated = { ...loadAll(), [id]: { id, createdAt: Date.now(), updatedAt: Date.now(), sheet: null } };
+    const character = createCharacterRecord(mergeSheet(null));
+    const updated = { ...loadAll(), [character.id]: character };
     saveAll(updated);
     setChars(updated);
-    onOpen(id);
+    onOpen(character.id);
   };
 
   const handleImport = async () => {
@@ -117,7 +118,12 @@ export default function CharacterList({ onOpen, onStartCreate }) {
     setBusy(true);
     try {
       toast2('Building PDF backup…', 60000);
-      await exportAllAsPDFZip(chars);
+      const exportable = Object.fromEntries(
+        Object.entries(chars)
+          .map(([id, record]) => [id, normalizeCharacterRecord(record, id)])
+          .filter(([, record]) => record !== null),
+      );
+      await exportAllAsPDFZip(exportable);
       toast2('Backup ZIP downloaded ✓', 4000);
     } catch (e) {
       toast2('Backup failed: ' + e.message);
@@ -179,7 +185,10 @@ export default function CharacterList({ onOpen, onStartCreate }) {
     }
   };
 
-  const sorted = Object.values(chars).sort((a, b) => b.updatedAt - a.updatedAt);
+  const sorted = Object.entries(chars)
+    .map(([id, record]) => normalizeCharacterRecord(record, id))
+    .filter(Boolean)
+    .sort((a, b) => b.updatedAt - a.updatedAt);
 
   return (
     <div style={{ minHeight: '100%', background: G.bg, backgroundImage: 'radial-gradient(ellipse at 20% 10%,#1a1208 0%,transparent 55%)', overflowY: 'auto' }}>
@@ -250,7 +259,9 @@ export default function CharacterList({ onOpen, onStartCreate }) {
           const name = s?.identity?.name || 'Unnamed Mage';
           const trad = s?.identity?.tradition || '—';
           const arete = (s?.arete || []).filter(Boolean).length;
-          const ts = new Date(ch.updatedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+          const ts = ch.updatedAt
+            ? new Date(ch.updatedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+            : '—';
           return (
             <div
               key={ch.id}
