@@ -31,7 +31,7 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 - [x] 3.4 Add per-character edition settings and guarded edition changes (inspection and eligibility UI implemented; actual conversion remains blocked until Phase 5).
 
 ## Phase 4 — PDF ingestion
-- [ ] 4.1 Detect ordinary PDFs, AcroForms, XFA forms and image-only/scanned PDFs.
+- [ ] 4.1 Detect ordinary PDFs, AcroForms, XFA forms and image-only/scanned PDFs (provisional byte classifier and parser inventory contract implemented; real parser integration pending).
 - [ ] 4.2 Extract standard AcroForm fields and values.
 - [ ] 4.3 Extract ordinary PDF text and useful positional information.
 - [ ] 4.4 Map extracted values into the selected edition schema.
