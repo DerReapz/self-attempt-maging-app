@@ -9,7 +9,7 @@
 
 ## Next development target
 
-The user selected **Mage: The Ascension 20th Anniversary Edition (M20)** as the first published conversion destination. The current profile remains unconfirmed. Neither repository contains the M20 rules or a reviewed field mapping. M20 is planned, not selectable. See the follow-up in PLAN.md.
+The user selected **Mage: The Ascension 20th Anniversary Edition (M20)** as the first published conversion destination. The current profile remains unconfirmed. The supplied core EPUB was used for an initial isolated creation module. See [the source audit](M20-RULES.md) for verified rules and gaps. No reviewed field mapping exists. M20 is planned, not selectable. See the follow-up in PLAN.md.
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app

@@ -346,3 +346,8 @@ Date: 2026-12-15
 ## M20 target selection
 
 Documentation checkpoint only. Searched both development checkouts for M20 references and tracked PDFs. No M20 implementation, source PDF or mapping was found. The earlier synthetic conversion tests do not establish M20 compatibility.
+
+## M20 initial creation allocation
+
+- 88/88 player tests passed including four new M20 tests. Three cross-repository checks passed. Player npm run build passed with existing mixed-import and chunk warnings.
+- Verified fresh defaults, independent priorities, initial caps, affinity eligibility, focus, Sphere allocations, Avatar-dependent resources, partial price accounting and the p. 261 worked expenditure. No interactive M20 sheet, real conversion or complete rules legality test is claimed.

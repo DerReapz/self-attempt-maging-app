@@ -1,0 +1,25 @@
+# M20 creation rules — first source audit
+
+Source: the supplied *Mage: The Ascension 20th Anniversary Edition Core Rulebook* EPUB, Onyx Path Publishing. References use the book's page numbers. No source file, artwork or extracted book text is included in the repository.
+
+## Implemented scope
+
+`src/editions/mage-ascension-m20/creation.js` models part of a standard new mage's allocation. This is separate from the editable character schema. No registry entry or converter is enabled.
+
+| Reference | Checked behaviour |
+| --- | --- |
+| pp. 250, 255 | Nine Attributes start at one. Distribute 7, 5 and 3 additional dots across independently prioritised groups. Maximum five per Attribute. |
+| pp. 250, 252, 255 | Each of three Ability groups has eleven primary entries. Allocate 13, 9 and 5 dots by priority. The three-dot ceiling applies before freebie purchases. |
+| pp. 250, 256 | Focus includes a paradigm, practice and at least seven instruments. Trimmed, case-insensitive duplicate entries count once as an application safeguard. |
+| pp. 250–253, 257 | Six initial dots across nine ordinary Spheres. One explicit affinity must be allowed by the chosen group and have a dot. Arete starts at one, caps at three during creation and bounds Sphere ranks. The caller supplies permitted affinities. |
+| pp. 250, 257, 330–331 | Initial Willpower is five. Initial Quintessence follows the Avatar Background rating. Paradox starts at zero. Track permanent and current Willpower separately in the eventual schema. |
+| pp. 253, 257, 261, 642 | Standard base budget is 15. Up to seven Flaw points can supplement it. Page 261 independently supports Arete, Ability and standard Background unit costs. The cost helper returns a signed balance, not a legality decision. |
+
+## Unresolved checks before registration
+
+- The EPUB uses OCR. The blank sheet on p. 249 is unreliable. Use pp. 250 and 252 for core labels. The p. 253 Attribute freebie price is obscured. Verify against a legible page before accepting this purchase.
+- Verify individual faction restrictions, the full primary and secondary Ability rules, special Background costs and eligibility, Merits, Flaws and health and resource tracking. Backgrounds receive seven initial points (pp. 250, 256). Budget enforcement is pending.
+- Track base ratings separately from purchased increases. Before finishing creation, reconcile all purchases, including Arete increases, against the sheet. Initial allocation checks alone cannot authorise saving.
+- Keep optional Technocratic Sphere variants (p. 253), alternate Flaw limits (p. 642) and optional Resonance (p. 333) separate from the standard baseline.
+- Existing Composure and Resolve ratings have no automatic destination in Appearance or Perception. Narrative appearance is also distinct from the M20 Appearance rating. Never equate the app's Avatar text with an Avatar Background rating or its damage-style Willpower track with permanent Willpower.
+- Recheck ordinary and interactive M20 sheet fixtures before enabling PDF mapping. Existing characters must never be reassessed against starting budgets.
