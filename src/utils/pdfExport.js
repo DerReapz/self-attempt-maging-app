@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { normalizeCharacterRecord } from './storage.js';
 
-// ── HTML renderer (used for browser window.print path) ──────────────────────
+// ── Legacy HTML renderer (retained for a future print-only export path) ────
 function boolTrack(arr) {
   return arr.map((v) => (v ? '●' : '○')).join(' ');
 }
