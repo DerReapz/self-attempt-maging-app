@@ -78,3 +78,10 @@ Task 2.4 now makes the registry operational in the player application. `App.jsx`
 - `EditionScreen` passes the resolved selection to that creator as the `editionId` prop. Creation components must persist that supplied ID on the new character wrapper rather than hard-coding their own profile ID.
 - The current Mage creator defaults to `mage-ascension-unconfirmed` only when invoked directly without an `editionId`, preserving compatibility for older callers.
 - The selector treats `publishedEdition: null` as unverified publication metadata and must not imply that the current app profile is a confirmed published edition.
+
+
+## Creation-method integration (Task 3.2)
+- Guided creation and blank-sheet creation both select a registered edition before creating a character.
+- Blank creation must call `createEditionDefaultSheet(editionId)` and persist that same ID on the canonical character wrapper.
+- Import / Restore must use the source record's edition metadata and the edition's import mapper; it must not substitute the edition currently selected for a new character.
+- Current PDF restore support is limited to the app's embedded `MAGE_DATA:` payload. General third-party PDF ingestion is a separate Phase 4 concern.
