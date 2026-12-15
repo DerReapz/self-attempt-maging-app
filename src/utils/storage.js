@@ -108,6 +108,7 @@ export const createCharacterBackup = (characters) => {
   }
 
   const entries = Object.entries(characters)
+    .filter(([, record]) => isCharacterRecord(record))
     .map(([id, record]) => [id, normalizeCharacterRecord(record, id)])
     .filter(([, record]) => record && isRecordObject(record.sheet));
 
