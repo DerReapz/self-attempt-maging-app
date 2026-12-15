@@ -51,11 +51,11 @@ This is the app's existing sheet profile, not a claim that it corresponds to a p
 
 The rules descriptor records the current `CharacterCreator` implementation: tradition and affinity choices, archetypes/essences, attribute and ability lists, sphere/background choices, allocation pools, freebie costs and creation caps.
 
-These values are a snapshot of the existing app behaviour. They are not certified as a published-edition rules reference. The guided creator imports these values from `src/editions/mage-ascension-unconfirmed/rules.js`, and the registry exposes that same object as the profile's rules descriptor. Creation pools, caps and costs therefore have one edition-owned source of truth.
+These values are a snapshot of the existing app behaviour. They are not certified as a published-edition rules reference. The guided creator imports these values from `src/editions/mage-ascension-unconfirmed/rules.js`, and the registry exposes that same object as the profile's rules descriptor. Creation pools, starting values, caps, track lengths and costs therefore have one edition-owned source of truth.
 
 ### Renderer and creation flow
 
-The registered lazy loaders now point to `src/editions/mage-ascension-unconfirmed/CharacterSheet.jsx` and `src/editions/mage-ascension-unconfirmed/CharacterCreator.jsx`. The existing editor and guided creator have been moved into the profile directory. `src/data/defaultSheet.js` and the former `src/screens/*` paths remain compatibility facades. The defaults, renderer, creator and rules catalogue now sit behind the current edition module.
+The registered lazy loaders now point to `src/editions/mage-ascension-unconfirmed/CharacterSheet.jsx` and `src/editions/mage-ascension-unconfirmed/CharacterCreator.jsx`. The existing editor and guided creator have been moved into the profile directory, and the guided creator consumes the profile's rule configuration for its initial ratings as well as its pools, caps and costs. `src/data/defaultSheet.js` and the former `src/screens/*` paths remain compatibility facades. The defaults, renderer, creator and rules catalogue now sit behind the current edition module.
 
 ### Import mappings
 
