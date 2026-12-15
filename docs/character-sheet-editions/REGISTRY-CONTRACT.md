@@ -44,7 +44,7 @@ This is the app's existing sheet profile, not a claim that it corresponds to a p
 
 - The default sheet is built from the existing `DEFAULT_SHEET` / `mergeSheet` implementation.
 - Normalisation fills missing current fields and retains unknown top-level and nested sheet data.
-- Structural validation checks required object/array sections and the current boolean/numeric fields. It is a payload-shape check, not a complete rules legality engine.
+- Normalisation rejects malformed provided object/array/primitive sections before merging defaults. Structural validation then checks the required object/array sections and current boolean/numeric fields. It is a payload-shape check, not a complete rules legality engine.
 - No v1-to-v2 migration is registered because no schema change has been introduced. When a schema changes, exact migration steps must be added here before declaring the new version current.
 
 ### Rules descriptor
