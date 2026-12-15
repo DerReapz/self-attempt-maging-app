@@ -25,7 +25,7 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 - [x] 2.4 Isolate the current sheet as the first supported edition module (defaults, rules, renderer and creator moved behind the profile; app dispatch and import paths wired through the registry; focused tests added, execution pending).
 
 ## Phase 3 — Creation and settings
-- [ ] 3.1 Add edition selection to character creation.
+- [x] 3.1 Add a registry-driven edition selector at the guided character-creation entry point (selected `editionId` is passed to the registered creator; publication uncertainty is labelled).
 - [ ] 3.2 Add guided, blank and PDF-import creation methods.
 - [ ] 3.3 Connect the selected edition to its creation wizard.
 - [ ] 3.4 Add per-character edition settings and guarded edition changes.
