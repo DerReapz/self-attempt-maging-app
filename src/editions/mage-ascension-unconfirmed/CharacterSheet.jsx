@@ -5,7 +5,7 @@ import { loadAll, saveAll, normalizeCharacterRecord } from '../../utils/storage.
 import { mergeSheet } from './defaultSheet.js';
 import { exportToPDF } from '../../utils/pdfExport.js';
 
-export default function CharacterSheet({ charId, onBack }) {
+export default function CharacterSheet({ charId, onBack, onEditionSettings }) {
   const G       = useTheme();
   const card    = { background: G.card, border: `1px solid ${G.border}`, borderRadius: 3, padding: '12px 14px', marginBottom: 12, boxSizing: 'border-box', minWidth: 0, overflow: 'hidden' };
   const statLbl = { fontFamily: 'Cinzel,serif', fontSize: 9, letterSpacing: '.22em', color: G.goldDim, display: 'block', marginBottom: 5 };
@@ -107,6 +107,11 @@ export default function CharacterSheet({ charId, onBack }) {
         </span>
         <button onClick={handleExportPDF} style={btnS({ color: G.gold, borderColor: `${G.gold}66`, flexShrink: 0 })}>↓ PDF</button>
       </div>
+      {onEditionSettings && (
+        <div style={{ padding: '4px 10px', textAlign: 'right' }}>
+          <button onClick={() => { flushToStorage(); onEditionSettings(); }} style={btnS()}>⚙ Character edition</button>
+        </div>
+      )}
       <div style={{ display: 'flex', borderTop: `1px solid ${G.goldFaint}` }}>
         {['SHEET I', 'SHEET II', 'SHEET III'].map((t, i) => (
           <button key={i} onClick={() => setTab(i)}
