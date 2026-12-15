@@ -133,3 +133,6 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 
 ## Task 4.2 — Standard AcroForm extraction
 - Preserve repeated widget entries and raw choice arrays, export values, default values, options, one-based pages and PDF rectangles. PDF.js field summaries expose only the first list choice. Prefer page values and retain unmatched tree entries with a missing-widget warning. Never execute embedded actions. Unplaced multi-select values may be incomplete and need review.
+
+## Task 4.3 — Ordinary PDF text and positions
+- Keep every page in parser order and preserve text item strings, direction, dimensions, line endings and source transforms. The additional x/y coordinates locate baseline origins in the scale-one display viewport from its top left, accounting for page rotation and crop. No assumptions about column reading order.

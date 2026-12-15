@@ -26,17 +26,33 @@ function readBackup(keywords) {
   return { kind: 'invalid-backup', confidence: 'high', reason: 'Malformed embedded character payload.' };
 }
 
-async function inspectPages(doc, { OPS, AnnotationMode }) {
+function positionedText(page, items) {
+  // Keep the source matrix and the displayed baseline origin. Viewport
+  // coordinates account for crop offsets, rotation, and PDF user units.
+  const view = page.getViewport({ scale: 1 });
+  return {
+    pageNumber: page.pageNumber, width: view.width, height: view.height,
+    rotation: view.rotation, viewportTransform: view.transform,
+    items: items.map(item => {
+      const [x, y] = view.convertToViewportPoint(item.transform[4], item.transform[5]);
+      return { ...item, x, y };
+    }),
+  };
+}
+
+async function inspectPages(doc, { OPS, AnnotationMode }, extractText) {
   const imageOps = new Set([
     OPS.paintImageXObject, OPS.paintImageXObjectRepeat, OPS.paintInlineImageXObject,
     OPS.paintInlineImageXObjectGroup, OPS.paintImageMaskXObject,
     OPS.paintImageMaskXObjectGroup, OPS.paintImageMaskXObjectRepeat,
   ]);
   const pages = [];
+  const textPages = [];
   for (let i = 1; i <= doc.numPages; i++) {
     const page = await doc.getPage(i);
     try {
       const { items } = await page.getTextContent();
+      if (extractText) textPages.push(positionedText(page, items));
       const { fnArray } = await page.getOperatorList({ annotationMode: AnnotationMode.DISABLE });
       pages.push({
         inspected: true,
@@ -47,10 +63,12 @@ async function inspectPages(doc, { OPS, AnnotationMode }) {
       page.cleanup();
     }
   }
-  return classifyPdfInventory({ pages });
+  const result = classifyPdfInventory({ pages });
+  if (extractText && result.kind === 'ordinary') return { ...result, textPages };
+  return result;
 }
 
-export async function inspectPdf(bytes, { extractFields = false } = {}) {
+export async function inspectPdf(bytes, { extractFields = false, extractText = false } = {}) {
   if (!(bytes instanceof Uint8Array)) throw new TypeError('Expected PDF bytes.');
   if (!/%PDF-\d\.\d/.test(new TextDecoder().decode(bytes.subarray(0, 1024)))) {
     return { kind: 'invalid', confidence: 'high', reason: 'Missing PDF header.' };
@@ -73,7 +91,7 @@ export async function inspectPdf(bytes, { extractFields = false } = {}) {
       }
       return result;
     }
-    return await inspectPages(doc, pdf);
+    return await inspectPages(doc, pdf, extractText);
   } catch (error) {
     if (error.name === 'PasswordException') return encrypted;
     if (error.name === 'InvalidPDFException' || error.name === 'FormatError') {

@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **4.2 — Standard AcroForm extraction**
-- Status: **Implemented and tested. 14 of 27 tasks complete.**
+- Current task: **4.3 — Ordinary PDF text and positions**
+- Status: **Implemented and tested. 15 of 27 tasks complete.**
 - Working branch: `gpt-fork`
 - Base branch: `main`
-- Next task: **4.3 — Extract ordinary PDF text and positions**
+- Next task: **4.4 — Map extracted values into the selected edition schema**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -391,3 +391,6 @@ Date: 2026-12-15
 
 ## Task 4.2 — Standard AcroForm extraction
 - inspectPdf(bytes, { extractFields: true }) returns fields and warnings for standard AcroForms only. No UI, mapping or saves. The backup path remains classification-only for external forms.
+
+## Task 4.3 — Ordinary PDF text and positions
+- inspectPdf(bytes, { extractText: true }) returns textPages only for ordinary documents. Mixed pages retain the image candidate indicator at document level. No OCR or inferred edition.

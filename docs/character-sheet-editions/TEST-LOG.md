@@ -301,3 +301,6 @@ Date: 2026-12-15
 
 ## Task 4.2 — Standard AcroForm extraction
 - npm test passed 69/69. Generated forms covered multi-page repeated names, accents, blanks, checked and unchecked boxes, radio exports, dropdowns, multiple selections and a missing page widget. Vite production API build passed with existing warnings. Chrome 159 read a text field through the local worker. Android and third-party sheet mapping remain unverified.
+
+## Task 4.3 — Ordinary PDF text and positions
+- npm test passed 71/71. Generated three-page fixture verified accents, separate runs, blank pages, crop and rotation. A form with printed text stayed on the form path. Vite production API build passed with existing warnings. Headless Chrome 159 read positioned text and repeated backup and form smoke checks. No offline or Android test.
