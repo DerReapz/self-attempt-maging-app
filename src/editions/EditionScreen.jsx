@@ -11,8 +11,10 @@ function UnsupportedEdition({ editionId, status, onBack, onCancel }) {
       ? `This character uses schema version ${status.recordVersion}, but this client supports version ${status.currentVersion}. Editing is blocked to avoid overwriting newer data.`
       : status.status === 'migration-available' || status.status === 'migration-unavailable'
         ? `This character needs schema migration (${status.recordVersion} → ${status.currentVersion}) before it can be edited.`
-        : status.status === 'invalid-schema-version'
-          ? `This character has missing or invalid schema version metadata. It has not been opened for editing.`
+        : status.status === 'missing-record'
+          ? `This character record could not be found in local storage. It has not been opened for editing.`
+          : status.status === 'invalid-schema-version'
+            ? `This character has missing or invalid schema version metadata. It has not been opened for editing.`
           : status.status === 'unknown-edition'
             ? `This client does not support edition "${editionId}". The character data has not been changed.`
             : `The character record could not be loaded. The character data has not been changed.`;
@@ -54,7 +56,9 @@ export default function EditionScreen({ area, editionId, charId, ...props }) {
     ? edition?.renderer?.load
     : area === 'creation' ? edition?.creation?.load : null;
   const schemaStatus = area === 'renderer'
-    ? getEditionSchemaStatus(resolvedEditionId, record?.schemaVersion)
+    ? record
+      ? getEditionSchemaStatus(resolvedEditionId, record.schemaVersion)
+      : { supported: false, status: 'missing-record', currentVersion: null }
     : null;
   const componentReady = area !== 'renderer'
     || (record && schemaStatus?.supported && schemaStatus.status === 'current');
