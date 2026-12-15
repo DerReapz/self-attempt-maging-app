@@ -68,6 +68,12 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 - Blank creation obtains its default from the registry, while JSON/app-PDF/ZIP restore paths use the edition import mapper. General PDF extraction remains Phase 4.
 - Full API and initial-profile contract: `docs/character-sheet-editions/REGISTRY-CONTRACT.md`.
 
+## Confirmed guided-creation edition selection (Task 3.1)
+- Guided character creation begins with a registry-driven selector sourced from `listEditions()`; the UI does not maintain a separate hard-coded list of edition IDs.
+- The selector only lists registered profiles that expose a creation loader. The selected stable `editionId` is passed to the registry-based creation dispatcher.
+- When a profile's `publishedEdition` is null, the selector identifies its publication edition as unverified. The current Mage profile remains `mage-ascension-unconfirmed`.
+- The separate Blank Sheet and Import / Restore actions are not yet routed through this selector. Task 3.2 is responsible for unifying the creation methods behind a common flow.
+
 ## Proposed architecture (pending Phase 2 design)
 - A canonical character record wrapper contains identity, timestamps, `editionId`, `schemaVersion` and the edition-specific sheet payload.
 - `editionId` and the edition-scoped serialized-payload `schemaVersion` are confirmed in Tasks 2.1 and 2.2 respectively.
