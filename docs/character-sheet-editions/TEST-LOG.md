@@ -169,3 +169,31 @@ Date: 2026-12-15
 - Standalone schema-version tests: **4 passed, 0 failed** using Node's built-in test runner against the pure helper and test file copied into an isolated temporary directory.
 - Full storage/sync suites, full `npm test`, Vite build and browser/Android validation remain pending.
 - No schema transformation, data migration, Supabase DDL or production-data update was performed.
+
+
+## Task 2.3 — Edition registry and initial profile
+Date: 2026-12-15
+
+### Implemented
+- Added the generic edition registry with validated registration, unique-ID enforcement, lookups, UI-safe listing, schema compatibility states, edition-specific sheet operations, structural validation, sequential migration execution and source-specific import dispatch.
+- Registered the current app sheet under `mage-ascension-unconfirmed`, explicitly labelled as a current app profile whose published rules edition is unconfirmed.
+- Added the current app creator's rule/catalogue snapshot and creation allocation/cost parameters to the definition, with a note that these are implementation facts rather than a verified publication-edition rules reference.
+- Added lazy component loaders for the existing character sheet editor and guided creator. Moving those implementations behind the module boundary and routing the app through the registry remains Task 2.4.
+- Added mappers for existing app JSON backup records and app-generated PDF `MAGE_DATA:` payloads. Third-party PDF mapping remains Phase 4.
+- Added `docs/character-sheet-editions/REGISTRY-CONTRACT.md`.
+
+### Test coverage added
+- Registry registration/duplicate and definition validation.
+- Initial profile metadata, schema version and rules descriptor.
+- Independent default sheet instances and default structure parity.
+- Normalisation of partial sheets while preserving unknown fields.
+- Structural validation and non-mutation.
+- Unknown edition handling and schema compatibility states.
+- No-op migration safety, refusal of future versions/downgrades/newer targets.
+- App JSON/PDF payload mapping, legacy fallback handling, edition mismatch, future-schema and unsupported-source rejection.
+
+### Verification boundaries
+- The focused registry tests were **added but not executed** in this environment. There is no local repository checkout available and the container cannot resolve `raw.githubusercontent.com`; no passing result is claimed.
+- Full `npm test`, Vite build, browser/Android tests and end-to-end import tests remain pending.
+- Existing screens and import buttons do not yet call the registry; Task 2.4 and later phases wire the registry into runtime flows.
+- No Supabase schema migration, production data update or local character migration was performed.
