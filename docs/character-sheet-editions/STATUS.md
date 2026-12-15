@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 - Current task: **3.1 — Add edition selection to character creation**
-- Status: **Implementation complete for the guided-creation entry point: the selector reads registered choices, labels unverified publication status, and passes the selected `editionId` into registry-based creator dispatch. Focused registry assertions were added but not executed; full app tests/build and device validation remain pending.**
+- Status: **Implementation complete for the guided-creation entry point: the selector reads registered choices, labels unverified publication status, passes the selected `editionId` through `EditionScreen`, and saves it on the new character record. Focused registry assertions were added but not executed; full app tests/build and device validation remain pending.**
 - Working branch: `feature/character-sheet-editions-foundation`
 - Base branch: `main`
 - Next task: **3.2 — Add a unified guided, blank and PDF-import creation-method flow**
@@ -311,6 +311,7 @@ No production database schema, Supabase rows, or user localStorage was changed. 
 - The selector only presents registered profiles with a creation loader. It displays each profile's registry name and description.
 - When `publishedEdition` is absent, the selector explicitly displays **PUBLISHED RULES EDITION NOT YET VERIFIED**. The current app profile is not relabelled as a verified published edition.
 - Updated `App.jsx`: starting guided character creation opens the edition selector; selecting a profile passes its stable `editionId` into `EditionScreen`, which loads that profile's registered creation component.
+- Updated `EditionScreen` and the current `CharacterCreator` so the selected ID reaches the final save operation and is written to the canonical character wrapper. The creator retains the unconfirmed profile as a default only for legacy/direct callers that do not supply an ID.
 - Cancelling from the selector exits creation without creating or modifying a character.
 - Extended the registry test to assert that selector choice data exposes the registered profile's name, description, publication status and creator identifier.
 
