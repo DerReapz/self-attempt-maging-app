@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_SHEET } from '../data/defaultSheet.js';
+import { DEFAULT_SHEET as EDITION_DEFAULT_SHEET, mergeSheet as editionMergeSheet } from './mage-ascension-unconfirmed/defaultSheet.js';
+import { mergeSheet as legacyMergeSheet } from '../data/defaultSheet.js';
+import { MAGE_CREATION_RULES } from './mage-ascension-unconfirmed/rules.js';
 import { UNCONFIRMED_EDITION_ID } from '../utils/editionMetadata.js';
 import {
   createEditionDefaultSheet,
@@ -31,7 +34,11 @@ test('registry exposes schema, rules, creation flow, renderer and import mapping
   assert.equal(edition.schema.currentVersion, 1);
   assert.deepEqual(edition.rules.creation.attributePriorityPools, [7, 5, 3]);
   assert.deepEqual(edition.rules.creation.skillPriorityPools, [13, 9, 5]);
+  assert.equal(edition.rules, MAGE_CREATION_RULES);
   assert.equal(edition.rules.creation.freebiePoints, 15);
+  assert.equal(edition.rules.creation.maxStartingAbilityRating, 3);
+  assert.equal(edition.rules.creation.maxStartingSphereRating, 3);
+  assert.equal(edition.rules.creation.backgroundSlots, 9);
   assert.equal(edition.renderer.id, 'current-mage-character-sheet');
   assert.equal(edition.creation.id, 'current-mage-guided-creator');
   assert.equal(typeof edition.renderer.load, 'function');
@@ -39,6 +46,12 @@ test('registry exposes schema, rules, creation flow, renderer and import mapping
   assert.equal(typeof edition.importMapping['app-json-backup-record'], 'function');
   assert.equal(typeof edition.importMapping['mage-data-pdf-payload'], 'function');
   assert.equal(edition.importMapping['third-party-pdf'], undefined);
+});
+
+test('legacy default-sheet import path remains an exact facade over the edition module', () => {
+  assert.deepEqual(DEFAULT_SHEET, EDITION_DEFAULT_SHEET);
+  const partial = { identity: { name: 'Compatibility' }, customRuleField: { keep: true } };
+  assert.deepEqual(legacyMergeSheet(partial), editionMergeSheet(partial));
 });
 
 test('default sheet factory returns independent copies of the existing application default', () => {
