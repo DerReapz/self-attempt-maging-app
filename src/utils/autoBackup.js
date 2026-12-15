@@ -1,6 +1,7 @@
 import { zip } from 'fflate';
 import { loadAll } from './storage.js';
 import { buildPDFBytes } from './pdfExport.js';
+import { normalizeCharacterRecord } from './storage.js';
 import { uploadToCloud } from './cloudBackup.js';
 
 // ── Config ─────────────────────────────────────────────────────────────────
@@ -50,8 +51,10 @@ export async function runCloudBackup() {
   const cfg = getCloudConfig();
   if (!cfg.enabled || !cfg.provider) throw new Error('Cloud backup not configured.');
 
-  const chars = Object.values(loadAll());
-  if (!chars.length) throw new Error('No characters to back up.');
+  const chars = Object.entries(loadAll())
+    .map(([id, record]) => normalizeCharacterRecord(record, id))
+    .filter((record) => record?.sheet);
+  if (!chars.length) throw new Error('No valid characters to back up.');
 
   // Build a ZIP of all character PDFs
   const files = {};
