@@ -28,7 +28,7 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 - [x] 3.1 Add a registry-driven edition selector at the guided character-creation entry point (selected `editionId` is passed to the registered creator and persisted on the new character; publication uncertainty is labelled).
 - [x] 3.2 Unify guided creation, blank-sheet creation and app-backup import/restore behind a common creation-method flow (new characters select an edition; restored records retain their embedded edition metadata).
 - [x] 3.3 Complete edition-specific wizard integration and rules-driven validation across creation methods (guided and blank creation now share a registry-backed normalize/validate/schema-stamp gate; imported payloads already use the same edition schema checks).
-- [x] 3.4 Add per-character edition settings and guarded edition changes (inspection and eligibility UI implemented; actual conversion remains blocked until Phase 5).
+- [x] 3.4 Add per-character edition settings and guarded edition changes (inspection and eligibility UI implemented; conversion requires a reviewed profile pair).
 
 ## Phase 4 — PDF ingestion
 - [x] 4.1 Detect ordinary PDFs, AcroForms, XFA forms and image-only/scanned PDFs (PDF.js integration and fixture verification complete).
@@ -42,12 +42,12 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 - [x] 5.1 Build an import preview.
 - [x] 5.2 Allow manual correction before saving.
 - [x] 5.3 Create an interactive character from confirmed import data.
-- [x] 5.4 Add explicit edition conversion.
+- [x] 5.4 Add explicit edition conversion (workflow tested with synthetic profiles only, no production pair registered).
 - [x] 5.5 Preserve source data and require confirmation for lossy conversion.
 
 ## Phase 6 — Player/DM integration
 - [x] 6.1 Preserve edition metadata in player synchronisation.
-- [x] 6.2 Update Supabase data contract where needed.
+- [x] 6.2 Update Supabase data contract where needed (migration 012 committed, not deployed).
 - [x] 6.3 Make DM dashboard edition-aware.
 - [x] 6.4 Run cross-application regression tests.
 

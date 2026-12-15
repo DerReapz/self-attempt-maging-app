@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **6.4 — Cross-application regression checks**
+- Last checkpoint: **6.4 — Cross-application regression checks**
 - Status: **27 of 27 implementation checkpoints reached. Deployment and device checks pending.**
 - Working branch: `gpt-fork`
 - Base branch: `main`
-- Next task: **6.4 — Run cross-application regression tests**
+- Remaining verification: **Android, offline use, representative third-party sheets and staging sync.**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
