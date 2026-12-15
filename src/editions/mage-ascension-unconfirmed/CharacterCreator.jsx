@@ -4,6 +4,7 @@ import { Dots } from '../../components/SharedUI.jsx';
 import { mergeSheet } from './defaultSheet.js';
 import { loadAll, saveAll, createCharacterRecord } from '../../utils/storage.js';
 import { UNCONFIRMED_EDITION_ID } from '../../utils/editionMetadata.js';
+import { prepareEditionSheet } from '../registry.js';
 
 import {
   TRADITIONS,
@@ -920,8 +921,9 @@ function Step6({ wiz, editionId = UNCONFIRMED_EDITION_ID, onDone, onCancel }) {
 
   const handleCreate = () => {
     const sheet = wizardToSheet(wiz);
+    const prepared = prepareEditionSheet(editionId, sheet);
     const all = loadAll();
-    const character = createCharacterRecord(sheet, { editionId });
+    const character = createCharacterRecord(prepared.sheet, { editionId, schemaVersion: prepared.schemaVersion });
     all[character.id] = character;
     saveAll(all);
     onDone(character.id);
