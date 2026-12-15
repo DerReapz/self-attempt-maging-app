@@ -18,6 +18,14 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 - Legacy raw-sheet records are normalised for reading without a destructive bulk migration; the next editor save writes the canonical wrapper.
 - The storage-map key is authoritative for the local character ID when normalising a stored record.
 
+## Confirmed backup interchange contract (Task 1.3)
+- JSON backups use the envelope `{ format: "mage-character-backup", version: 1, exportedAt, characters }`.
+- A single-character JSON backup uses the same envelope with one entry in `characters`; a library backup contains all valid local records.
+- The importer also accepts the former unversioned `mage_chars` map and direct historical single-character wrapper/raw-sheet JSON.
+- PDF backups remain app-generated PDFs containing the `MAGE_DATA:` base64 payload in PDF metadata. Browser downloads use the metadata-bearing PDF generator, matching the Android path.
+- ZIP backups contain one restorable app-generated PDF per character. Unsupported PDFs inside a ZIP are skipped and reported; a PDF without the app marker is rejected rather than partially imported.
+- Importing a record with an ID that already exists restores over that same local ID, consistent with the prior import behaviour.
+
 ## Proposed architecture (pending Phase 2 design)
 - A canonical character record wrapper should contain identity, timestamps, edition metadata, schema version and the edition-specific sheet payload.
 - Suggested metadata names: `editionId` and `schemaVersion`.
@@ -36,5 +44,5 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 ## Open questions
 - What exact Mage: The Ascension edition/rules profile does the current sheet represent?
 - Should PDF originals be stored locally, in Supabase Storage, or discarded after successful extraction?
-- Should collection JSON export/import be versioned as a separate backup format from single-character interchange?
+- The single-character and whole-library JSON formats share one versioned backup envelope; the number of records in its `characters` map distinguishes the two.
 - Should the DM dashboard support rendering every edition, or initially display a safe read-only generic view for unsupported editions?
