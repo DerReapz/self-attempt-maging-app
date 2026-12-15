@@ -53,6 +53,28 @@ function normalizeMageSheet(sheet) {
     throw new TypeError('Mage character sheet payload must be an object.');
   }
 
+  const invalidFields = [];
+  for (const field of OBJECT_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(sheet, field) && !isRecordObject(sheet[field])) {
+      invalidFields.push(field);
+    }
+  }
+  for (const field of ARRAY_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(sheet, field) && !Array.isArray(sheet[field])) {
+      invalidFields.push(field);
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(sheet, 'noHaven') && typeof sheet.noHaven !== 'boolean') {
+    invalidFields.push('noHaven');
+  }
+  if (Object.prototype.hasOwnProperty.call(sheet, 'havenRating')
+    && (typeof sheet.havenRating !== 'number' || !Number.isFinite(sheet.havenRating))) {
+    invalidFields.push('havenRating');
+  }
+  if (invalidFields.length) {
+    throw new TypeError(`Invalid sheet field types: ${invalidFields.join(', ')}.`);
+  }
+
   // mergeSheet is the established compatibility merge. It supplies missing
   // current fields while retaining unknown top-level and nested sheet fields.
   return mergeSheet(sheet);
