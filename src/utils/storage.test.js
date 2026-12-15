@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   createCharacterRecord,
   normalizeCharacterRecord,
+  createCharacterBackup,
+  parseCharacterBackup,
 } from './storage.js';
 
 test('createCharacterRecord creates the canonical wrapper', () => {
@@ -71,4 +73,61 @@ test('normalizeCharacterRecord returns null for invalid records', () => {
   assert.equal(normalizeCharacterRecord(null, 'missing'), null);
   assert.equal(normalizeCharacterRecord(undefined, 'missing'), null);
   assert.equal(normalizeCharacterRecord([], 'array'), null);
+});
+
+
+test('versioned JSON backup round-trips multiple canonical and legacy characters', () => {
+  const characters = {
+    'wrapped-id': {
+      id: 'wrapped-id', createdAt: 10, updatedAt: 20,
+      editionId: 'mage-2e', sheet: { identity: { name: 'Wrapped' } },
+    },
+    'legacy-id': { identity: { name: 'Legacy' }, physical: { Strength: 2 } },
+  };
+
+  const backup = createCharacterBackup(characters);
+  assert.equal(backup.format, 'mage-character-backup');
+  assert.equal(backup.version, 1);
+  assert.deepEqual(Object.keys(backup.characters), ['wrapped-id', 'legacy-id']);
+  assert.deepEqual(parseCharacterBackup(backup), {
+    'wrapped-id': { ...characters['wrapped-id'] },
+    'legacy-id': {
+      id: 'legacy-id', createdAt: 0, updatedAt: 0,
+      sheet: characters['legacy-id'],
+    },
+  });
+});
+
+test('JSON importer accepts the original unversioned whole-library map', () => {
+  const legacyExport = {
+    'old-wrapper': {
+      id: 'old-wrapper', createdAt: 11, updatedAt: 12,
+      sheet: { identity: { name: 'Old wrapper' } },
+    },
+    'old-raw-sheet': { identity: { name: 'Old raw sheet' }, spheres: [] },
+  };
+
+  const restored = parseCharacterBackup(legacyExport);
+  assert.equal(restored['old-wrapper'].sheet.identity.name, 'Old wrapper');
+  assert.equal(restored['old-raw-sheet'].sheet.identity.name, 'Old raw sheet');
+  assert.equal(restored['old-raw-sheet'].createdAt, 0);
+});
+
+test('JSON importer accepts a single canonical record or legacy raw sheet', () => {
+  const wrapped = {
+    id: 'single-id', createdAt: 5, updatedAt: 6,
+    sheet: { identity: { name: 'Single wrapped' } },
+  };
+  const raw = { identity: { name: 'Single legacy' }, physical: {} };
+
+  assert.equal(parseCharacterBackup(wrapped)['single-id'].sheet.identity.name, 'Single wrapped');
+  const restoredRaw = Object.values(parseCharacterBackup(raw))[0];
+  assert.equal(restoredRaw.sheet.identity.name, 'Single legacy');
+});
+
+test('JSON importer rejects unknown versions, malformed collections and non-character data', () => {
+  assert.throws(() => parseCharacterBackup({ format: 'mage-character-backup', version: 99, characters: {} }), /Unsupported character backup version/);
+  assert.throws(() => parseCharacterBackup({ format: 'other-format', version: 1, characters: {} }), /unsupported backup format/);
+  assert.throws(() => parseCharacterBackup({ characters: [] }), /recognised character records/);
+  assert.throws(() => parseCharacterBackup({ 'bad-record': { id: 'bad-record' } }), /recognised character records/);
 });
