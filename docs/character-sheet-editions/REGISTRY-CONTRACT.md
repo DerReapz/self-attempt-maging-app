@@ -1,6 +1,6 @@
 # Edition Registry Contract
 
-Status: registry contract implemented in Task 2.3; current profile extraction and runtime dispatch implemented in Task 2.4 (2026-12-15).
+Status: registry contract implemented in Task 2.3; current profile extraction/runtime dispatch in Task 2.4; guided-creation selection in Task 3.1 (2026-12-15).
 
 ## Purpose
 
