@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **3.1 — Add edition selection to character creation**
-- Status: **Implementation complete for the guided-creation entry point: the selector reads registered choices, labels unverified publication status, passes the selected `editionId` through `EditionScreen`, and saves it on the new character record. Focused registry assertions were added but not executed; full app tests/build and device validation remain pending.**
+- Current task: **3.2 — Unify guided, blank-sheet and import/restore creation methods**
+- Status: **Implementation complete: the roster opens a common method chooser; guided and blank creation then select an edition; blank creation uses the selected edition's default sheet; app JSON/PDF/ZIP restore is launched from the same chooser and preserves the edition metadata in each backup. Tests/build and device validation remain pending.**
 - Working branch: `feature/character-sheet-editions-foundation`
 - Base branch: `main`
-- Next task: **3.2 — Add a unified guided, blank and PDF-import creation-method flow**
+- Next task: **3.3 — Complete edition-specific wizard integration and rules-driven validation across creation methods**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -324,3 +324,25 @@ No production database schema, Supabase rows, or user localStorage was changed. 
 - The focused registry test file was updated but **not executed**. The repository still has no available local checkout/dependency runtime in this session, so no passing test or build result is claimed.
 - Browser/device interaction, multi-edition selection with a second registered profile, and end-to-end character creation remain pending runtime verification.
 - No character records, Supabase data or DM application files were changed.
+
+
+## Task 3.2 implementation checkpoint
+
+### Implemented
+- Added `src/editions/CreationMethodScreen.jsx` with three explicit routes: Guided Creation, Blank Sheet, and Import / Restore.
+- Changed the roster's primary action to **CREATE OR IMPORT CHARACTER**. The separate blank-sheet and import buttons were removed so all three entry methods begin from the same chooser. Export and cloud-vault actions remain separate utilities.
+- Guided Creation proceeds to the registry-driven edition selector and then loads the selected profile's creator.
+- Blank Sheet proceeds to the same edition selector, creates the sheet using `createEditionDefaultSheet(editionId)`, saves a canonical wrapper with that `editionId`, and opens the new character.
+- Import / Restore launches the existing importer without asking for a new edition. JSON backups, app-generated PDF payloads and PDF ZIP backups retain the edition identity recorded in the source character wrapper.
+- The roster remains mounted behind the creation overlay so its existing import handler can be triggered after the chooser closes; the importer continues to update the roster through the shared storage subscription.
+- The chooser explicitly states that import currently restores app-generated backups. General third-party PDF text extraction, AcroForms, XFA and scanned PDFs remain Phase 4.
+
+### Scope and compatibility
+- Existing import mapping and validation were retained; this task did not infer or overwrite the edition of an imported wrapper.
+- The reserved legacy fallback remains applied only by the existing import mapping contract when older records lack a valid edition ID.
+- No Supabase schema, DM app or cloud sync contract was changed.
+- No character data was modified by these source changes.
+
+### Verification
+- Source changes and this checkpoint are committed to the feature branch.
+- No tests or build were executed in this session; no passing result is claimed. Browser/device interaction, JSON/PDF/ZIP restore round trips and blank-sheet creation remain pending in a runnable app environment.
