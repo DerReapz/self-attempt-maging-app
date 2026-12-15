@@ -27,7 +27,7 @@ import {
 
 // ─── Helper: build initial wizard state ──────────────────────────────────────
 
-// ─── Helper: build initial wizard state ──────────────────────────────────────
+const CREATION = MAGE_CREATION_RULES.creation;
 
 function initWiz() {
   return {
@@ -45,7 +45,7 @@ function initWiz() {
     mentSkills:  MENT_SKILLS.map(l => ({ label: l, spec: '', value: 0 })),
     // Step 4
     spheres:     ALL_SPHERES.map(n => ({ name: n, value: 0 })),
-    backgrounds: Array(9).fill(null).map(() => ({ name: '', value: 0 })),
+    backgrounds: Array(CREATION.backgroundSlots).fill(null).map(() => ({ name: '', value: 0 })),
     arete: 1,
     // Step 5 – freebies
     fbAttrExtra:  {}, // attr name -> extra dots bought
@@ -87,11 +87,11 @@ function bgsSpent(wiz) {
 }
 
 function freebiesSpent(wiz) {
-  const attrCost = Object.values(wiz.fbAttrExtra).reduce((s, v) => s + v * 5, 0);
-  const skillCost = Object.values(wiz.fbSkillExtra).reduce((s, v) => s + v * 2, 0);
-  const bgCost = Object.values(wiz.fbBgExtra).reduce((s, v) => s + v * 1, 0);
-  const areteCost = wiz.fbArete * 4;
-  const wpCost = wiz.fbWillpower * 1;
+  const attrCost = Object.values(wiz.fbAttrExtra).reduce((s, v) => s + v * CREATION.freebieCosts.attributeDot, 0);
+  const skillCost = Object.values(wiz.fbSkillExtra).reduce((s, v) => s + v * CREATION.freebieCosts.abilityDot, 0);
+  const bgCost = Object.values(wiz.fbBgExtra).reduce((s, v) => s + v * CREATION.freebieCosts.backgroundDot, 0);
+  const areteCost = wiz.fbArete * CREATION.freebieCosts.areteDot;
+  const wpCost = wiz.fbWillpower * CREATION.freebieCosts.willpowerDot;
   return attrCost + skillCost + bgCost + areteCost + wpCost;
 }
 
@@ -109,7 +109,7 @@ function wizardToSheet(wiz) {
   const applyAttrExtras = (base, group) => {
     const result = { ...base };
     Object.keys(result).forEach(k => {
-      result[k] = Math.min(5, result[k] + (wiz.fbAttrExtra[k] || 0));
+      result[k] = Math.min(CREATION.maxAttributeRating, result[k] + (wiz.fbAttrExtra[k] || 0));
     });
     return result;
   };
@@ -119,7 +119,7 @@ function wizardToSheet(wiz) {
 
   // Skills (apply freebie extras)
   const applySkillExtras = (skills) =>
-    skills.map(sk => ({ ...sk, value: Math.min(4, sk.value + (wiz.fbSkillExtra[sk.label] || 0)) }));
+    skills.map(sk => ({ ...sk, value: Math.min(CREATION.maxAbilityRating, sk.value + (wiz.fbSkillExtra[sk.label] || 0)) }));
   sheet.physSkills = applySkillExtras(wiz.physSkills);
   sheet.socSkills  = applySkillExtras(wiz.socSkills);
   sheet.mentSkills = applySkillExtras(wiz.mentSkills);
@@ -127,9 +127,9 @@ function wizardToSheet(wiz) {
   // Spheres: fill up to 6 slots
   const filledSpheres = wiz.spheres.filter(s => s.value > 0);
   sheet.spheres = [
-    ...filledSpheres.map(s => ({ name: s.name, value: s.value, descs: Array(5).fill('') })),
-    ...Array(Math.max(0, 6 - filledSpheres.length)).fill(null).map(() => ({ name: '', value: 0, descs: Array(5).fill('') })),
-  ].slice(0, 6);
+    ...filledSpheres.map(s => ({ name: s.name, value: s.value, descs: Array(CREATION.sphereDescriptionSlots).fill('') })),
+    ...Array(Math.max(0, CREATION.sphereSlots - filledSpheres.length)).fill(null).map(() => ({ name: '', value: 0, descs: Array(CREATION.sphereDescriptionSlots).fill('') })),
+  ].slice(0, CREATION.sphereSlots);
 
   // Backgrounds: apply freebie extras
   const bgsWithExtras = wiz.backgrounds.map((b, i) => ({
@@ -139,16 +139,16 @@ function wizardToSheet(wiz) {
   const filledBgs = bgsWithExtras.filter(b => b.name && b.value > 0);
   sheet.backgrounds = [
     ...filledBgs,
-    ...Array(Math.max(0, 9 - filledBgs.length)).fill(null).map(() => ({ name: '', value: 0 })),
-  ].slice(0, 9);
+    ...Array(Math.max(0, CREATION.backgroundSlots - filledBgs.length)).fill(null).map(() => ({ name: '', value: 0 })),
+  ].slice(0, CREATION.backgroundSlots);
 
   // Arete
-  const areRating = Math.min(wiz.arete + wiz.fbArete, 10);
-  sheet.arete = Array(10).fill(false).map((_, i) => i < areRating);
+  const areRating = Math.min(wiz.arete + wiz.fbArete, CREATION.areteTrackLength);
+  sheet.arete = Array(CREATION.areteTrackLength).fill(false).map((_, i) => i < areRating);
 
   // Willpower base 5 + freebies
-  const wpRating = Math.min(5 + wiz.fbWillpower, 15);
-  sheet.willpower = Array(15).fill(0).map((_, i) => i < wpRating ? 1 : 0);
+  const wpRating = Math.min(CREATION.startingWillpower + wiz.fbWillpower, CREATION.willpowerTrackLength);
+  sheet.willpower = Array(CREATION.willpowerTrackLength).fill(0).map((_, i) => i < wpRating ? 1 : 0);
 
   // Quintessence = Avatar background rating
   const allBgsWithExtras = wiz.backgrounds.map((b, i) => ({
@@ -157,7 +157,7 @@ function wizardToSheet(wiz) {
   }));
   const avatarBg = allBgsWithExtras.find(b => b.name === 'Avatar');
   const quintRating = avatarBg?.value || 0;
-  sheet.quint = Array(10).fill(false).map((_, i) => i < quintRating);
+  sheet.quint = Array(CREATION.quintessenceTrackLength).fill(false).map((_, i) => i < quintRating);
 
   return sheet;
 }
@@ -378,7 +378,7 @@ function Step2({ wiz, setWiz }) {
         Assign priorities, then distribute bonus dots. All attributes start at 1.
       </div>
       <div style={{ fontSize: 12, color: G.textDim, marginBottom: 12 }}>
-        Pools: <strong style={{ color: G.gold }}>7 / 5 / 3</strong> bonus dots for Primary / Secondary / Tertiary
+        Pools: <strong style={{ color: G.gold }}>{ATTR_POOLS.join(' / ')}</strong> bonus dots for Primary / Secondary / Tertiary
       </div>
 
       <PriorityPicker
@@ -456,7 +456,7 @@ function Step3({ wiz, setWiz }) {
         Assign priorities, then distribute skill dots. Max 3 per skill during character creation.
       </div>
       <div style={{ fontSize: 12, color: G.textDim, marginBottom: 12 }}>
-        Pools: <strong style={{ color: G.gold }}>13 / 9 / 5</strong> dots for Primary / Secondary / Tertiary
+        Pools: <strong style={{ color: G.gold }}>{SKILL_POOLS.join(' / ')}</strong> dots for Primary / Secondary / Tertiary
       </div>
 
       <PriorityPicker
@@ -647,7 +647,7 @@ function Step5({ wiz, setWiz }) {
   const [openSection, setOpenSection] = useState(null);
 
   const spent = freebiesSpent(wiz);
-  const remaining = 15 - spent;
+  const remaining = CREATION.freebiePoints - spent;
 
   const toggleSection = (s) => setOpenSection(o => o === s ? null : s);
 
@@ -657,7 +657,7 @@ function Step5({ wiz, setWiz }) {
     return (all[attr] || 1) + (wiz.fbAttrExtra[attr] || 0);
   };
   const addAttrDot = (attr) => {
-    if (remaining < 5) return;
+    if (remaining < CREATION.freebieCosts.attributeDot) return;
     const cur = getAttrVal(attr);
     if (cur >= 5) return;
     setWiz(w => ({ ...w, fbAttrExtra: { ...w.fbAttrExtra, [attr]: (w.fbAttrExtra[attr] || 0) + 1 } }));
@@ -673,7 +673,7 @@ function Step5({ wiz, setWiz }) {
     return (sk?.value || 0) + (wiz.fbSkillExtra[label] || 0);
   };
   const addSkillDot = (label, baseGroup) => {
-    if (remaining < 2) return;
+    if (remaining < CREATION.freebieCosts.abilityDot) return;
     const cur = getSkillVal(label, baseGroup);
     if (cur >= 4) return;
     setWiz(w => ({ ...w, fbSkillExtra: { ...w.fbSkillExtra, [label]: (w.fbSkillExtra[label] || 0) + 1 } }));
@@ -685,7 +685,7 @@ function Step5({ wiz, setWiz }) {
   };
 
   const totalArete = wiz.arete + wiz.fbArete;
-  const totalWp = 5 + wiz.fbWillpower;
+  const totalWp = CREATION.startingWillpower + wiz.fbWillpower;
 
   const allAttrs = [
     ...PHYS_ATTRS.map(a => ({ attr: a, group: 0 })),
@@ -734,11 +734,11 @@ function Step5({ wiz, setWiz }) {
           <span style={{ fontSize: 12, color: G.muted }}>{totalArete}</span>
           <button
             onClick={() => {
-              if (remaining < 4 || totalArete >= 3) return;
+              if (remaining < CREATION.freebieCosts.areteDot || totalArete >= CREATION.maxAreteAtCreation) return;
               setWiz(w => ({ ...w, fbArete: w.fbArete + 1 }));
             }}
-            disabled={remaining < 4 || totalArete >= 3}
-            style={plusBtn(G, remaining >= 4 && totalArete < 3)}
+            disabled={remaining < CREATION.freebieCosts.areteDot || totalArete >= CREATION.maxAreteAtCreation}
+            style={plusBtn(G, remaining >= CREATION.freebieCosts.areteDot && totalArete < CREATION.maxAreteAtCreation)}
           >+</button>
           <button
             onClick={() => {
@@ -758,11 +758,11 @@ function Step5({ wiz, setWiz }) {
           <span style={{ fontSize: 13, color: G.text }}>{totalWp}</span>
           <button
             onClick={() => {
-              if (remaining < 1 || totalWp >= 8) return;
+              if (remaining < CREATION.freebieCosts.willpowerDot || totalWp >= CREATION.maxWillpowerAtCreation) return;
               setWiz(w => ({ ...w, fbWillpower: w.fbWillpower + 1 }));
             }}
-            disabled={remaining < 1 || totalWp >= 8}
-            style={plusBtn(G, remaining >= 1 && totalWp < 8)}
+            disabled={remaining < CREATION.freebieCosts.willpowerDot || totalWp >= CREATION.maxWillpowerAtCreation}
+            style={plusBtn(G, remaining >= CREATION.freebieCosts.willpowerDot && totalWp < CREATION.maxWillpowerAtCreation)}
           >+</button>
           <button
             onClick={() => {
@@ -888,8 +888,8 @@ function Step6({ wiz, onDone, onCancel }) {
   const allAttrs = {
     ...wiz.physical, ...wiz.social, ...wiz.mental,
   };
-  const applyFbAttr = (attr) => Math.min(5, (allAttrs[attr] || 1) + (wiz.fbAttrExtra[attr] || 0));
-  const applyFbSkill = (sk) => Math.min(4, sk.value + (wiz.fbSkillExtra[sk.label] || 0));
+  const applyFbAttr = (attr) => Math.min(CREATION.maxAttributeRating, (allAttrs[attr] || CREATION.startingDotsPerAttribute) + (wiz.fbAttrExtra[attr] || 0));
+  const applyFbSkill = (sk) => Math.min(CREATION.maxAbilityRating, sk.value + (wiz.fbSkillExtra[sk.label] || 0));
 
   const allSkills = [
     ...wiz.physSkills, ...wiz.socSkills, ...wiz.mentSkills,
@@ -902,7 +902,7 @@ function Step6({ wiz, onDone, onCancel }) {
   })).filter(b => b.name && b.value > 0);
 
   const totalArete = wiz.arete + wiz.fbArete;
-  const totalWp = 5 + wiz.fbWillpower;
+  const totalWp = CREATION.startingWillpower + wiz.fbWillpower;
 
   const avatarBg = filledBgs.find(b => b.name === 'Avatar');
   const quintRating = avatarBg?.value || 0;
