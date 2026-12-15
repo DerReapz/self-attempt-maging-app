@@ -172,3 +172,9 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 
 ## Task 6.4 — Cross-application regression checks
 - Cross-app regression tests run explicitly with a DM checkout argument so ordinary player tests remain standalone. Synthetic in-memory storage and JSON transfer cover both raw sheet and metadata contracts. Keep migration 012 unapplied pending a separate rollout.
+
+## First published conversion target
+
+The user selected **Mage: The Ascension 20th Anniversary Edition (M20)** as the second profile and first conversion destination. The initial direction is from the unconfirmed app profile to M20. This decision establishes the destination only. It does not identify the source as a published edition, approve a reverse converter or authorise rewriting existing characters.
+
+Proposed profile ID is `mage-ascension-m20`. Use the M20 core rulebook as the proposed rules baseline. [Onyx Path’s character sheet catalogue](https://theonyxpath.com/character-sheets/) lists standard and interactive M20 sheets for layout and import testing. Sheet layout cannot establish the rules identity of an imported character.

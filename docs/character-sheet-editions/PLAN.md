@@ -53,3 +53,10 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 
 ## Initial implementation target
 Keep the existing Mage: The Ascension sheet behaviour as the first supported edition while its exact publication edition/rules profile is confirmed. Do not infer edition identity solely from the current field layout.
+
+## Follow-up beyond the original 27 checkpoints — M20
+
+- [ ] Verify the M20 schema, creation rules and validation against the core rulebook. Document source references and optional rules separately.
+- [ ] Build and test a distinct profile with its own defaults, creator, renderer, validation and PDF mapping. Verify both standard and interactive sheets. Preserve unsupported DM views until the DM renderer supports M20.
+- [ ] Review each source field as a direct mapping, a player choice or an omission. Test custom fields, conflicting values and experienced characters. Do not equate ratings by position.
+- [ ] Enable the forward converter only after validating the mapping and loss report. Test consent, cancellation, separate-copy creation, backup and sync round trips. Keep the source unchanged.

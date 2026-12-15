@@ -7,6 +7,10 @@
 - Base branch: `main`
 - Remaining verification: **Android, offline use, representative third-party sheets and staging sync.**
 
+## Next development target
+
+The user selected **Mage: The Ascension 20th Anniversary Edition (M20)** as the first published conversion destination. The current profile remains unconfirmed. Neither repository contains the M20 rules or a reviewed field mapping. M20 is planned, not selectable. See the follow-up in PLAN.md.
+
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
 - DM application: https://github.com/DerReapz/mage-app-dm-backend
