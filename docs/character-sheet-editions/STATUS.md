@@ -121,7 +121,7 @@ Creation helpers preserve additional outer metadata so future edition identifier
 ### Changes committed on `feature/character-sheet-editions-foundation`
 - `src/utils/storage.js`: added `createCharacterRecord()` and `normalizeCharacterRecord()`.
 - `src/screens/CharacterCreator.jsx`: guided creation now stores a wrapped character record.
-- `src/screens/CharacterList.jsx`: blank creation now stores a fully initialised default sheet in the wrapper; roster, PDF ZIP backup and export preparation normalise legacy records.
+- `src/screens/CharacterList.jsx`: blank creation now stores a fully initialised default sheet in the wrapper; roster display and PDF ZIP preparation normalise legacy records. Single-character PDF export receives normalised records from the roster.
 - `src/screens/CharacterSheet.jsx`: opening a legacy raw-sheet record now wraps it before editing, rather than treating it as an empty sheet.
 - `src/screens/DMSyncSection.jsx`: legacy characters remain selectable for session linking.
 - `src/lib/vault.js`: vault uploads unwrap legacy sheet content correctly.
