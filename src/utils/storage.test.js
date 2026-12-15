@@ -8,6 +8,9 @@ import {
   UNCONFIRMED_EDITION_ID,
   isValidEditionId,
   resolveEditionId,
+  DEFAULT_SCHEMA_VERSION,
+  isValidSchemaVersion,
+  resolveSchemaVersion,
 } from './storage.js';
 
 test('createCharacterRecord creates the canonical wrapper', () => {
@@ -24,6 +27,7 @@ test('createCharacterRecord creates the canonical wrapper', () => {
     createdAt: 100,
     updatedAt: 200,
     editionId: 'mage-2e',
+    schemaVersion: DEFAULT_SCHEMA_VERSION,
     sheet,
   });
 });
@@ -39,6 +43,7 @@ test('createCharacterRecord supplies an id and timestamps when omitted', () => {
   assert.equal(character.updatedAt, character.createdAt);
   assert.deepEqual(character.sheet, { identity: { name: 'New mage' } });
   assert.equal(character.editionId, UNCONFIRMED_EDITION_ID);
+  assert.equal(character.schemaVersion, DEFAULT_SCHEMA_VERSION);
 });
 
 test('normalizeCharacterRecord preserves a canonical wrapper and metadata', () => {
@@ -52,7 +57,7 @@ test('normalizeCharacterRecord preserves a canonical wrapper and metadata', () =
 
   const normalized = normalizeCharacterRecord(source, 'storage-key');
 
-  assert.deepEqual(normalized, { ...source, id: 'storage-key' });
+  assert.deepEqual(normalized, { ...source, schemaVersion: DEFAULT_SCHEMA_VERSION, id: 'storage-key' });
   assert.notEqual(normalized, source);
   assert.equal(normalized.id, 'storage-key');
 });
@@ -70,6 +75,7 @@ test('normalizeCharacterRecord wraps legacy raw sheet data without mutation', ()
   assert.equal(normalized.updatedAt, 0);
   assert.equal(normalized.sheet, legacySheet);
   assert.equal(normalized.editionId, UNCONFIRMED_EDITION_ID);
+  assert.equal(normalized.schemaVersion, DEFAULT_SCHEMA_VERSION);
   assert.equal(normalized.identity, undefined);
   assert.equal(legacySheet.identity.name, 'Legacy mage');
 });
@@ -85,7 +91,8 @@ test('versioned JSON backup round-trips multiple canonical and legacy characters
   const characters = {
     'wrapped-id': {
       id: 'wrapped-id', createdAt: 10, updatedAt: 20,
-      editionId: 'mage-2e', sheet: { identity: { name: 'Wrapped' } },
+      editionId: 'mage-2e', schemaVersion: DEFAULT_SCHEMA_VERSION,
+      sheet: { identity: { name: 'Wrapped' } },
     },
     'legacy-id': { identity: { name: 'Legacy' }, physical: { Strength: 2 } },
   };
@@ -220,6 +227,7 @@ test('existing canonical wrappers without edition metadata receive a safe fallba
 
   const normalized = normalizeCharacterRecord(source, 'older-wrapper');
   assert.equal(normalized.editionId, UNCONFIRMED_EDITION_ID);
+  assert.equal(normalized.schemaVersion, DEFAULT_SCHEMA_VERSION);
   assert.equal(source.editionId, undefined);
 });
 
@@ -233,4 +241,45 @@ test('an explicit unknown but valid edition ID is preserved without inferring a 
   const normalized = normalizeCharacterRecord(source, source.id);
   assert.equal(normalized.editionId, 'mage-ascension-future-edition');
   assert.deepEqual(normalized.sheet, source.sheet);
+});
+
+
+test('schema versions default safely, reject malformed values and preserve future versions', () => {
+  assert.equal(DEFAULT_SCHEMA_VERSION, 1);
+  assert.equal(isValidSchemaVersion(1), true);
+  assert.equal(isValidSchemaVersion(8), true);
+  assert.equal(isValidSchemaVersion(0), false);
+  assert.equal(isValidSchemaVersion(1.5), false);
+  assert.equal(isValidSchemaVersion('2'), false);
+  assert.equal(resolveSchemaVersion(undefined), 1);
+  assert.equal(resolveSchemaVersion(0), 1);
+  assert.equal(resolveSchemaVersion(6), 6);
+  assert.equal(resolveSchemaVersion(99), 99);
+});
+
+test('character creation and normalisation preserve explicit schema versions', () => {
+  const created = createCharacterRecord(
+    { attributes: { body: 2 } },
+    { editionId: 'future-edition', schemaVersion: 5 },
+  );
+  assert.equal(created.schemaVersion, 5);
+
+  const futureRecord = normalizeCharacterRecord({
+    id: 'future-schema',
+    editionId: 'future-edition',
+    schemaVersion: 12,
+    sheet: { attributes: { body: 3 } },
+  }, 'future-schema');
+  assert.equal(futureRecord.schemaVersion, 12);
+  assert.deepEqual(futureRecord.sheet, { attributes: { body: 3 } });
+});
+
+test('schemaVersion inside a raw legacy sheet is not treated as wrapper metadata', () => {
+  const rawSheet = {
+    identity: { name: 'Legacy payload' },
+    schemaVersion: 44,
+  };
+  const normalized = normalizeCharacterRecord(rawSheet, 'legacy-schema');
+  assert.equal(normalized.schemaVersion, DEFAULT_SCHEMA_VERSION);
+  assert.equal(normalized.sheet.schemaVersion, 44);
 });
