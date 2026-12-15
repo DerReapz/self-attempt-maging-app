@@ -5,11 +5,17 @@ import { getEdition, getEditionSchemaStatus } from './registry.js';
 
 function UnsupportedEdition({ editionId, status, onBack, onCancel }) {
   const leave = onBack || onCancel;
-  const reason = status?.status === 'future-schema'
-    ? `This character uses schema version ${status.recordVersion}, but this client supports version ${status.currentVersion}. Editing is blocked to avoid overwriting newer data.`
-    : status?.status === 'migration-available' || status?.status === 'migration-unavailable'
-      ? `This character needs schema migration (${status.recordVersion} → ${status.currentVersion}) before it can be edited.`
-      : `This client does not have a renderer for edition "${editionId}". The character data has not been changed.`;
+  const reason = !status
+    ? `No registered renderer is available for edition "${editionId}". The character data has not been changed.`
+    : status.status === 'future-schema'
+      ? `This character uses schema version ${status.recordVersion}, but this client supports version ${status.currentVersion}. Editing is blocked to avoid overwriting newer data.`
+      : status.status === 'migration-available' || status.status === 'migration-unavailable'
+        ? `This character needs schema migration (${status.recordVersion} → ${status.currentVersion}) before it can be edited.`
+        : status.status === 'invalid-schema-version'
+          ? `This character has missing or invalid schema version metadata. It has not been opened for editing.`
+          : status.status === 'unknown-edition'
+            ? `This client does not support edition "${editionId}". The character data has not been changed.`
+            : `The character record could not be loaded. The character data has not been changed.`;
 
   return (
     <div style={{
