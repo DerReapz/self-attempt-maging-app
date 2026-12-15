@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 - Current task: **1.3 — Existing character compatibility**
-- Status: **Implementation and regression coverage added; 10 storage/JSON tests passed in isolation. PDF/ZIP tests await execution with project dependencies installed.**
+- Status: **Implementation and regression coverage added; 12 storage/JSON tests passed in isolation. PDF/ZIP tests await execution with project dependencies installed.**
 - Working branch: `feature/character-sheet-editions-foundation`
 - Base branch: `main`
 - Next task: **1.4 — Check player vault and DM session synchronisation**
@@ -139,7 +139,7 @@ Creation helpers preserve additional outer metadata so future edition identifier
 - They are persisted in canonical form when next saved through the character editor.
 - Existing wrapper records retain their sheet and additional metadata.
 - No destructive bulk migration of localStorage or Supabase data was performed.
-- The JSON interchange mismatch and general third-party PDF import remain Task 1.3 / Phase 4 scope, not Task 1.2.
+- At the Task 1.2 checkpoint, JSON interchange and general third-party PDF import remained outstanding. JSON interchange was resolved in Task 1.3; general third-party PDF ingestion remains Phase 4 scope.
 
 ## No production migration performed
 No production database schema, Supabase rows, or user localStorage was changed. Code updates are isolated to the feature branch.
