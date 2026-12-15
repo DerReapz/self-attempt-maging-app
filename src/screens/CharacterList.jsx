@@ -8,9 +8,9 @@ import { exportAllAsPDFZip, importFromPDF, importFromPDFZip } from '../utils/bac
 import { pushAllVault, subscribeVaultStatus } from '../lib/vault.js';
 import { getUser } from '../lib/dmSync.js';
 import { UNCONFIRMED_EDITION_ID, resolveEditionId } from '../utils/editionMetadata.js';
-import { createEditionDefaultSheet, mapImportedCharacterPayload } from '../editions/registry.js';
+import { mapImportedCharacterPayload } from '../editions/registry.js';
 
-export default function CharacterList({ onOpen, onStartCreate }) {
+export default function CharacterList({ onOpen, onStartCreate, importRequest = 0 }) {
   const G = useTheme();
   const card = { background: G.card, border: `1px solid ${G.border}`, borderRadius: 3, padding: '12px 14px', marginBottom: 12 };
   const btnS = (extra = {}) => ({ fontFamily: 'Cinzel,serif', fontSize: 11, letterSpacing: '.15em', border: `1px solid ${G.gold}`, borderRadius: 3, background: 'transparent', color: G.gold, padding: '9px 18px', cursor: 'pointer', ...extra });
@@ -41,16 +41,6 @@ export default function CharacterList({ onOpen, onStartCreate }) {
   const toast2 = (msg, ms = 2500) => {
     setToast(msg);
     setTimeout(() => setToast(''), ms);
-  };
-
-  const handleNew = () => {
-    const character = createCharacterRecord(createEditionDefaultSheet(UNCONFIRMED_EDITION_ID), {
-      editionId: UNCONFIRMED_EDITION_ID,
-    });
-    const updated = { ...loadAll(), [character.id]: character };
-    saveAll(updated);
-    setChars(updated);
-    onOpen(character.id);
   };
 
   const mapEditionImport = (payload, sourceType) => {
@@ -146,6 +136,10 @@ export default function CharacterList({ onOpen, onStartCreate }) {
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (importRequest > 0) handleImport();
+  }, [importRequest]);
 
   const handleExportAll = async () => {
     try {
@@ -266,13 +260,11 @@ export default function CharacterList({ onOpen, onStartCreate }) {
           }}
         >
           <span style={{ fontSize: 18 }}>✦</span>
-          GUIDED CHARACTER CREATION
+          CREATE OR IMPORT CHARACTER
           <span style={{ fontSize: 18 }}>✦</span>
         </button>
       </div>
       <div style={{ display: 'flex', gap: 10, padding: '0 16px 12px', flexWrap: 'wrap' }}>
-        <button style={btnS({ fontSize: 10, color: G.goldDim, borderColor: `${G.gold}55` })} onClick={handleNew}>+ Blank Sheet</button>
-        <button style={btnS({ fontSize: 10, color: G.goldDim, borderColor: `${G.gold}55` })} onClick={handleImport} disabled={busy}>{busy ? 'Importing…' : '↑ Import / Restore'}</button>
         <button style={btnS({ fontSize: 10, color: G.goldDim, borderColor: `${G.gold}55` })} onClick={handleExportAll}>↓ Export JSON backup</button>
         <button style={btnS({ fontSize: 10, color: G.teal, borderColor: `${G.teal}55` })} onClick={handleBackupZip} disabled={busy}>{busy ? 'Building…' : '↓ Backup PDF ZIP'}</button>
         {signedIn && (
