@@ -263,7 +263,7 @@ No production database schema, Supabase rows, or user localStorage was changed. 
 - Schema version 1 delegates to the current `DEFAULT_SHEET` / `mergeSheet` structure. Normalisation rejects malformed provided fields, fills missing supported fields and retains unknown sheet fields.
 - Structural validation checks the current payload's object/array/primitive sections. It is not a full game-rules legality engine.
 - The rules descriptor records the current creator's allocation pools, options and costs, with a source note that these are current-app behaviour rather than a verified publication rules reference.
-- Lazy loaders point at the existing `CharacterSheet.jsx` and `CharacterCreator.jsx` screens. Actual extraction and dispatch wiring remain Task 2.4.
+- At the Task 2.3 checkpoint, lazy loaders still pointed at the legacy screens; Task 2.4 moved those screens behind the profile and wired registry dispatch, as detailed below.
 - Import mappers cover existing app JSON backup records and the app-generated PDF `MAGE_DATA:` payload only. Third-party PDFs remain Phase 4.
 
 ### Files added
