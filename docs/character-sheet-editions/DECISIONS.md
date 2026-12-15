@@ -116,3 +116,9 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 - Edition settings are character-specific, not global. They display current metadata and registered alternatives without changing the record.
 - A cross-edition change is blocked until an explicit reviewed converter and confirmation flow exist in Phase 5. Same-edition, unsupported source/target and non-current schema are rejected.
 - Pending editor changes are flushed before entering settings. Settings do not themselves save or change edition metadata.
+
+
+## Task 4.1 — PDF classification decisions
+- Use gpt-fork for subsequent player development, retaining the original branch as a checkpoint.
+- Treat raw PDF markers as provisional only. Real parser inspection must identify forms and page content; no text alone does not prove a scanned document.
+- Keep external PDF persistence blocked until extraction, mapping and review are available. Preserve existing backup validation.
