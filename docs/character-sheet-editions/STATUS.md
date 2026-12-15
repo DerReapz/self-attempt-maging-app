@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **1.2 — Repair character creation storage**
-- Status: **Complete; canonical creation record and legacy read compatibility added**
+- Current task: **1.3 — Existing character compatibility**
+- Status: **Implementation and regression coverage added; 10 storage/JSON tests passed in isolation. PDF/ZIP tests await execution with project dependencies installed.**
 - Working branch: `feature/character-sheet-editions-foundation`
 - Base branch: `main`
-- Next task: **1.3 — Check existing character compatibility**
+- Next task: **1.4 — Check player vault and DM session synchronisation**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -37,22 +37,23 @@
 - Historical behaviour: `handleNew()` created a wrapper with `sheet: null`.
 - Current behaviour: it creates a canonical wrapper containing `mergeSheet(null)` so the default sheet is present from the moment the character is created.
 
-### F3 — JSON export/import formats do not agree (high priority)
-- `exportCharsToJson()` in `src/utils/storage.js` serialises the entire `mage_chars` map.
-- `CharacterList.jsx` imports a JSON file as if it were one character object, deriving one ID from `data.id` and wrapping the whole parsed object as one record.
-- Consequence: importing the app's own whole-library JSON export does not restore the collection correctly.
-- The UI accepts `.mage` and `.json`, but this JSON path is not a clearly versioned single-character or collection format.
+### F3 — JSON export/import formats did not agree (resolved in Task 1.3)
+- New exports use a versioned `mage-character-backup` JSON envelope with a `characters` map.
+- Whole-library export writes all valid local records; the per-character JSON action writes a one-entry backup using the same format.
+- Import recognises the new envelope, the former unversioned whole-library map, and direct single-character wrapper/raw-sheet JSON.
+- Legacy raw-sheet records are normalised into the canonical wrapper for export and restore.
+- Unsupported backup format/version and malformed character data produce explicit errors.
 
-### F4 — PDF export/import is an app-specific backup format, not general PDF ingestion
-- `src/utils/pdfExport.js` creates the app's PDF.
-- `src/utils/backup.js` embeds a `MAGE_DATA:` base64 payload in PDF metadata.
-- `importFromPDF()` searches raw PDF bytes for that marker and parses the embedded JSON.
-- Ordinary third-party PDFs and fillable PDFs are not currently imported; the importer explicitly rejects PDFs without the marker.
-- ZIP backup contains one app-generated PDF per character; ZIP import only restores PDFs carrying the marker.
+### F4 — PDF export/import is an app-specific backup format, not general PDF ingestion (partially resolved in Task 1.3)
+- App-generated PDFs carry a `MAGE_DATA:` base64 payload in PDF metadata, and the importer restores that payload.
+- Browser/PWA single-character PDF export now uses the same metadata-bearing PDF generator as Android. The previous browser print-dialog route could not reliably preserve restore metadata.
+- PDF and ZIP export paths normalise legacy raw-sheet records before rendering, including scheduled cloud PDF backups.
+- ZIP restore recovers supported app-generated PDFs and reports skipped PDFs.
+- Ordinary third-party PDFs, AcroForms, XFA forms and scanned PDFs are still outside the importer. Unsupported PDFs are rejected clearly; general PDF ingestion remains Phase 4.
 
-### F5 — Local JSON export preserves wrappers as-is
-- `exportCharsToJson()` exports the complete current map, including whatever shape each stored record has.
-- It does not normalise or validate records before export.
+### F5 — JSON export previously passed through raw storage values (resolved in Task 1.3)
+- JSON export now normalises records and excludes invalid records before writing the versioned backup payload.
+- PDF ZIP export and scheduled PDF backup also normalise legacy raw-sheet records before rendering.
 
 ### F6 — Player cloud vault drops outer character metadata
 - Supabase table `player_characters` stores `char_id`, `name`, `sheet`, `client_updated_at`, `deleted_at`.
@@ -142,3 +143,28 @@ Creation helpers preserve additional outer metadata so future edition identifier
 
 ## No production migration performed
 No production database schema, Supabase rows, or user localStorage was changed. Code updates are isolated to the feature branch.
+
+## Task 1.3 implementation checkpoint
+
+### Changes committed on `feature/character-sheet-editions-foundation`
+- `src/utils/storage.js`: added `createCharacterBackup()` and `parseCharacterBackup()`; introduced the versioned JSON format and compatibility with older whole-library maps and direct single-character JSON records. `exportCharsToJson()` now accepts a supplied collection and filename, enabling both whole-library and single-character JSON backups.
+- `src/screens/CharacterList.jsx`: JSON import now restores every record in a backup; added a per-character JSON export action; whole-library export uses the same versioned format. PDF and ZIP restores normalise imported records before saving.
+- `src/utils/pdfExport.js`: browser/PWA PDF downloads now use the metadata-bearing jsPDF renderer so app-generated PDFs retain their restore payload. Public PDF generation helpers normalise legacy records.
+- `src/utils/backup.js`: PDF ZIP export normalises legacy records; exposed the byte extractor for focused round-trip tests.
+- `src/utils/autoBackup.js`: scheduled cloud PDF backups now normalise legacy records before rendering.
+- Added JSON compatibility tests in `src/utils/storage.test.js` and PDF/ZIP round-trip tests in `src/utils/backup.test.js`.
+
+### Compatibility behaviour
+- New JSON exports use `{ format: "mage-character-backup", version: 1, exportedAt, characters }`.
+- One-character and whole-library backups use the same envelope; they differ only in the number of records in `characters`.
+- The importer still accepts old unversioned library maps and direct single-character wrapper or raw-sheet JSON.
+- Restore preserves character IDs. If an imported ID already exists locally, that record is replaced, matching the previous restore semantics.
+- App-generated PDFs are intended to round-trip on browser and Android. ZIPs restore app-generated PDF entries and skip/report unsupported entries.
+- Third-party PDFs are still not general-importable; this is deliberately left for Phase 4.
+
+### Tests and verification
+- Ten storage/JSON tests passed in an isolated Node test run against the branch's storage-helper implementation.
+- Four PDF/ZIP regression tests were added, covering PDF round-trip, legacy-sheet PDF export, ZIP restore with unsupported-file reporting, and explicit rejection of third-party PDFs. They were not executed here because `jspdf`, `fflate` and the Vite/project dependencies are not installed in the available runtime.
+- Full repository `npm test`, Vite build, browser/Android testing and a live export/restore exercise remain pending.
+- GitHub Actions reported no push-triggered workflow run for this commit; the repository workflow available in prior inspection is manually dispatched.
+
