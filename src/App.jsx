@@ -9,7 +9,7 @@ import EditionScreen from './editions/EditionScreen.jsx';
 import EditionSelectionScreen from './editions/EditionSelectionScreen.jsx';
 import CreationMethodScreen from './editions/CreationMethodScreen.jsx';
 import { createCharacterRecord, loadAll, saveAll } from './utils/storage.js';
-import { createEditionDefaultSheet } from './editions/registry.js';
+import { createEditionDefaultSheet, prepareEditionSheet } from './editions/registry.js';
 import SphereReference  from './screens/SphereReference.jsx';
 import SpellsRituals    from './screens/SpellsRituals.jsx';
 import OracleScreen     from './screens/OracleScreen.jsx';
@@ -112,7 +112,8 @@ export default function App() {
   };
   const handleEditionSelect = (editionId) => {
     if (creationMethod === 'blank') {
-      const character = createCharacterRecord(createEditionDefaultSheet(editionId), { editionId });
+      const prepared = prepareEditionSheet(editionId, createEditionDefaultSheet(editionId));
+      const character = createCharacterRecord(prepared.sheet, { editionId, schemaVersion: prepared.schemaVersion });
       const all = { ...loadAll(), [character.id]: character };
       saveAll(all);
       setShowCreator(false);
