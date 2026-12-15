@@ -165,3 +165,17 @@ test('legacy blank wrapper records with a null sheet are retained as empty sheet
   assert.deepEqual(restored['legacy-blank'].sheet, {});
   assert.equal(restored['legacy-blank'].createdAt, 31);
 });
+
+
+test('JSON export excludes malformed local values but keeps recognised character data', () => {
+  const backup = createCharacterBackup({
+    'good-sheet': { identity: { name: 'Valid mage' } },
+    'bad-value': { unrelated: 'not a sheet' },
+  });
+
+  assert.deepEqual(Object.keys(backup.characters), ['good-sheet']);
+  assert.throws(
+    () => createCharacterBackup({ 'bad-value': { unrelated: 'not a sheet' } }),
+    /No valid characters to export/,
+  );
+});
