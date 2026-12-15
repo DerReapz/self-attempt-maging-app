@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { Dots } from '../components/SharedUI.jsx';
 import { mergeSheet } from '../data/defaultSheet.js';
-import { loadAll, saveAll, newId } from '../utils/storage.js';
+import { loadAll, saveAll, createCharacterRecord } from '../utils/storage.js';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -980,10 +980,10 @@ function Step6({ wiz, onDone, onCancel }) {
   const handleCreate = () => {
     const sheet = wizardToSheet(wiz);
     const all = loadAll();
-    const id = newId();
-    all[id] = sheet;
+    const character = createCharacterRecord(sheet);
+    all[character.id] = character;
     saveAll(all);
-    onDone(id);
+    onDone(character.id);
   };
 
   const Row = ({ label, value }) => (
