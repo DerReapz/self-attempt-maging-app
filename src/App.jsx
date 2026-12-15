@@ -5,8 +5,8 @@ import { startAutoBackupScheduler, stopAutoBackupScheduler } from './utils/autoB
 import { startAutoSync } from './lib/dmSync.js';
 import { startVaultAutoSync } from './lib/vault.js';
 import CharacterList    from './screens/CharacterList.jsx';
-import CharacterSheet   from './screens/CharacterSheet.jsx';
-import CharacterCreator from './screens/CharacterCreator.jsx';
+import EditionScreen from './editions/EditionScreen.jsx';
+import { UNCONFIRMED_EDITION_ID } from './utils/editionMetadata.js';
 import SphereReference  from './screens/SphereReference.jsx';
 import SpellsRituals    from './screens/SpellsRituals.jsx';
 import OracleScreen     from './screens/OracleScreen.jsx';
@@ -97,7 +97,7 @@ export default function App() {
   if (showCreator) {
     return (
       <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: G.bg }}>
-        <CharacterCreator onDone={handleCreatorDone} onCancel={handleCreatorCancel} />
+        <EditionScreen area="creation" editionId={UNCONFIRMED_EDITION_ID} onDone={handleCreatorDone} onCancel={handleCreatorCancel} />
       </div>
     );
   }
@@ -105,7 +105,7 @@ export default function App() {
   if (openCharId) {
     return (
       <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: G.bg }}>
-        <CharacterSheet charId={openCharId} onBack={handleCloseSheet} />
+        <EditionScreen area="renderer" charId={openCharId} onBack={handleCloseSheet} />
       </div>
     );
   }
