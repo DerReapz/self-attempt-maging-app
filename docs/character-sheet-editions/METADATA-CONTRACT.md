@@ -1,6 +1,6 @@
 # Character Edition Metadata Contract
 
-Status: edition identity confirmed in Task 2.1; schema version contract confirmed in Task 2.2 (2026-12-15).
+Status: edition identity, schema version and registry contracts confirmed in Tasks 2.1–2.3 (2026-12-15).
 
 ## Character record shape
 
@@ -66,7 +66,7 @@ They are independent. A given edition may evolve through multiple schema version
 
 Migrations are edition-specific and must be registered against an exact `editionId` and source version. They should be deterministic, explicit, sequential and non-destructive: apply a migration only when the exact next step is available; never guess a conversion, silently downgrade, or discard unknown fields. Preserve the original payload until a migration has succeeded and the migrated record has been safely saved.
 
-Task 2.2 introduces and persists the version field and its validation/default rules. The edition registry (Task 2.3) will own each edition's supported/current version and migration functions. The player/DM editing paths must later prevent an older client from writing over an unsupported future schema; that guard is not claimed complete by this metadata task.
+Task 2.2 introduces and persists the version field and its validation/default rules. The edition registry owns each edition's supported/current version and migration functions. The player/DM editing paths must later prevent an older client from writing over an unsupported future schema; that guard is not claimed complete by this metadata task.
 
 ## Normalisation and persistence
 
@@ -81,6 +81,5 @@ Task 2.2 introduces and persists the version field and its validation/default ru
 ## Deferred decisions
 
 - Confirm the exact published rules edition represented by the current sheet.
-- Define per-edition supported/current schema versions and register migration functions in the edition registry (Task 2.3).
-- Define labels, descriptions, capabilities and renderers in the edition registry (Task 2.3).
+- Extract the current sheet and guided creator behind the registered profile's module boundary (Task 2.4).
 - Define how unsupported edition IDs are presented in the player and DM applications.
