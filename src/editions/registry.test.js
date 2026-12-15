@@ -13,6 +13,7 @@ import {
   mapImportedCharacterPayload,
   migrateEditionSheet,
   normalizeEditionSheet,
+  prepareEditionSheet,
   registerEdition,
   requireEdition,
   validateEditionSheet,
@@ -79,6 +80,25 @@ test('normalisation fills missing current fields while retaining unknown importe
   assert.equal(normalized.identity.name, 'Imported');
   assert.deepEqual(normalized.physical, DEFAULT_SHEET.physical);
   assert.deepEqual(normalized.customRules, { table: ['retain', 'this'] });
+});
+
+test('shared preparation normalizes and validates a new sheet at the current edition schema', () => {
+  const prepared = prepareEditionSheet(UNCONFIRMED_EDITION_ID, {
+    identity: { name: 'Prepared Character' },
+    customCreationField: { keep: true },
+  });
+  assert.equal(prepared.schemaVersion, 1);
+  assert.equal(prepared.validation.valid, true);
+  assert.equal(prepared.sheet.identity.name, 'Prepared Character');
+  assert.deepEqual(prepared.sheet.customCreationField, { keep: true });
+  assert.deepEqual(prepared.sheet.physical, DEFAULT_SHEET.physical);
+});
+
+test('shared preparation rejects malformed sheets instead of saving them', () => {
+  assert.throws(
+    () => prepareEditionSheet(UNCONFIRMED_EDITION_ID, { identity: 'invalid' }),
+    /failed edition validation/,
+  );
 });
 
 test('sheet validator reports structural errors without mutating the payload', () => {
