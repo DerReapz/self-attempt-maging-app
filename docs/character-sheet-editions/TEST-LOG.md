@@ -42,3 +42,22 @@ Date: 2026-12-15
 - DM session sync retains sheet values and, after edition metadata is introduced, edition identity.
 - DM view renders legacy characters without failure.
 - One-character-per-player-per-session constraint is understood and accepted or redesigned.
+
+## Task 1.2 — Character creation storage repair
+Date: 2026-12-15
+
+### Implemented
+- Added a shared canonical character-record factory.
+- Added a non-mutating normaliser that recognises legacy raw-sheet records.
+- Guided creation and blank creation now write the same wrapper structure.
+- Character-sheet loading, roster display, PDF ZIP preparation, DM character selection, player vault uploads and DM session uploads now handle the legacy raw-sheet shape.
+- Added Node built-in tests for canonical creation, generated IDs/timestamps, wrapper metadata preservation, legacy sheet wrapping and invalid input handling.
+
+### Test results
+- Storage helper tests: **5 passed, 0 failed** in an isolated Node test run.
+- Full repository test command and Vite build: **not run**; a working local checkout and dependency install were unavailable.
+- Browser/Android runtime and Supabase integration tests: pending.
+
+### Follow-up
+- Task 1.3 must verify JSON single-character and whole-library import/export compatibility, app-generated PDF/ZIP round trips, and legacy records.
+- Task 1.4 must verify player vault and DM synchronisation end-to-end, including the currently raw-sheet-only database payload contract.
