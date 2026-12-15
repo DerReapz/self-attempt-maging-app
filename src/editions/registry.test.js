@@ -37,6 +37,9 @@ test('registry exposes schema, rules, creation flow, renderer and import mapping
   assert.equal(edition.rules, MAGE_CREATION_RULES);
   assert.equal(edition.rules.creation.freebiePoints, 15);
   assert.equal(edition.rules.creation.maxStartingAbilityRating, 3);
+  assert.equal(edition.rules.creation.startingDotsPerAbility, 0);
+  assert.equal(edition.rules.creation.startingSphereRating, 0);
+  assert.equal(edition.rules.creation.startingBackgroundRating, 0);
   assert.equal(edition.rules.creation.maxStartingSphereRating, 3);
   assert.equal(edition.rules.creation.backgroundSlots, 9);
   assert.equal(edition.renderer.id, 'current-mage-character-sheet');
