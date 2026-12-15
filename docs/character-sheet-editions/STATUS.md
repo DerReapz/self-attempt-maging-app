@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **1.3 — Existing character compatibility**
-- Status: **Implementation and regression coverage added; 12 storage/JSON tests passed in isolation. PDF/ZIP tests await execution with project dependencies installed.**
+- Current task: **1.4 — Player vault and DM session synchronisation**
+- Status: **Code-level audit and hardening complete; 8 sync-payload tests passed in an isolated Node run. Live Supabase/RLS and full app builds remain unverified.**
 - Working branch: `feature/character-sheet-editions-foundation`
 - Base branch: `main`
-- Next task: **1.4 — Check player vault and DM session synchronisation**
+- Next task: **2.1 — Define per-character edition metadata**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -55,16 +55,17 @@
 - JSON export now normalises records and excludes invalid records before writing the versioned backup payload.
 - PDF ZIP export and scheduled PDF backup also normalise legacy raw-sheet records before rendering.
 
-### F6 — Player cloud vault drops outer character metadata
-- Supabase table `player_characters` stores `char_id`, `name`, `sheet`, `client_updated_at`, `deleted_at`.
-- `vault.js` now normalises current and legacy records before writing only the character `sheet` into the cloud `sheet` column.
-- `rowToLocal()` reconstructs `{ id, sheet, createdAt, updatedAt }`.
-- Legacy sheet content is no longer mistaken for an empty `ch.sheet`, but future outer fields such as `editionId`, `schemaVersion`, import provenance or custom metadata would still be lost unless the cloud contract is extended or metadata is embedded in the sheet payload.
+### F6 — Player cloud vault stores sheet JSON, not the complete outer record (partially resolved in Task 1.4)
+- The checked-in `005_player_vault.sql` migration defines `player_characters` with `char_id`, `name`, `sheet`, `created_at`, `client_updated_at`, and `deleted_at`; the primary key is `(player_id, char_id)`.
+- The vault mapper now writes the full ruleset sheet unchanged, keeps the local character ID as `char_id`, and writes the character's local `createdAt` into the existing `created_at` column. `client_updated_at` carries the local update timestamp.
+- Pull, realtime merge and single-character restore map those timestamps back to the wrapper. If a record already exists locally, its outer metadata is retained while the remote sheet is applied.
+- Existing cloud rows created before this change may contain a database insertion timestamp rather than the original local `createdAt`; for those rows the mapper uses the best available timestamp.
+- The current vault schema still has no JSON metadata column for `editionId`, `schemaVersion`, provenance or other future wrapper metadata. Those fields cannot be recovered on a fresh device until the Phase 6 sync/schema work extends the contract.
 
-### F7 — DM session sync also sends only raw sheet data
-- `dmSync.js` now normalises current and legacy character records before upserting the `sheet` JSONB payload.
-- DM app reads `characters.sheet` and passes it to `mergeSheet()`.
-- Legacy sheet values are now preserved on push, but edition metadata outside `sheet` is still not sent to the DM dashboard.
+### F7 — DM session sync sends the raw sheet payload (current contract retained)
+- `dmSync.js` now uses a shared mapper to unwrap canonical records and legacy raw sheets before upserting `characters.sheet`.
+- The DM app reads `characters.sheet` and passes it to `mergeSheet()`; the current sheet renderer therefore receives the expected raw sheet shape, not a nested `sheet.sheet` wrapper.
+- Nested and custom sheet fields are retained in the JSONB payload. The DM table has no edition metadata or source local-character ID column, so outer metadata is not transferred yet. This remains Phase 6 integration work.
 
 ### F8 — Player and DM sheet defaults are not identical
 - Both repositories have `src/data/defaultSheet.js`.
@@ -72,10 +73,15 @@
 - The player version contains an extra blank line and has a different layout, but no differing top-level keys were found in the comparison performed.
 - They are maintained as separate copies, with the DM file explicitly describing itself as a hand-maintained mirror. This is a drift risk; nested defaults and merge behaviour still require systematic comparison/testing.
 
-### F9 — DM database stores one character per player per session
-- `characters` table has `unique(session_id, player_id)`.
-- The DM sync upserts on `session_id,player_id`.
-- A player therefore has one active character row per session in the current model, regardless of how many local characters they own.
+### F9 — One DM-shared character per player per session is the current intended model
+- The DM `characters` table has `unique(session_id, player_id)`, and the player app stores one selected local-character ID per session in `mage_session_links`.
+- A player may own any number of characters in the private vault and may participate in multiple sessions, but selects one local character to share with each session. The same local character can be selected in more than one session.
+- `pushOne()` upserts on `session_id,player_id`; changing the selected character replaces that player's shared row for the same session. The current UI and database constraints agree, so Task 1.4 retained this behaviour rather than redesigning the data model.
+
+### F10 — Leaving a session left a stale DM-visible character row (resolved in Task 1.4)
+- The player UI said leaving would remove the character from the DM view, but `leaveSession()` previously deleted only the `session_members` row. The DM-visible `characters` row was not linked to membership by a cascading foreign key and could remain.
+- `leaveSession()` now deletes the player's shared `characters` row for that session first, then deletes membership and clears the local session link. The local character and private player-vault copy are unaffected.
+- The checked-in `characters_player_rw` RLS policy permits a player to delete their own row. Live RLS behaviour still needs a Supabase integration test.
 
 ## Key files inspected
 ### Player app
@@ -167,4 +173,28 @@ No production database schema, Supabase rows, or user localStorage was changed. 
 - Four PDF/ZIP regression tests were added, covering PDF round-trip, legacy-sheet PDF export, ZIP restore with unsupported-file reporting, and explicit rejection of third-party PDFs. They were not executed here because `jspdf`, `fflate` and the Vite/project dependencies are not installed in the available runtime.
 - Full repository `npm test`, Vite build, browser/Android testing and a live export/restore exercise remain pending.
 - GitHub Actions reported no push-triggered workflow run for this commit; the repository workflow available in prior inspection is manually dispatched.
+
+
+## Task 1.4 implementation checkpoint
+
+### Changes committed on `feature/character-sheet-editions-foundation`
+- Added `src/lib/characterSyncPayloads.js` to isolate and validate the player-vault and DM-session row mappings.
+- Updated `src/lib/vault.js` to use those mappers for push, pull, realtime merge and individual restore. Invalid legacy raw objects are not uploaded; wrapped edition-specific sheet objects are accepted without hard-coding the future edition schema.
+- Player-vault upserts now write the local creation time into the existing `player_characters.created_at` column and select that column on pull/restore. This avoids a new migration for that timestamp.
+- Existing local outer metadata is preserved when a newer cloud sheet is merged onto the same device. Fresh-device restoration still cannot reconstruct outer fields not represented in the database.
+- Updated `src/lib/dmSync.js` to build the raw `characters.sheet` payload through the shared mapper.
+- Fixed `leaveSession()` so it deletes the player's DM-visible character row before removing session membership and clearing the session link. The private local character and vault backup remain.
+- Added `src/lib/characterSyncPayloads.test.js` with eight mapping tests.
+
+### Confirmed data-contract boundaries
+- Private player vault: one row per `(player_id, char_id)`; stores the complete sheet JSON, its name, creation timestamp, update timestamp and deletion state. It remains private to the owning player under the checked-in RLS policy.
+- DM session share: one row per `(session_id, player_id)`; stores the raw sheet JSON and display name. The DM reads that raw sheet and passes it to its existing merge/renderer.
+- The app and database both implement one selected shared character per player per session. This is the current intended workflow; no schema redesign was made.
+- Neither cloud table currently persists the full outer metadata object. `editionId`, `schemaVersion`, import provenance and other wrapper fields must be included in the Phase 6 schema/sync work before edition metadata can be relied on across new-device restores or in the DM dashboard.
+
+### Tests and verification
+- Sync-payload tests: **8 passed, 0 failed** in an isolated Node test run using the mapper and test code copied from the feature branch.
+- The tests cover full nested sheet preservation, stable local IDs, same-device outer-metadata retention, persisted creation/update timestamps, fallback for old vault rows without `created_at`, raw-sheet DM payload shape, legacy raw-sheet inputs, malformed-input rejection and future wrapped sheet shapes.
+- The full player app `npm test`, Vite build, and live Supabase push/pull/realtime/RLS tests were not run in this environment. No production data or database schema was changed.
+- The DM view's current-sheet compatibility was inspected in `SessionDetailScreen.jsx` and `CharacterSheetView.jsx`; a browser-level DM render test remains pending.
 
