@@ -1,6 +1,6 @@
 # Character Edition Metadata Contract
 
-Status: edition identity, schema version and registry contracts confirmed in Tasks 2.1–2.3 (2026-12-15).
+Status: edition identity, schema version, registry and initial edition-module contracts confirmed in Tasks 2.1–2.4 (2026-12-15).
 
 ## Character record shape
 
@@ -76,10 +76,12 @@ Task 2.2 introduces and persists the version field and its validation/default ru
 - An explicit valid `editionId` survives normalisation, including a valid ID unknown to the current client.
 - A raw legacy sheet receives the fallback; any similarly named field inside the raw sheet is not treated as wrapper metadata.
 - JSON backups and app-generated PDF payloads carry the wrapper metadata locally, including `editionId` and `schemaVersion`.
+- The player application now blocks editor dispatch for unknown edition IDs, invalid schema metadata, migration-required records and future schema versions. Unsupported records are not silently opened using the current profile.
 - The current Supabase player-vault and DM-session contracts do not persist the complete outer metadata. Cross-device and DM propagation of edition identity remains Phase 6 work and must not be represented as complete in Task 2.1.
 
 ## Deferred decisions
 
 - Confirm the exact published rules edition represented by the current sheet.
-- Extract the current sheet and guided creator behind the registered profile's module boundary (Task 2.4).
-- Define how unsupported edition IDs are presented in the player and DM applications.
+- Verify the current app profile against the exact published Mage rules edition before assigning a more specific public edition identity.
+- Add additional edition modules only when their schemas, rules, creation flows, renderers and import mappings can be independently specified and tested.
+- Extend DM and cloud-vault metadata persistence in Phase 6.
