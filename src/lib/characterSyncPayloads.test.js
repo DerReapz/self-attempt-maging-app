@@ -6,6 +6,7 @@ import {
   buildSessionCharacterRow,
 } from './characterSyncPayloads.js';
 import { createCharacterRecord } from '../utils/storage.js';
+import { UNCONFIRMED_EDITION_ID } from '../utils/editionMetadata.js';
 
 const sampleSheet = () => ({
   identity: { name: 'Test Adept', tradition: 'Virtual Adepts' },
@@ -85,6 +86,7 @@ test('player vault mapper reconstructs a cloud-only character with persisted cre
   assert.equal(restored.id, 'cloud-character-1');
   assert.equal(restored.createdAt, 800);
   assert.equal(restored.updatedAt, 900);
+  assert.equal(restored.editionId, UNCONFIRMED_EDITION_ID);
   assert.deepEqual(restored.sheet, sheet);
 });
 
