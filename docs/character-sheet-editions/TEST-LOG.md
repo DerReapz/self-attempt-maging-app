@@ -316,3 +316,6 @@ Date: 2026-12-15
 
 ## Task 5.1 — PDF import preview
 - 76/76 tests and npm run build passed (CLI run outside Windows sandbox to permit config discovery). Isolated headless Chrome production app at 375×720 verified text and form previews, unmatched data, no horizontal overflow, cancellation without roster writes and app PDF restore. External requests blocked. No Android device test.
+
+## Task 5.2 — Manual PDF corrections
+- 78/78 tests and npm run build passed. Isolated Chrome production flow verified editing an out-of-range rating, undo, searching for notes, adding text, cancellation, form evidence and app restore at 375px. No Android test.

@@ -1,11 +1,11 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Current task: **5.1 — PDF import preview**
-- Status: **Implemented and tested. 19 of 27 tasks complete.**
+- Current task: **5.2 — Manual PDF corrections**
+- Status: **Implemented and tested. 20 of 27 tasks complete.**
 - Working branch: `gpt-fork`
 - Base branch: `main`
-- Next task: **5.2 — Allow manual correction before saving**
+- Next task: **5.3 — Create a character from confirmed import data**
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -406,3 +406,6 @@ Date: 2026-12-15
 
 ## Task 5.1 — PDF import preview
 - Import / Restore recognises external text and standard form PDFs, requires explicit profile selection and displays assignments, validation, unmatched and conflicting entries, blank fields and source evidence. Cancelling clears the in-memory draft. Backup restore retains embedded metadata.
+
+## Task 5.2 — Manual PDF corrections
+- Proposed and ambiguous fields can be edited. Search the missing field list to enter values from unmatched evidence. Each edit can be undone. Original evidence remains available.

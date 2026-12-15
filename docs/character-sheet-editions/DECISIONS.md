@@ -148,3 +148,6 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 
 ## Task 5.1 — PDF import preview
 - Keep one file picker and bypass creation for backups. Only present registered PDF-capable profiles for external sheets. No persistence or original PDF storage in preview.
+
+## Task 5.2 — Manual PDF corrections
+- Keep edits in memory and separate from the source. Whitespace-only or cleared input uses defaults. Use explicit yes/no choices and reject invalid numeric strings without rounding or coercion.

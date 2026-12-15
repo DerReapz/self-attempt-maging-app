@@ -40,7 +40,7 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 
 ## Phase 5 — Import review and conversion
 - [x] 5.1 Build an import preview.
-- [ ] 5.2 Allow manual correction before saving.
+- [x] 5.2 Allow manual correction before saving.
 - [ ] 5.3 Create an interactive character from confirmed import data.
 - [ ] 5.4 Add explicit edition conversion.
 - [ ] 5.5 Preserve source data and require confirmation for lossy conversion.

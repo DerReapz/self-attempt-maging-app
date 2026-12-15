@@ -13,3 +13,7 @@
 .pdf-review .pdf-row { display: grid; grid-template-columns: 2fr 3fr; gap: 12px; border-bottom: 1px solid var(--line); padding: 10px 0; }
 .pdf-review .pdf-row span { color: var(--subtle); }
 .pdf-review strong { white-space: pre-wrap; }
+.pdf-review :is(input,textarea,select) { width: 100%; background: var(--panel); color: inherit; font: inherit; padding: 8px; border: 1px solid var(--subtle); border-radius: 3px; }
+.pdf-review .pdf-row > div { min-width: 0; }
+.pdf-review .undo { font-size: 14px; padding: 4px 8px; }
+.pdf-review [role=alert] { color: var(--accent); margin: 4px 0; }
