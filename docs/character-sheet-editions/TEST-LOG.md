@@ -284,3 +284,8 @@ Date: 2026-12-15
 - Added focused tests for metadata display, no mutation, same edition, unknown source/target, future schema, invalid record and an alternate registered edition with no converter.
 - Source inspection confirms settings have no persistence calls; current editor flushes edits before navigating.
 - Tests, production build and browser/device checks not executed. Verify entry, return, persistence of pending edits and disabled conversion UI in a working runtime.
+
+
+## Task 4.1 — Partial checkpoint
+- Added three focused classification tests covering backup candidates, malformed markers, form hints, encrypted hints and parser-derived page inventories.
+- Tests and build not executed. Actual document parsing, real PDF fixtures, compressed/encrypted PDFs and browser/Android verification remain pending.
