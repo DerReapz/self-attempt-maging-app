@@ -422,50 +422,7 @@ export async function exportToPDF(character) {
     return { method: 'native-pdf', uri };
   }
 
-  // Web/PWA: render rich HTML in a hidden iframe and trigger print dialog
-  // (every browser's print dialog includes "Save as PDF")
-  const html = buildCharacterHTML(ch);
-  return new Promise((resolve, reject) => {
-    const iframe = document.createElement('iframe');
-    iframe.setAttribute('aria-hidden', 'true');
-    iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
-
-    let settled = false;
-    const cleanup = () => { try { document.body.removeChild(iframe); } catch {} };
-    const fail = (err) => { if (settled) return; settled = true; cleanup(); reject(err); };
-    const succeed = () => { if (settled) return; settled = true; setTimeout(cleanup, 1500); resolve({ method: 'print-dialog' }); };
-
-    iframe.onload = () => {
-      try {
-        const w = iframe.contentWindow;
-        // Give the iframe a moment to apply styles before triggering print
-        setTimeout(() => {
-          try { w.focus(); w.print(); succeed(); }
-          catch (e) { fail(e); }
-        }, 80);
-      } catch (e) { fail(e); }
-    };
-    iframe.onerror = (e) => fail(e);
-
-    try {
-      iframe.srcdoc = html;
-      document.body.appendChild(iframe);
-    } catch (e) {
-      // Older browsers without srcdoc: fall back to document.write
-      try {
-        document.body.appendChild(iframe);
-        const d = iframe.contentDocument;
-        d.open(); d.write(html); d.close();
-        setTimeout(() => {
-          try { iframe.contentWindow.focus(); iframe.contentWindow.print(); succeed(); }
-          catch (err) { fail(err); }
-        }, 120);
-      } catch (err) { fail(err); }
-    }
-
-    // Hard timeout safety net (in case onload never fires)
-    setTimeout(() => {
-      if (!settled) fail(new Error('Print dialog timed out'));
-    }, 8000);
-  });
+  // Browser/PWA exports must use the metadata-bearing PDF path as well,
+  // otherwise the app cannot restore its own exported PDF.
+  return exportCharAsPDF(ch);
 }
