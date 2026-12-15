@@ -48,7 +48,7 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 
 ## Proposed architecture (pending Phase 2 design)
 - A canonical character record wrapper contains identity, timestamps, `editionId` and the edition-specific sheet payload. Task 2.2 will add the independently managed `schemaVersion`.
-- Suggested metadata names: `editionId` and `schemaVersion`.
+- `editionId` is confirmed in Task 2.1. `schemaVersion` is the separate serialized-payload version field to be defined in Task 2.2.
 - The edition registry should own schema defaults, renderer, creation flow, validation and import mapping.
 - PDF processing should use deterministic/local extraction first. AI interpretation should be reserved for ambiguous/unrecognised layouts and fields.
 - Ordinary PDF text extraction and AcroForm field extraction are distinct paths. XFA and scanned/image-only PDFs should be detected and handled explicitly rather than silently misread.
