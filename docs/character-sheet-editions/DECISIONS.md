@@ -63,6 +63,7 @@ This file records confirmed decisions. Proposed ideas are labelled accordingly a
 - Initial import adapters accept only app JSON backup records and the app-generated PDF `MAGE_DATA:` payload. General PDF ingestion remains Phase 4.
 - The current profile owns its default sheet, rule catalogue, guided creator and character renderer under `src/editions/mage-ascension-unconfirmed/`. The previous `src/data/defaultSheet.js` and `src/screens/*` paths remain compatibility facades.
 - The guided creator reads initial attribute/ability/sphere/background ratings, pools, caps, track sizes and freebie costs from the same `MAGE_CREATION_RULES` object exposed by the registered profile.
+- The initial profile remains explicitly unconfirmed as to its exact published Mage rules edition; the extracted module preserves current app behaviour without relabelling it as a verified publication edition.
 - `App.jsx` dispatches creation/editor screens through `EditionScreen`, selecting the renderer from the character's `editionId` and blocking unsupported schema states before editing.
 - Blank creation obtains its default from the registry, while JSON/app-PDF/ZIP restore paths use the edition import mapper. General PDF extraction remains Phase 4.
 - Full API and initial-profile contract: `docs/character-sheet-editions/REGISTRY-CONTRACT.md`.
