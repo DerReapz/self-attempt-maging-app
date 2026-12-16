@@ -195,3 +195,7 @@ Keep the legacy profile first. Share PDF evidence grouping but use separate appr
 
 ## M20 source field review
 Legacy Wizard stores Essence under Avatar and may combine Nature and Demeanor in Paradigm. Do not assign those values automatically. Match named traits uniquely, preserve the original and report unmatched evidence.
+
+
+## M20 forward converter registration
+- Enable only the reviewed unconfirmed v1 to M20 v1 direction. Reuse explicit preview, target validation and loss consent. Never relabel or replace the source, and never inherit its session links. Reverse conversion remains unavailable. Verification of the registered production pair is pending.
