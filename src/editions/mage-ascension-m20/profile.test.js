@@ -52,3 +52,23 @@ for (const form of [false, true]) {
     assert.deepEqual(draft.review.unknown.map(item => item.label), ['Appearance','Avatar','Composure']);
   });
 }
+
+test('converted M20 character restores from app PDF and ZIP without losing edition identity', async () => {
+  const { previewConversion } = await import('../editionSettings.js');
+  const { UNCONFIRMED_EDITION_ID } = await import('../../utils/editionMetadata.js');
+  const sheet = createEditionDefaultSheet(UNCONFIRMED_EDITION_ID);
+  sheet.identity.name = 'Converted mage';
+  sheet.notes = 'Preserved narrative';
+  sheet.arete[0] = true;
+  const original = createCharacterRecord(sheet, { editionId: UNCONFIRMED_EDITION_ID, schemaVersion: 1 });
+  const preview = previewConversion(original, M20_ID);
+  const copy = createCharacterRecord(preview.sheet, { editionId: M20_ID, schemaVersion: preview.schemaVersion });
+  const bytes = buildPDFBytes(copy);
+  const pdf = await importFromPDF(new Blob([bytes]));
+  const zip = await importFromPDFZip(new Blob([zipSync({ 'converted.pdf': bytes })]));
+  for (const payload of [pdf, zip.chars[0]]) {
+    assert.deepEqual(mapImportedCharacterPayload(M20_ID, 'mage-data-pdf-payload', payload).character, copy);
+  }
+  assert.equal(copy.sheet.notes, original.sheet.notes);
+  assert.notEqual(copy.id, original.id);
+});
