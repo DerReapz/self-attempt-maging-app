@@ -1,3 +1,5 @@
+import { convertLegacyToM20 } from './mage-ascension-m20/convert.js';
+import { M20_ID } from './mage-ascension-m20/schema.js';
 import { mapMagePdfDraft, validateMagePdfAssignments } from './mage-ascension-unconfirmed/pdfMapping.js';
 import { DEFAULT_SHEET, mergeSheet } from './mage-ascension-unconfirmed/defaultSheet.js';
 import { MAGE_CREATION_RULES } from './mage-ascension-unconfirmed/rules.js';
@@ -139,6 +141,7 @@ export const MAGE_ASCENSION_UNCONFIRMED_EDITION = {
     migrations: {},
   },
   rules: MAGE_CREATION_RULES,
+  conversions: { [M20_ID]: { sourceVersion: 1, targetVersion: 1, convert: convertLegacyToM20 } },
   renderer: {
     id: 'current-mage-character-sheet',
     kind: 'lazy-react-component',
