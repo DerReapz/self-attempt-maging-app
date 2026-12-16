@@ -13,6 +13,9 @@ import { mapPdfDraft } from '../src/editions/registry.js';
 import { DEFAULT_SHEET, mergeSheet } from '../src/data/defaultSheet.js';
 import { buildSessionCharacterRow, buildPlayerVaultRow, mapPlayerVaultRowToLocal } from '../src/lib/characterSyncPayloads.js';
 
+import { previewConversion, saveConvertedCopy } from '../src/editions/editionSettings.js';
+import { M20_ID } from '../src/editions/mage-ascension-m20/schema.js';
+
 const dm = pathToFileURL(resolve(process.argv[2] || '../dm', 'src') + '/');
 const mirror = await import(new URL('data/defaultSheet.js', dm));
 const { describeCharacter } = await import(new URL('lib/characterEdition.js', dm));
@@ -25,7 +28,7 @@ test('both apps have equivalent defaults and legacy merge behaviour', () => {
   assert.equal(describeCharacter({ sheet: legacy }).supported, true);
 });
 
-test('compressed AcroForm → corrections → fresh vault restore → DM display', async t => {
+test('compressed AcroForm → corrections → vault restore → DM display → M20 copy and read-only DM fallback', async t => {
   const prior = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   t.after(() => prior ? Object.defineProperty(globalThis, 'localStorage', prior) : delete globalThis.localStorage);
   const memory = new Map();
@@ -57,6 +60,22 @@ test('compressed AcroForm → corrections → fresh vault restore → DM display
   assert.equal(sheet.physical.Strength, 4);
   assert.equal(sheet.notes, 'Keep');
   assert.deepEqual(sheet, character.sheet);
+
+  const preview = previewConversion(character, M20_ID);
+  const copyId = saveConvertedCopy(preview, { confirmed: true, acceptLosses: true });
+  const roster = JSON.parse(memory.get('mage_chars'));
+  assert.deepEqual(roster[id], character);
+  const copy = mapPlayerVaultRowToLocal(transfer(buildPlayerVaultRow('p', copyId, roster[copyId])));
+  assert.deepEqual(copy, roster[copyId]);
+  const session = transfer(buildSessionCharacterRow('s', 'p', copy, copyId));
+  const m20 = describeCharacter(session);
+  assert.equal(m20.supported, false);
+  assert.equal(m20.id, M20_ID);
+  assert.equal(m20.version, 1);
+  assert.equal(session.source_char_id, copyId);
+  assert.deepEqual(session.sheet, preview.sheet);
+  assert.equal(session.sheet.attributes.physical.Strength, 4);
+  assert.equal(session.sheet.notes, 'Keep');
 });
 
 test('unknown profile and newer schema survive transfer without current edition rendering', () => {

@@ -109,7 +109,7 @@ mapPdfDraft(editionId, source) requires an explicitly selected registered profil
 Draft review contains unknown, missing and ambiguous evidence plus parser warnings and mixed-content status. Draft validation applies to assignments only. Use validatePdfAssignments(editionId, assignments) to recheck edits. A valid result cannot authorise saving or resolve review flags. Confirm the current edition schema and run the complete sheet preparation gate before any future save.
 
 ## Conversion preview (5.4)
-A source profile may declare conversions[targetId] with sourceVersion, targetVersion and a deterministic convert(sheet) function returning { sheet, losses }. The converter must report every omission in losses, an array of descriptions. The registry cannot infer semantic loss. Use only reviewed converters pinned to current source and target versions. No production pair is defined.
+A source profile may declare conversions[targetId] with sourceVersion, targetVersion and a deterministic convert(sheet) function returning { sheet, losses }. The converter must report every omission in losses, an array of descriptions. The registry cannot infer semantic loss. Use only reviewed converters pinned to current source and target versions. The only registered direction is unconfirmed v1 to mage-ascension-m20 v1. Save a separate copy after explicit confirmation and acknowledgement of any losses.
 
 ## M20 v1
 The second registered profile is mage-ascension-m20. Explicit M20 backup wrappers restore through its own schema. New guided sheets use a separate allocation ledger, while blank, restored and experienced sheets use structural validation. See M20-RULES.md for supported scope. The DM app currently displays M20 as original read-only data.

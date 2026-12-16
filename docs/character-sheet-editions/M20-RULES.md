@@ -4,7 +4,7 @@ Source: the supplied *Mage: The Ascension 20th Anniversary Edition Core Rulebook
 
 ## Implemented scope
 
-`src/editions/mage-ascension-m20/creation.js` models part of a standard new mage's allocation. This is separate from the editable character schema. No registry entry or converter is enabled.
+`src/editions/mage-ascension-m20/creation.js` models part of a standard new mage's allocation. This is separate from the editable character schema. The registered M20 profile accepts a reviewed conversion from unconfirmed v1. See the ledger and mapping below.
 
 | Reference | Checked behaviour |
 | --- | --- |
@@ -15,7 +15,7 @@ Source: the supplied *Mage: The Ascension 20th Anniversary Edition Core Rulebook
 | pp. 250, 257, 330–331 | Initial Willpower is five. Initial Quintessence follows the Avatar Background rating. Paradox starts at zero. Track permanent and current Willpower separately in the eventual schema. |
 | pp. 253, 257, 261, 642 | Standard base budget is 15. Up to seven Flaw points can supplement it. Page 261 independently supports Arete, Ability and standard Background unit costs. The cost helper returns a signed balance, not a legality decision. |
 
-## Unresolved checks before registration
+## Initial review checklist (see subsequent findings below)
 
 - Verify individual faction restrictions, the full primary and secondary Ability rules, special Background costs and eligibility, Merits, Flaws and health and resource tracking. Backgrounds receive seven initial points (pp. 250, 256). Budget enforcement is pending.
 - Track base ratings separately from purchased increases. Before finishing creation, reconcile all purchases, including Arete increases, against the sheet. Initial allocation checks alone cannot authorise saving.

@@ -369,3 +369,8 @@ Documentation only. Checked that the OCR task follows all four existing M20 task
 ## M20 forward converter — partial checkpoint
 - Registered the actual reviewed v1 profile pair. Added two production regression tests (core conversion/JSON/sync and PDF/ZIP restore).
 - No tests or build executed in this session. Prior 98 player and 3 cross-app passing checks are historical and do not verify these changes. Run npm test, npm run build and cross-app checks on Node 24; verify browser preview, cancellation, consent and opening the separate copy. Live sync remains deployment-dependent.
+
+## 2026-12-16 — M20 forward conversion verified locally
+- Node 24.15.0 passed 100 player tests including consent, stale and tampered previews, source preservation, JSON, PDF and ZIP restore. All three cross-app checks passed against DM f7f1e4e. Extended the compressed form case through conversion, simulated vault restore and DM read-only fallback, including corrected Strength and recovered notes.
+- Windows denied esbuild a parent directory during configuration discovery. The production build passed using Vite's JS build API with the same vite.config.js imported directly and configFile disabled. Existing chunk size and mixed import warnings remain.
+- Isolated Chrome at 375px passed PDF preview/cancellation, backup restore, conversion cancellation with unchanged roster, loss consent, separate copy, source equality, reverse block and reload. Also checked guided and blank M20 creation, editing, settings and reload. No live database, Android or offline verification.

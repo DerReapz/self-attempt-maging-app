@@ -198,4 +198,4 @@ Legacy Wizard stores Essence under Avatar and may combine Nature and Demeanor in
 
 
 ## M20 forward converter registration
-- Enable only the reviewed unconfirmed v1 to M20 v1 direction. Reuse explicit preview, target validation and loss consent. Never relabel or replace the source, and never inherit its session links. Reverse conversion remains unavailable. Verification of the registered production pair is pending.
+- Enable only the reviewed unconfirmed v1 to M20 v1 direction. Reuse explicit preview, target validation and loss consent. Never relabel or replace the source, and never inherit its session links. Reverse conversion remains unavailable. Local verification covers conversion and simulated transfer. Deployment checks remain separate.
