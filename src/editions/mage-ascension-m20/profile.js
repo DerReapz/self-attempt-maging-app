@@ -28,6 +28,7 @@ const defaults = defaultM20();
 index(defaults);
 for (const name of ['appearance', 'avatar']) labels.delete(name);
 for (const [alias, name] of Object.entries({
+  'Cosmology': 'abilities.knowledges.Cosmology / Subdimensions',
   'Character Name': 'identity.name', 'Appearance rating': 'attributes.social.Appearance',
   'Physical description': 'appearance', 'Avatar rating': 'backgrounds.Avatar',
   'Current Willpower': 'willpower.current', 'Permanent Willpower': 'willpower.permanent',

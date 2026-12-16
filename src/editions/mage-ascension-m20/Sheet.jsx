@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { readRosterForUpdate, saveAll } from '../../utils/storage.js';
 import { prepareEditionSheet } from '../registry.js';
 import { normalizeM20, M20_ID, validateM20 } from './schema.js';
+import { experienceQuotes } from './experience.js';
 import { Fields, Frame, title } from './Fields.jsx';
 
 export default function Sheet({ charId, onBack, onEditionSettings }) {
@@ -42,6 +43,18 @@ export default function Sheet({ charId, onBack, onEditionSettings }) {
     <p role="status">{status || (dirty ? 'Unsaved edits · Save before closing the app.' : 'Arete ' + sheet.arete + ' · Willpower ' + sheet.willpower.current + '/' + sheet.willpower.permanent)}</p>
     {errors.map(error => <p role="alert" key={error}>{error}</p>)}
     <Fields section={section} data={sheet} set={update} />
+    {section === 'resources' && sheet.quintessence + sheet.paradox > 20 &&
+      <p role="status">The standard 20-space wheel overflows. Paradox takes priority over Quintessence.
+        Review both values. Your entries are preserved.</p>}
+    {section === 'resources' && !errors.length && <details>
+      <summary>XP costs for the next dot</summary>
+      <p>Estimates only. Check training and story requirements with your Storyteller.
+        This list never spends XP or changes ratings.</p>
+      <p>For Abilities, only the first dot is priced. Background increases are optional.
+        Set an affinity to see increases for known Spheres.</p>
+      <ul>{experienceQuotes(sheet).map(({ name, rank, cost, note }) =>
+        <li key={name}>{name} {rank} → {rank + 1} · {cost} XP {note && '· ' + note}</li>)}</ul>
+    </details>}
     {dirty && <footer><button onClick={() => {
       if (window.confirm('Discard your unsaved edits and return to the roster?')) onBack();
     }}>Discard edits</button><button onClick={save} disabled={!!errors.length}>Save changes</button></footer>}

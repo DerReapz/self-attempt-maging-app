@@ -34,7 +34,7 @@ for (const form of [false, true]) {
     const page = doc.addPage();
     let y = 700;
     for (const [key,value] of [['Character Name','Ada'], ['Perception','4'], ['Appearance','2'],
-      ['Avatar','3'], ['Permanent Willpower','6'], ['Awareness','3'], ['Composure','1']]) {
+      ['Avatar','3'], ['Permanent Willpower','6'], ['Awareness','3'], ['Cosmology','2'], ['Composure','1']]) {
       if (form) {
         const f = doc.getForm().createTextField(key);
         f.setText(value);
@@ -47,7 +47,7 @@ for (const form of [false, true]) {
     assert.equal(draft.validation.valid, true);
     assert.deepEqual(Object.fromEntries(draft.assignments.map(a => [a.path.join('.'), a.value])), {
       'identity.name': 'Ada', 'attributes.mental.Perception': 4,
-      'willpower.permanent': 6, 'abilities.talents.Awareness': 3,
+      'willpower.permanent': 6, 'abilities.talents.Awareness': 3, 'abilities.knowledges.Cosmology / Subdimensions': 2,
     });
     assert.deepEqual(draft.review.unknown.map(item => item.label), ['Appearance','Avatar','Composure']);
   });

@@ -9,7 +9,7 @@
 
 ## Next development target
 
-The user selected **Mage: The Ascension 20th Anniversary Edition (M20)** as the first published conversion destination. The current profile remains unconfirmed. The supplied core EPUB informed a registered M20 profile. See [the source audit](M20-RULES.md) for verified rules and gaps. The forward field mapping has been reviewed and its v1 converter registered. M20 is selectable for creation and conversion review. The registered direction passed automated and browser checks. The [final M20 task](PLAN.md#final-m20-task--resolve-ocr-gaps-on-pages-249-and-253) covers the sheet and cost table OCR issues. Legible source material is needed to close the outstanding checks.
+The user selected **Mage: The Ascension 20th Anniversary Edition (M20)** as the first published conversion destination. The current profile remains unconfirmed. The supplied core EPUB informed a registered M20 profile. See [the source audit](M20-RULES.md) for verified rules and gaps. The forward field mapping has been reviewed and its v1 converter registered. M20 is selectable for creation and conversion review. The registered direction passed automated and browser checks. The [final M20 task](PLAN.md#final-m20-task--resolve-ocr-gaps-on-pages-249-and-253) covers the sheet and cost table OCR issues. Verified a representative two-page form and added read-only XP estimates for confirmed costs. Legible pages 249 and 253 are still needed for the remaining checks.
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
