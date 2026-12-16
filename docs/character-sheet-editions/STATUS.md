@@ -9,7 +9,7 @@
 
 ## Next development target
 
-The user selected **Mage: The Ascension 20th Anniversary Edition (M20)** as the first published conversion destination. The current profile remains unconfirmed. The supplied core EPUB informed a registered M20 profile. See [the source audit](M20-RULES.md) for verified rules and gaps. No reviewed field mapping exists. M20 is selectable for creation and review. Continue the schema and creation work with verified rules. The [final M20 task](PLAN.md#final-m20-task--resolve-ocr-gaps-on-pages-249-and-253) covers the sheet and cost table OCR issues. No page images are needed for the current work.
+The user selected **Mage: The Ascension 20th Anniversary Edition (M20)** as the first published conversion destination. The current profile remains unconfirmed. The supplied core EPUB informed a registered M20 profile. See [the source audit](M20-RULES.md) for verified rules and gaps. The forward field mapping has been reviewed and its v1 converter registered. M20 is selectable for creation and conversion review. New production-conversion tests await execution. Continue the schema and creation work with verified rules. The [final M20 task](PLAN.md#final-m20-task--resolve-ocr-gaps-on-pages-249-and-253) covers the sheet and cost table OCR issues. No page images are needed for the current work.
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -444,3 +444,9 @@ M20 is selectable for blank, guided and external PDF creation. The editor uses e
 
 ## M20 source field review
 Reviewed the v1 forward map. Exact name matches and conservative omissions are documented in M20-RULES.md. Registration follows confirmation tests.
+
+
+## M20 forward converter — implementation checkpoint
+- Registered unconfirmed v1 → M20 v1 using the previously reviewed mapping. No reverse converter registered.
+- Added production-pair regression coverage for preview non-mutation, consent, loss acknowledgement, stale/tampered previews, separate IDs, JSON/PDF/ZIP restore and simulated vault/session payloads.
+- Tests and build not executed in this GitHub-connected session. Browser cancellation and conversion UI, live sync and device verification remain pending. Keep the forward-converter task open until verification. No DB deployment or main merge.
