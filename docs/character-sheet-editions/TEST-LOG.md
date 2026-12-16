@@ -364,3 +364,8 @@ Documentation only. Checked that the OCR task follows all four existing M20 task
 
 ## M20 source field review
 98 player tests and 3 cross-app checks passed, production build passed. An initial fixture accidentally duplicated Occult across skill groups and was correctly left unmapped. Fixed the single-match fixture and retained duplicate coverage. Tested custom data, malformed values, all top-level sections, advanced ratings and non-mutation.
+
+
+## M20 forward converter — partial checkpoint
+- Registered the actual reviewed v1 profile pair. Added two production regression tests (core conversion/JSON/sync and PDF/ZIP restore).
+- No tests or build executed in this session. Prior 98 player and 3 cross-app passing checks are historical and do not verify these changes. Run npm test, npm run build and cross-app checks on Node 24; verify browser preview, cancellation, consent and opening the separate copy. Live sync remains deployment-dependent.
