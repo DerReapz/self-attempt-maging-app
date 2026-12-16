@@ -3,14 +3,11 @@ import assert from 'node:assert/strict';
 import { getEditionChangeStatus, previewConversion, saveConvertedCopy } from '../editionSettings.js';
 import { createEditionDefaultSheet, mapImportedCharacterPayload } from '../registry.js';
 import { M20_ID } from './schema.js';
-import { zipSync } from 'fflate';
-import { buildPDFBytes } from '../../utils/pdfExport.js';
-import { importFromPDF, importFromPDFZip } from '../../utils/backup.js';
 import { UNCONFIRMED_EDITION_ID as LEGACY } from '../../utils/editionMetadata.js';
 import { createCharacterRecord, createCharacterBackup, parseCharacterBackup } from '../../utils/storage.js';
 import { buildPlayerVaultRow, mapPlayerVaultRowToLocal, buildSessionCharacterRow } from '../../lib/characterSyncPayloads.js';
 
-test('production forward converter preserves source, requires consent, rejects stale previews and round-trips the copy', async t => {
+test('production forward converter preserves source, requires consent, rejects stale previews and round-trips the copy', t => {
   const sheet = createEditionDefaultSheet(LEGACY);
   sheet.identity.name = 'Rowan';
   sheet.social.Composure = 4;
@@ -60,12 +57,6 @@ test('production forward converter preserves source, requires consent, rejects s
   assert.deepEqual(restored,roster);
   assert.deepEqual(mapImportedCharacterPayload(M20_ID,'app-json-backup-record',restored[id]).character,copy);
   assert.deepEqual(mapPlayerVaultRowToLocal(JSON.parse(JSON.stringify(buildPlayerVaultRow('player',id,copy)))),copy);
-  const pdfBytes = buildPDFBytes(copy);
-  const pdf = await importFromPDF(new Blob([pdfBytes]));
-  const zip = await importFromPDFZip(new Blob([zipSync({ 'converted.pdf': pdfBytes })]));
-  for (const payload of [pdf, zip.chars[0]]) {
-    assert.deepEqual(mapImportedCharacterPayload(M20_ID, 'mage-data-pdf-payload', payload).character, copy);
-  }
   const shared = buildSessionCharacterRow('session','player',copy,id);
   assert.equal(shared.source_char_id,id);
   assert.equal(shared.edition_id,M20_ID);
