@@ -56,7 +56,7 @@ export function Field({ data, set, path, label = title(path.at(-1)), choices, lo
   </label>;
 }
 
-export function Fields({ data, set, section, guided = false, extra = false }) {
+export function Fields({ data, set, section, guided = false, extra = false, base }) {
   const field = (path, props = {}) => <Field key={path.join('.')} data={data} set={set} path={path} {...props} />;
   const grid = children => <div className="m20-grid">{children}</div>;
   if (section === 'identity') return grid(['name','player','chronicle','concept','nature','demeanor','essence','affiliation','sect'].map(key =>
@@ -66,8 +66,11 @@ export function Fields({ data, set, section, guided = false, extra = false }) {
     return Object.entries(groups).map(([group, names]) => {
       const row = data[section][group];
       const used = names.reduce((sum, name) => sum + row[name], 0) - (section === 'attributes' ? 3 : 0);
+      const cap = guided && !extra && section === 'abilities' ? 3 : 5;
       return <div key={group}><h3>{title(group)} {guided && !extra && ' · ' + used + ' allocated'}</h3>
-        {grid(names.map(name => field([section,group,name], { max: guided && !extra && section === 'abilities' ? 3 : 5 })))}
+        {grid(names.map(name => field([section,group,name], {
+          max: extra ? Math.max(0, cap - base[section][group][name]) : cap,
+        })))}
       </div>;
     });
   }

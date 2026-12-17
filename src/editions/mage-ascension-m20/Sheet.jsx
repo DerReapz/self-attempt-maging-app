@@ -50,7 +50,7 @@ export default function Sheet({ charId, onBack, onEditionSettings }) {
       <summary>XP costs for the next dot</summary>
       <p>Estimates only. Check training and story requirements with your Storyteller.
         This list never spends XP or changes ratings.</p>
-      <p>For Abilities, only the first dot is priced. Background increases are optional.
+      <p>Abilities cost 3 XP for the first dot, then twice the current rating. Background increases are optional.
         Set an affinity to see increases for known Spheres.</p>
       <ul>{experienceQuotes(sheet).map(({ name, rank, cost, note }) =>
         <li key={name}>{name} {rank} → {rank + 1} · {cost} XP {note && '· ' + note}</li>)}</ul>

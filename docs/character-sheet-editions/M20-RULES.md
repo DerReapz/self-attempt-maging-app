@@ -25,20 +25,20 @@ Source: the supplied *Mage: The Ascension 20th Anniversary Edition Core Rulebook
 
 ## Deferred to the final M20 task
 
-The [last task in the M20 plan](PLAN.md#final-m20-task--resolve-ocr-gaps-on-pages-249-and-253) covers the blank sheet on p. 249 and both cost tables on p. 253. Continue with the core labels on pp. 250 and 252 and independently verified costs. Leave the Attribute freebie purchase and any unverified experience calculations unavailable until confirmed.
+The [last task in the M20 plan](PLAN.md#final-m20-task--resolve-ocr-gaps-on-pages-249-and-253) covers the blank sheet on p. 249 and both cost tables on p. 253. Continue with the core labels on pp. 250 and 252 and independently verified costs. Leave any unverified experience calculations unavailable until confirmed.
 
-## Final audit in progress — 2026-12-16
+## Final audit in progress — 2026-12-17
 
 - The supplied EPUB has OCR text only at 249 and 253. A [public two-page M20 form](https://mrgone.rocksolidshells.com/pdf/M20/M20_2-Page_BW_Interactive.pdf) independently matches the identity groups, nine Attributes, 33 named primary Abilities, ten Willpower spaces per track and seven wound levels. Accept Cosmology as a short label for Cosmology / Subdimensions. This form has 20 shared resource controls. Pages 331–332 give Paradox priority on overlap. Warn without deleting data. This comparison cannot establish an exact match to p. 249.
 - Pages 253 and 336–338 support read-only one-dot XP estimates. A first Ability costs 3, a first Sphere 10. For increases use the current rank times 4 for Attributes, 7 or 8 for affinity or other Spheres, 8 for Arete (Seeking required), and 1 for permanent Willpower. The reference stops at five for standard traits, ten for Arete and Willpower, and the current Arete for Spheres. With no known affinity, omit existing Sphere estimates.
 - Page 336 treats Background spending as optional. Show only listed examples with an existing rating, at three times the rating, doubled for Enhancement and Sanctum. These are estimates without eligibility decisions, mutations or spending.
-- Neither OCR table reliably distinguishes the cost of raising an existing Ability. The Attribute **creation** price is also unreadable. Do not reuse the Attribute XP multiplier for freebie purchases.
+- The supplied p. 253 screenshot confirms five creation freebie points per purchased Attribute dot and twice the current rating in XP for an existing Ability increase (a new Ability still costs three XP). Attribute purchases are tracked separately from the initial 7/5/3 pools and retain the total cap of five. XP estimates do not spend points.
 
 ## Standard schema and creation ledger
 - Identity, primary traits and ordinary Sphere affinities follow pp. 248, 250–252 and 255–257. The guided path uses a named group and one allowed affinity. The editor accepts custom affiliations.
 - Backgrounds use seven base points. Enhancement, Sanctum and Totem cost two per dot (pp. 313, 324, 327). Requisitions and Secret Weapons require the Union (pp. 321, 325). Storyteller eligibility, role prerequisites, pooled or extended Backgrounds, custom specialisations and individual Merit and Flaw descriptions require manual review.
 - The guided path uses primary Abilities, ordinary Spheres and standard ratings up to five. Record secondary abilities and additional traits as text. Track permanent and current Willpower separately (p. 330), permanent Paradox as a subset of total Paradox (pp. 313, 331), and seven standard wound levels (p. 406). The resource editor warns when the combined count exceeds the 20 spaces on the reference form.
-- Guided point reconciliation uses Arete increases, additional Ability, Background and Sphere dots, Willpower, Quintessence bundles and manually priced Merits and Flaws. Unknown costs are excluded. This does not certify every possible character.
+- Guided point reconciliation uses Arete increases, additional Attribute, Ability, Background and Sphere dots, Willpower, Quintessence bundles and manually priced Merits and Flaws. Unknown costs are excluded. This does not certify every possible character.
 
 ## Unconfirmed v1 to M20 v1 review
 

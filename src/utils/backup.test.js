@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { zipSync } from 'fflate';
+import { zipSync, unzipSync } from 'fflate';
 import { buildPDFBytes } from './pdfExport.js';
-import { importFromPDF, importFromPDFZip } from './backup.js';
+import { buildPDFZipBytes, importFromPDF, importFromPDFZip } from './backup.js';
 import { createCharacterRecord } from './storage.js';
 
 const makeCharacter = (name) => createCharacterRecord({
@@ -74,4 +74,18 @@ test('unsupported third-party PDFs fail explicitly instead of importing partial 
     () => importFromPDF(unsupported),
     /Only PDFs exported by the Mage Companion app can be re-imported/,
   );
+});
+
+test('manual and auto ZIP archives keep duplicate, suffixed and sanitised names distinct', async () => {
+  const names = ['Ada', 'Ada', 'Ada_2', 'ada', 'Ada?', 'Ada_', 'Kai_2', 'Kai', 'Kai'];
+  const roster = Object.fromEntries(names.map((name, i) => {
+    const id = 'mage-' + i;
+    return [id, { ...makeCharacter(name), id }];
+  }));
+  const bytes = await buildPDFZipBytes(roster);
+  const files = Object.keys(unzipSync(bytes));
+  assert.equal(new Set(files.map(name => name.toLowerCase())).size, names.length);
+  const { chars, skipped } = await importFromPDFZip(new Blob([bytes]));
+  assert.deepEqual(skipped, []);
+  assert.deepEqual(Object.fromEntries(chars.map(ch => [ch.id, ch])), roster);
 });

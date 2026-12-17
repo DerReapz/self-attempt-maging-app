@@ -9,26 +9,38 @@ function safeName(ch) {
 
 // ── Export ─────────────────────────────────────────────────────────────────
 
-// Builds a ZIP containing one PDF per character and triggers a browser download.
-export async function exportAllAsPDFZip(chars) {
+// Manual and automatic backups must allocate filenames from the whole archive.
+// An existing name such as "Ada_2" can also be the suffix of a duplicate "Ada".
+export async function buildPDFZipBytes(chars) {
   const entries = Object.entries(chars)
     .map(([id, record]) => normalizeCharacterRecord(record, id))
     .filter((record) => record?.sheet);
   if (!entries.length) throw new Error('No valid characters to export.');
 
   const files = {};
-  const usedNames = {};
+  const used = new Set();
+  const nextSuffix = new Map();
   for (const ch of entries) {
-    const base  = safeName(ch);
-    const count = usedNames[base] = (usedNames[base] || 0) + 1;
-    const key   = count > 1 ? `${base}_${count}.pdf` : `${base}.pdf`;
-    files[key]  = buildPDFBytes(ch);
+    const base = safeName(ch);
+    const key = base.toLowerCase();
+    let n = nextSuffix.get(key) ?? 1;
+    let filename;
+    do {
+      filename = (n === 1 ? base : base + '_' + n) + '.pdf';
+      n += 1;
+    } while (used.has(filename.toLowerCase()));
+    used.add(filename.toLowerCase());
+    nextSuffix.set(key, n);
+    files[filename] = buildPDFBytes(ch);
   }
 
-  const zipBytes = await new Promise((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     zip(files, { level: 6 }, (err, data) => (err ? reject(err) : resolve(data)));
   });
+}
 
+export async function exportAllAsPDFZip(chars) {
+  const zipBytes = await buildPDFZipBytes(chars);
   const ts       = new Date().toISOString().slice(0, 10);
   const filename = `mage_backup_${ts}.zip`;
   const blob     = new Blob([zipBytes], { type: 'application/zip' });

@@ -192,23 +192,21 @@ export const parseCharacterBackup = (data) => {
 };
 
 export const exportCharsToJson = async (characters = loadAll(), filename = 'mage_characters.json') => {
-  const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem').catch(() => null) || {};
   const backup = createCharacterBackup(characters);
   const json = JSON.stringify(backup, null, 2);
   const safeFilename = String(filename || 'mage_characters.json').replace(/[^a-z0-9_. -]/gi, '_');
 
-  if (Filesystem) {
-    try {
-      const result = await Filesystem.writeFile({
-        path: safeFilename,
-        data: json,
-        directory: Directory.Documents,
-        encoding: Encoding.UTF8,
-      });
-      return result.uri || `Documents/${safeFilename}`;
-    } catch (e) {
-      // Fall through to blob download.
-    }
+  // Capacitor's web filesystem writes to IndexedDB, not the user's Downloads.
+  const { Capacitor } = await import('@capacitor/core');
+  if (Capacitor.isNativePlatform()) {
+    const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
+    const result = await Filesystem.writeFile({
+      path: safeFilename,
+      data: json,
+      directory: Directory.Documents,
+      encoding: Encoding.UTF8,
+    });
+    return result.uri || 'Documents/' + safeFilename;
   }
 
   const blob = new Blob([json], { type: 'application/json' });

@@ -1,4 +1,4 @@
-import { allocationErrors, freebieBalance, spheres } from './creation.js';
+import { allocationErrors, emptyAttributePurchases, freebieBalance, spheres } from './creation.js';
 import { backgroundNames, defaultM20, normalizeM20, validateM20 } from './schema.js';
 
 // Core pp. 250–252 and 257. Ordinary Sphere names only. Optional variants
@@ -35,7 +35,8 @@ export const doubleCost = new Set(['Enhancement', 'Sanctum', 'Totem']);
 
 export function newPurchases() {
   const { abilities, backgrounds, spheres } = defaultM20();
-  return { abilities, backgrounds, spheres, willpower: 0, bundles: 0, meritPoints: 0, flawPoints: 0 };
+  return { attributes: emptyAttributePurchases(), abilities, backgrounds, spheres,
+    willpower: 0, bundles: 0, meritPoints: 0, flawPoints: 0 };
 }
 
 const integer = n => Number.isSafeInteger(n) && n >= 0;
@@ -50,7 +51,7 @@ export function evaluateCreation(base, purchases) {
   const template = newPurchases();
   if (Object.keys(purchases).some(k => !known(template, k))) errors.push('freebies.unknown');
   if (!sheet.identity.name.trim()) errors.push('identity.name');
-  const costs = { ability: 0, ordinaryBackground: 0, sphere: 0, arete: sheet.arete - 1,
+  const costs = { attribute: 0, ability: 0, ordinaryBackground: 0, sphere: 0, arete: sheet.arete - 1,
     willpower: purchases.willpower, quintessenceBundleOfFour: purchases.bundles };
   let backgroundCost = 0;
   function spend(target, additions, field, price, limit) {
@@ -66,9 +67,17 @@ export function evaluateCreation(base, purchases) {
     }
   }
 
-  for (const [group, row] of Object.entries(purchases.abilities)) {
-    if (!known(sheet.abilities, group)) errors.push('abilities.categories');
-    else spend(sheet.abilities[group], row, 'abilities', 'ability', 5);
+  for (const [field, price] of [['attributes', 'attribute'], ['abilities', 'ability']]) {
+    const groups = purchases[field];
+    if (!groups || typeof groups !== 'object' || Array.isArray(groups)) {
+      errors.push(field + '.categories');
+      continue;
+    }
+    for (const [name, row] of Object.entries(groups)) {
+      if (!known(template[field], name) || !row || typeof row !== 'object' || Array.isArray(row)) {
+        errors.push(field + '.categories');
+      } else spend(sheet[field][name], row, field, price, 5);
+    }
   }
   for (const [name, rating] of Object.entries(sheet.backgrounds)) {
     if (!backgroundNames.includes(name)) errors.push('backgrounds.unknown');

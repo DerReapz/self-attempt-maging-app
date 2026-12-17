@@ -12,7 +12,7 @@ const steps = {
   backgrounds: 'Spend 7 points. Enhancement, Sanctum and Totem cost two per dot. Check special eligibility and permanent Paradox with your Storyteller.',
   focus: 'Describe a paradigm, a practice and at least seven distinct instruments.',
   spheres: 'Choose one affinity and give it at least one dot. Allocate 6 dots in total. Each rank is limited by Arete. Raising Arete above 1 costs 4 freebie points per dot, up to 3.',
-  freebies: 'Spend the remaining points on increases. Attribute purchases are pending verification. Use a blank M20 sheet for custom allocations.',
+  freebies: 'Enter extra dots, not final ratings. Attributes and Abilities may reach five dots after purchases. Use a blank M20 sheet for custom allocations.',
   review: 'Confirm eligibility and special traits with your Storyteller. Secondary abilities and optional rules require manual review.',
 };
 
@@ -67,9 +67,9 @@ export default function Creator({ editionId, onDone, onCancel }) {
             <Field data={extras} set={setExtras} key={key} path={[key]} label={['Extra Willpower','Quintessence bundles of four','Merit points spent','Flaw points gained'][i]} />)}
           {['merits','flaws'].map(key => <Field data={base} set={setBase} key={key} path={[key]} long />)}
         </div>
-        {['abilities','backgrounds','spheres'].map((section,i) => <details key={section}>
-          <summary>Extra {section} · {['2 per dot','1 per dot, double for special costs','7 per dot'][i]}</summary>
-          <Fields data={extras} set={setExtras} section={section} guided extra />
+        {['attributes','abilities','backgrounds','spheres'].map((section,i) => <details key={section}>
+          <summary>Extra {section} · {['5 per dot','2 per dot','1 per dot, double for special costs','7 per dot'][i]}</summary>
+          <Fields data={extras} set={setExtras} section={section} guided extra base={base} />
         </details>)}
       </> : step === 'review' ? <>
         <h2>{result.sheet.identity.name || 'Unnamed mage'}</h2>

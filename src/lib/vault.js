@@ -15,7 +15,7 @@
 // user delete a character locally and recover it from the cloud later.
 
 import { supabase, isConfigured } from './supabase.js';
-import { loadAll, saveAll, subscribe } from '../utils/storage.js';
+import { loadAll, readRosterForUpdate, saveAll, subscribe } from '../utils/storage.js';
 import { upsertCharacter, buildPlayerVaultRow, mapPlayerVaultRowToLocal } from './characterSyncPayloads.js';
 
 const PUSH_DEBOUNCE_MS = 700;
@@ -115,32 +115,55 @@ export async function fetchCloudCount() {
 
 // ── Push path ─────────────────────────────────────────────────────────────
 
-async function pushBatch() {
-  if (!userId || !pending.size) return;
-  setStatus('pushing');
+// Serialize manual and debounced writes. A failed M20 row (for example on
+// a pre-012 vault) must not prevent later legacy characters from backing up.
+let writeTail = Promise.resolve();
+
+function queuePush(label) {
+  const uid = userId;
+  const run = writeTail.then(() => pushBatch(uid, label));
+  writeTail = run.catch(() => {});
+  return run;
+}
+
+async function pushBatch(uid, label) {
+  const cancelled = { pushed: 0, cloudTotal: null, error: 'Account changed during backup' };
+  if (!uid || uid !== userId) return cancelled;
   const batch = [...pending.entries()];
-  pending.clear();
-  try {
-    for (const [id, ch] of batch) {
-      if (ch == null) continue; // never tombstone — the cloud is a backup
-      const payload = buildPlayerVaultRow(userId, id, ch);
-      if (!payload) continue;
+  let pushed = 0, failed = 0, firstError = '';
+  setStatus('pushing');
+  for (const [id, ch] of batch) {
+    if (uid !== userId) return cancelled;
+    // A newer edit, restore or delete can supersede a queued upload.
+    if (pending.get(id) !== ch) continue;
+    try {
+      const payload = buildPlayerVaultRow(uid, id, ch);
+      if (!payload) throw new Error('Invalid character sheet data');
       const { error } = await upsertCharacter(supabase.from('player_characters'), payload, 'player_id,char_id');
       if (error) throw error;
+      if (uid !== userId) return cancelled;
+      if (pending.get(id) === ch) pending.delete(id);
       lastCloudLiveIds.add(id);
+      pushed++;
+    } catch (e) {
+      // Keep failed rows for the next save or explicit backup; never
+      // automatically retry a newer edition without its metadata.
+      failed++;
+      firstError ||= e?.message || String(e);
     }
-    setStatus('idle');
-    fetchCloudCount();
-  } catch (e) {
-    const msg = e?.message || String(e);
-    console.warn('[vault] push failed', msg);
-    setStatus('error', `Push: ${msg}`);
   }
+  if (uid !== userId) return cancelled;
+  const error = failed ? `${pushed} saved, ${failed} failed: ${firstError}` : null;
+  setStatus(error ? 'error' : 'idle', error ? `${label}: ${error}` : '');
+  const cloudTotal = await fetchCloudCount();
+  return { pushed, cloudTotal, error };
 }
 
 function scheduleFlush() {
   clearTimeout(pushTimer);
-  pushTimer = setTimeout(pushBatch, PUSH_DEBOUNCE_MS);
+  pushTimer = setTimeout(() => {
+    if (pending.size) queuePush('Push');
+  }, PUSH_DEBOUNCE_MS);
 }
 
 function onLocalChange(allChars) {
@@ -207,15 +230,16 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } = 
       .eq('player_id', userId);
     if (error) throw error;
 
+    if (!Array.isArray(data)) throw new Error('No vault data received');
+    const before = readRosterForUpdate();
     let graveyard = loadGraveyard();
-    if (force || ignoreGraveyard) { graveyard = new Set(); saveGraveyard(graveyard); }
+    if (force || ignoreGraveyard) graveyard = new Set();
 
     // An explicit restore (force or ignoreGraveyard) also recovers rows that
     // were soft-deleted by the old propagate-deletes behavior — their sheet
     // data is still in the cloud. Background pulls keep ignoring tombstones.
     const explicit = force || ignoreGraveyard;
 
-    const before = loadAll();
     const next   = { ...before };
     const cloudLiveIds = new Set();
     const resurrect    = [];              // tombstoned ids being brought back
@@ -250,6 +274,11 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } = 
 
     applyingRemote = true;
     try { saveAll(next); } finally { applyingRemote = false; }
+    // Cancel superseded writes only once the local restore has succeeded.
+    for (const id of pending.keys()) {
+      if (next[id] !== before[id]) pending.delete(id);
+    }
+    if (explicit) saveGraveyard(graveyard);
     snapshot = next;
     lastCloudLiveIds = cloudLiveIds;
 
@@ -295,35 +324,16 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } = 
 // returns that count so the caller can prove the persistence to the user.
 export async function pushAllVault() {
   if (!userId) return { pushed: 0, cloudTotal: null, error: 'Not signed in' };
-  const chars = loadAll();
-  const entries = Object.entries(chars)
-    .map(([id, character]) => buildPlayerVaultRow(userId, id, character))
-    .filter(Boolean);
-  if (entries.length === 0) {
-    const cloudTotal = await fetchCloudCount();
-    setStatus('idle');
-    return { pushed: 0, cloudTotal, error: null };
-  }
-  setStatus('pushing');
-  let pushed = 0;
   try {
-    for (const payload of entries) {
-      const { error } = await upsertCharacter(supabase.from('player_characters'), payload, 'player_id,char_id');
-      if (error) throw error;
-      lastCloudLiveIds.add(payload.char_id);
-      pushed++;
-    }
-    snapshot = chars;
-    pending.clear();
+    const chars = readRosterForUpdate();
     clearTimeout(pushTimer);
-    setStatus('idle');
-    const cloudTotal = await fetchCloudCount();
-    return { pushed, cloudTotal, error: null };
+    pending = new Map(Object.entries(chars));
+    snapshot = chars;
+    return await queuePush('Backup');
   } catch (e) {
     const msg = e?.message || String(e);
-    console.warn('[vault] backup failed', msg);
     setStatus('error', `Backup: ${msg}`);
-    return { pushed, cloudTotal: null, error: msg };
+    return { pushed: 0, cloudTotal: null, error: msg };
   }
 }
 
@@ -361,13 +371,14 @@ export async function restoreOneFromCloud(charId) {
     if (error) throw error;
     if (!data) return { error: 'Not found in cloud' };
 
-    const next = { ...loadAll() };
+    const next = readRosterForUpdate();
     const restored = mapPlayerVaultRowToLocal({ ...data, deleted_at: null }, next[charId]);
     if (!restored) return { error: 'Cloud record contains invalid character sheet data' };
     next[charId] = restored;
     applyingRemote = true;
     try { saveAll(next); } finally { applyingRemote = false; }
     snapshot = next;
+    pending.delete(charId);
 
     const g = loadGraveyard();
     if (g.delete(charId)) saveGraveyard(g);
@@ -409,7 +420,7 @@ function applyRemoteRow(row) {
   if (row.deleted_at) return;                 // ignore tombstones; cloud is a backup
   if (loadGraveyard().has(row.char_id)) return; // deleted here — don't resurrect
 
-  const next = { ...loadAll() };
+  const next = readRosterForUpdate();
   const before = JSON.stringify(next[row.char_id]);
   mergeRowInto(next, row);
   lastCloudLiveIds.add(row.char_id);
@@ -418,6 +429,7 @@ function applyRemoteRow(row) {
   applyingRemote = true;
   try { saveAll(next); } finally { applyingRemote = false; }
   snapshot = next;
+  pending.delete(row.char_id);
   fetchCloudCount();
 }
 
@@ -429,7 +441,11 @@ function subscribeRealtime(uid) {
     .channel(`vault-${uid}`)
     .on('postgres_changes',
       { event: '*', schema: 'public', table: 'player_characters', filter: `player_id=eq.${uid}` },
-      (payload) => applyRemoteRow(payload.new || payload.old))
+      (payload) => {
+        if (uid !== userId || payload.eventType === 'DELETE') return;
+        try { applyRemoteRow(payload.new); }
+        catch (e) { setStatus('error', `Realtime: ${e?.message || String(e)}`); }
+      })
     .subscribe();
 }
 

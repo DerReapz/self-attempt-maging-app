@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { Toast } from '../components/SharedUI.jsx';
 import CloudVaultModal from '../components/CloudVaultModal.jsx';
-import { loadAll, saveAll, newId, normalizeCharacterRecord, exportCharsToJson, parseCharacterBackup, subscribe } from '../utils/storage.js';
+import { loadAll, readRosterForUpdate, saveAll, newId, normalizeCharacterRecord, exportCharsToJson, parseCharacterBackup, subscribe } from '../utils/storage.js';
 import { exportCharAsPDF } from '../utils/pdfExport.js';
 import { exportAllAsPDFZip, importFromPDFZip } from '../utils/backup.js';
 import { pushAllVault, subscribeVaultStatus } from '../lib/vault.js';
@@ -90,14 +90,14 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
         const record = normalizeCharacterRecord(imported, imported?.id || newId());
         if (!record?.sheet) throw new Error('The PDF did not contain a valid character sheet.');
         const id = record.id;
-        const updated = { ...loadAll(), [id]: { ...record, updatedAt: Date.now() } };
+        const updated = { ...readRosterForUpdate(), [id]: { ...record, updatedAt: Date.now() } };
         saveAll(updated);
         setChars(updated);
         toast2(`Restored "${record.sheet?.identity?.name || 'Unnamed Mage'}" from PDF ✓`);
 
       } else if (name.endsWith('.zip')) {
         const { chars: importedChars, skipped } = await importFromPDFZip(file);
-        const all = loadAll();
+        const all = readRosterForUpdate();
         let restored = 0;
         let invalid = 0;
         for (const payload of importedChars) {
@@ -132,7 +132,7 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
           if (!record?.sheet) throw new Error(`Character ${id} does not contain valid sheet data.`);
           return [id, record];
         });
-        const updated = { ...loadAll() };
+        const updated = readRosterForUpdate();
         for (const [id, record] of mapped) {
           updated[id] = { ...record, id, updatedAt: Date.now() };
         }
@@ -182,10 +182,14 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
 
   const handleDelete = (id, name) => {
     if (!window.confirm(`Delete "${name || 'Unnamed Mage'}"?`)) return;
-    const updated = { ...loadAll() };
-    delete updated[id];
-    saveAll(updated);
-    setChars(updated);
+    try {
+      const updated = readRosterForUpdate();
+      delete updated[id];
+      saveAll(updated);
+      setChars(updated);
+    } catch (error) {
+      toast2('Delete failed: ' + error.message, 6000);
+    }
   };
 
   const handleExportSingleJson = async (ch) => {

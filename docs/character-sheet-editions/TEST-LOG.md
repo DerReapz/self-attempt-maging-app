@@ -379,3 +379,9 @@ Documentation only. Checked that the OCR task follows all four existing M20 task
 - 102 player tests and 3 cross-app checks passed. Production build passed via the same Vite JS entry point. Chrome at 375px confirmed the XP reference left storage untouched, warned at 21 wheel points without reducing Quintessence and cleared the warning at 20. Reran creation, PDF and conversion flows.
 - Generated text and interactive fixtures now test Cosmology. The public form linked in M20-RULES.md was tested locally without adding it to Git. PDF.js read 637 fields. After filling sample values, name, player and chronicle mapped. The numbered attributes1 text and checked dot2 survived in unknown evidence. No inference from numbering or layout.
 - Still need legible original pages for exact layout, Attribute freebie price and existing Ability XP cost.
+
+## 2026-12-17 — Top-down bugfix pass
+- On Node 24.24, 115 player tests, three DM tests and three cross-app checks passed; both production web builds passed.
+- Regression tests cover M20 Attribute freebies and Ability XP quotes; guarded legacy edits and creation; independent vault backup failures, newer edits and restore conflicts; and portable JSON downloads, unique ZIP filenames and recoverable roster failures.
+- Cross-app checks used synthetic records, not production. Live Supabase, installed Android and the exact printed p. 249 PDF layout remain separate checks. These fixes do not make older clients safe to sync with new M20 records.
+- Isolated Chromium at 375 × 720 passed ten workflows against the combined build: legacy editing and draft export, JSON/PDF/ZIP round trips, corrupt-roster refusal, blank and guided M20 creation, XP quotes, separate-copy conversion, and text/form PDF review. No external requests were allowed.

@@ -76,3 +76,44 @@ test('merits and flaws require descriptions and balanced costs', () => {
   extras.flawPoints = 8;
   assert.equal(evaluateCreation(d, extras).valid, false);
 });
+
+test('Attribute freebies start at zero and do not change the 7/5/3 allocation', () => {
+  const { d } = example();
+  const extras = newPurchases();
+  assert.deepEqual(Object.values(extras.attributes).flatMap(Object.values), Array(9).fill(0));
+  extras.attributes.physical.Strength = 1;
+  extras.attributes.social.Charisma = 1;
+  d.flaws = 'Three points';
+  extras.flawPoints = 3; // 15 + 3 - 8 (Arete) - 10 (two Attributes)
+  const before = structuredClone({ d, extras });
+  const result = evaluateCreation(d, extras);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.remaining, 0);
+  assert.equal(result.sheet.attributes.physical.Strength, 3);
+  assert.equal(result.sheet.attributes.social.Charisma, 5);
+  assert.deepEqual(evaluateCreation(d, extras), result);
+  assert.deepEqual({ d, extras }, before);
+  assert.equal(newPurchases().attributes.physical.Strength, 0);
+  d.attributes.physical.Strength--;
+  assert.ok(evaluateCreation(d, extras).errors.includes('attributes.budget'));
+});
+
+test('guided Attribute purchases enforce the final cap, budget, trait names and whole dots', () => {
+  const { d, extras } = example();
+  extras.attributes.social.Charisma = 1;
+  const overspent = evaluateCreation(d, extras);
+  assert.equal(overspent.remaining, -5);
+  assert.deepEqual(overspent.errors, ['freebies.budget']);
+  extras.attributes.social.Charisma = 2;
+  assert.ok(evaluateCreation(d, extras).errors.includes('attributes.Charisma'));
+  for (const count of [-1, 0.5, '1']) {
+    extras.attributes.social.Charisma = count;
+    assert.ok(evaluateCreation(d, extras).errors.includes('attributes.Charisma'));
+  }
+  extras.attributes.social.Charisma = 0;
+  extras.attributes.physical.Unknown = 1;
+  extras.attributes.bogus = {};
+  const errors = evaluateCreation(d, extras).errors;
+  assert.ok(errors.includes('attributes.Unknown'));
+  assert.ok(errors.includes('attributes.categories'));
+});

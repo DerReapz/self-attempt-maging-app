@@ -9,7 +9,8 @@ import PdfPreview from './editions/PdfPreview.jsx';
 import EditionScreen from './editions/EditionScreen.jsx';
 import EditionSelectionScreen from './editions/EditionSelectionScreen.jsx';
 import CreationMethodScreen from './editions/CreationMethodScreen.jsx';
-import { createCharacterRecord, loadAll, saveAll } from './utils/storage.js';
+import { createCharacterRecord } from './utils/storage.js';
+import { insertCharacter } from './utils/rosterEdits.js';
 import { createEditionDefaultSheet, prepareEditionSheet } from './editions/registry.js';
 import SphereReference  from './screens/SphereReference.jsx';
 import SpellsRituals    from './screens/SpellsRituals.jsx';
@@ -122,8 +123,12 @@ export default function App() {
     if (creationMethod === 'blank') {
       const prepared = prepareEditionSheet(editionId, createEditionDefaultSheet(editionId));
       const character = createCharacterRecord(prepared.sheet, { editionId, schemaVersion: prepared.schemaVersion });
-      const all = { ...loadAll(), [character.id]: character };
-      saveAll(all);
+      try {
+        insertCharacter(character);
+      } catch (error) {
+        window.alert('Could not create the sheet. The roster was not overwritten. ' + error.message);
+        return;
+      }
       setShowCreator(false);
       setCreationMethod(null);
       setCreationEditionId(null);

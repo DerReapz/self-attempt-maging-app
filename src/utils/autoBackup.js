@@ -1,7 +1,5 @@
-import { zip } from 'fflate';
-import { loadAll } from './storage.js';
-import { buildPDFBytes } from './pdfExport.js';
-import { normalizeCharacterRecord } from './storage.js';
+import { buildPDFZipBytes } from './backup.js';
+import { readRosterForUpdate } from './storage.js';
 import { uploadToCloud } from './cloudBackup.js';
 
 // ── Config ─────────────────────────────────────────────────────────────────
@@ -42,32 +40,12 @@ export function setCloudConfig(partial) {
 
 // ── Backup runner ──────────────────────────────────────────────────────────
 
-function safeName(ch) {
-  return (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_\- ]/gi, '_');
-}
-
 // Runs a cloud backup immediately. Throws on failure.
 export async function runCloudBackup() {
   const cfg = getCloudConfig();
   if (!cfg.enabled || !cfg.provider) throw new Error('Cloud backup not configured.');
 
-  const chars = Object.entries(loadAll())
-    .map(([id, record]) => normalizeCharacterRecord(record, id))
-    .filter((record) => record?.sheet);
-  if (!chars.length) throw new Error('No valid characters to back up.');
-
-  // Build a ZIP of all character PDFs
-  const files = {};
-  const seen  = {};
-  for (const ch of chars) {
-    const base  = safeName(ch);
-    const n     = seen[base] = (seen[base] || 0) + 1;
-    files[n > 1 ? `${base}_${n}.pdf` : `${base}.pdf`] = buildPDFBytes(ch);
-  }
-
-  const zipBytes = await new Promise((res, rej) => {
-    zip(files, { level: 6 }, (err, data) => (err ? rej(err) : res(data)));
-  });
+  const zipBytes = await buildPDFZipBytes(readRosterForUpdate());
 
   // Auto-backups always overwrite a fixed filename so the cloud folder stays clean
   await uploadToCloud(cfg.provider, cfg, zipBytes, 'mage_autobackup.zip');

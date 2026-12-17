@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { Dots } from '../../components/SharedUI.jsx';
 import { mergeSheet } from './defaultSheet.js';
-import { loadAll, saveAll, createCharacterRecord } from '../../utils/storage.js';
+import { createCharacterRecord } from '../../utils/storage.js';
+import { insertCharacter } from '../../utils/rosterEdits.js';
 import { UNCONFIRMED_EDITION_ID } from '../../utils/editionMetadata.js';
 import { prepareEditionSheet } from '../registry.js';
 
@@ -922,10 +923,13 @@ function Step6({ wiz, editionId = UNCONFIRMED_EDITION_ID, onDone, onCancel }) {
   const handleCreate = () => {
     const sheet = wizardToSheet(wiz);
     const prepared = prepareEditionSheet(editionId, sheet);
-    const all = loadAll();
     const character = createCharacterRecord(prepared.sheet, { editionId, schemaVersion: prepared.schemaVersion });
-    all[character.id] = character;
-    saveAll(all);
+    try {
+      insertCharacter(character);
+    } catch (error) {
+      window.alert('Could not save the character. Your draft is still open. ' + error.message);
+      return;
+    }
     onDone(character.id);
   };
 

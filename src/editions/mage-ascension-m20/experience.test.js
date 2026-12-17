@@ -24,7 +24,7 @@ test('M20 XP quotes use the current rating for one increase and never spend XP',
   assert.equal(q.Time, undefined);
   assert.equal(q.Prime, 10);
   assert.equal(q.Art, 3);
-  assert.equal(q.Drive, undefined);
+  assert.equal(q.Drive, 2);
   assert.deepEqual(sheet, before);
 });
 
@@ -44,4 +44,13 @@ test('M20 quotes omit unresolved affinity, capped traits and unapproved Backgrou
   sheet.affinity = 'Life';
   sheet.spheres.Mind = 5;
   assert.equal(costs(sheet).Mind, undefined);
+});
+
+test('p. 253: Ability XP uses three for a first dot and twice the current rating thereafter', () => {
+  const sheet = defaultM20();
+  for (const [rank, expected] of [[0, 3], [1, 2], [2, 4], [4, 8], [5, undefined], [6, undefined]]) {
+    sheet.abilities.talents.Art = sheet.abilities.skills.Drive = sheet.abilities.knowledges.Law = rank;
+    const q = costs(sheet);
+    for (const name of ['Art', 'Drive', 'Law']) assert.equal(q[name], expected, name + ' at ' + rank);
+  }
 });

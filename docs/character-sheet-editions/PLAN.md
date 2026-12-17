@@ -65,7 +65,7 @@ Keep the existing Mage: The Ascension sheet behaviour as the first supported edi
 
 - [ ] After the other M20 tasks, check legible copies of both pages, correct affected mappings and costs, and record the results in [the rules audit](M20-RULES.md) and TEST-LOG.md. Continue earlier work using verified rules only.
 
-Partial verification on 2026-12-16 used pp. 331–332 and 336–338 plus a public M20 form. The exact p. 249 comparison, Attribute freebie price and existing Ability XP price remain open.
+The supplied p. 253 screenshot resolved the two outstanding prices; the creator and XP reference now implement both. Keep this checkpoint open until the printed p. 249 layout has been checked against both PDF import paths.
 
 **Page 249.** Compare the printed sheet with the implemented field names, grouping and track layout. Correct any discrepancies and retest ordinary and fillable PDF mapping.
 

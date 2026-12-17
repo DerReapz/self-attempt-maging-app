@@ -25,6 +25,11 @@ function categories(groups, initial) {
   return Object.fromEntries(Object.entries(groups).map(([group, names]) => [group, ratings(names, initial)]));
 }
 
+// A purchased dot is an increase, not the free first dot in the base pool.
+export function emptyAttributePurchases() {
+  return categories(attributes, 0);
+}
+
 export function startM20Allocation() {
   return {
     attributes: categories(attributes, 1),
@@ -90,10 +95,10 @@ export function allocationErrors(draft, allowedAffinities) {
 }
 
 // pp. 250, 253, 257, 261 and 642. Only confirmed unit prices are exposed.
-// A Background purchase here means one ordinary-cost dot. Special costs,
-// Merits, and Attribute purchases require separate accounting.
+// A Background purchase here means one ordinary-cost dot. Special costs
+// and Merits require separate accounting.
 const prices = new Map([
-  ['ability', 2], ['ordinaryBackground', 1], ['sphere', 7],
+  ['attribute', 5], ['ability', 2], ['ordinaryBackground', 1], ['sphere', 7],
   ['arete', 4], ['willpower', 1], ['quintessenceBundleOfFour', 1],
 ]);
 

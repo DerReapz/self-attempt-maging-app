@@ -4,6 +4,7 @@ import {
   createCharacterRecord,
   normalizeCharacterRecord,
   createCharacterBackup,
+  exportCharsToJson,
   parseCharacterBackup,
   UNCONFIRMED_EDITION_ID,
   isValidEditionId,
@@ -283,4 +284,26 @@ test('schemaVersion inside a raw legacy sheet is not treated as wrapper metadata
   const normalized = normalizeCharacterRecord(rawSheet, 'legacy-schema');
   assert.equal(normalized.schemaVersion, DEFAULT_SCHEMA_VERSION);
   assert.equal(normalized.sheet.schemaVersion, 44);
+});
+
+test('web JSON export downloads a restorable file rather than reporting a virtual path', async (t) => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  t.after(() => {
+    if (saved) Object.defineProperty(globalThis, 'document', saved);
+    else delete globalThis.document;
+  });
+  let file, filename;
+  t.mock.method(URL, 'createObjectURL', blob => { file = blob; return 'blob:test'; });
+  t.mock.method(URL, 'revokeObjectURL', () => {});
+  globalThis.document = {
+    createElement: () => ({ click() { filename = this.download; } }),
+    body: { appendChild() {}, removeChild() {} },
+  };
+  const roster = { a: { identity: { name: 'Ada' } }, b: { identity: { name: 'Jules' } } };
+  assert.equal(await exportCharsToJson(roster, 'Archive: 1.json'), null);
+  assert.equal(filename, 'Archive_ 1.json');
+  assert.equal(file.type, 'application/json');
+  const restored = parseCharacterBackup(JSON.parse(await file.text()));
+  assert.deepEqual(restored.a.sheet, roster.a);
+  assert.deepEqual(restored.b.sheet, roster.b);
 });

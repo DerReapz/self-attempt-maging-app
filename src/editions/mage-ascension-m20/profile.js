@@ -72,7 +72,7 @@ function backup(payload) {
 export const m20Profile = {
   id: M20_ID, name: 'Mage: The Ascension — 20th Anniversary Edition',
   publishedEdition: 'M20', status: 'standard',
-  description: 'M20 core traits, focus and Spheres. Guided creation covers standard options. Attribute freebie purchases are pending verification.',
+  description: 'M20 core traits, focus and Spheres. Guided creation covers standard allocations and freebie purchases.',
   schema: { currentVersion: 1, defaultSheet: defaultM20, normalizeSheet: normalizeM20, validateSheet: validateM20, migrations: {} },
   rules: { attributes, primaryAbilities, spheres, affinities },
   creation: { id: 'm20-creator', load: () => import('./Creator.jsx') },

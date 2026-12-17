@@ -66,6 +66,8 @@ test('starting resources depend on Avatar and the p. 261 example spends exactly 
   assert.equal(freebieBalance({ sphere: 2, willpower: 2 }), -1);
   assert.equal(freebieBalance({ quintessenceBundleOfFour: 1 }, 7), 21);
   assert.throws(() => freebieBalance({}, 8));
-  assert.throws(() => freebieBalance({ attribute: 1 }));
+  assert.equal(freebieBalance({ attribute: 1 }), 10);
+  assert.equal(freebieBalance({ attribute: 2 }), 5);
+  assert.throws(() => freebieBalance({ attribute: 0.5 }));
   assert.throws(() => freebieBalance({ ability: -1 }));
 });

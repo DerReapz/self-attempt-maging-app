@@ -24,7 +24,7 @@ export function experienceQuotes(sheet) {
       affinity ? 'Affinity Sphere' : '');
   }
   for (const [group, names] of Object.entries(primaryAbilities)) {
-    for (const name of names) add(name, sheet.abilities[group][name], 5, null, 3);
+    for (const name of names) add(name, sheet.abilities[group][name], 5, 2, 3);
   }
   for (const name of optional) {
     const double = name === 'Enhancement' || name === 'Sanctum';
