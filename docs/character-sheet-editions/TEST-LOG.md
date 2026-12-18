@@ -385,3 +385,8 @@ Documentation only. Checked that the OCR task follows all four existing M20 task
 - Regression tests cover M20 Attribute freebies and Ability XP quotes; guarded legacy edits and creation; independent vault backup failures, newer edits and restore conflicts; and portable JSON downloads, unique ZIP filenames and recoverable roster failures.
 - Cross-app checks used synthetic records, not production. Live Supabase, installed Android and the exact printed p. 249 PDF layout remain separate checks. These fixes do not make older clients safe to sync with new M20 records.
 - Isolated Chromium at 375 × 720 passed ten workflows against the combined build: legacy editing and draft export, JSON/PDF/ZIP round trips, corrupt-roster refusal, blank and guided M20 creation, XP quotes, separate-copy conversion, and text/form PDF review. No external requests were allowed.
+
+## Phase 7.1 — Primary ruleset decision (2026-12-18)
+- Documentation-only checkpoint: record user confirmation of Second Edition core rules, add Phase 7, preserve M20 and legacy profile decisions, defer remaining M20 layout work.
+- No application code or data contract changes. No new runtime tests or builds executed for this checkpoint; prior test results are historical. Confirm changed paths are documentation only and the active next task is 7.2.
+- Before changing primary runtime selection or enabling Second Edition sync, require verified rules, profile-specific regression coverage, backup/restore and old/new client compatibility checks. No production database changes authorised.
