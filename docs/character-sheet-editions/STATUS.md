@@ -1,15 +1,18 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Last checkpoint: **6.4 — Cross-application regression checks**
-- Status: **27 of 27 implementation checkpoints reached. Deployment and device checks pending.**
+- Last checkpoint: **7.1 — Second Edition primary ruleset confirmed**
+- Status: **Decision and documentation complete; Second Edition implementation not started.**
 - Working branch: `gpt-fork`
 - Base branch: `main`
-- Remaining verification: **Android, offline use, representative third-party sheets and staging sync.**
+- Next task: **7.2 — Verify Second Edition core source material**
+- Remaining verification: **Android, offline use, representative third-party sheets, cross-client compatibility and staging sync.**
 
 ## Next development target
 
-The user selected **Mage: The Ascension 20th Anniversary Edition (M20)** as the first published conversion destination. The current profile remains unconfirmed. The supplied core EPUB informed a registered M20 profile. See [the source audit](M20-RULES.md) for verified rules and gaps. The forward field mapping has been reviewed and its v1 converter registered. M20 is selectable for creation and conversion review. The registered direction passed automated and browser checks. The [final M20 task](PLAN.md#final-m20-task--resolve-ocr-gaps-on-pages-249-and-253) covers the sheet and cost table OCR issues. Verified a representative two-page form and added read-only XP estimates for confirmed costs. Legible pages 249 and 253 are still needed for the remaining checks.
+The user confirmed on 2026-12-18 that the campaign uses **Mage: The Ascension Second Edition (2nd Edition), with all core rules from that edition**. Second Edition is now the primary development target. Its exact source-backed implementation, schema and rules audit are outstanding. The existing unconfirmed profile is a compatibility profile, not proof of Second Edition field or rule conformance. Keep its metadata and runtime behaviour unchanged until an explicit compatibility audit and migration/conversion decision.
+
+The 27 original implementation checkpoints and four completed M20 follow-up checkpoints remain recorded. M20 stays available as an optional edition, including the locally verified unconfirmed v1 → M20 v1 conversion. The final M20 layout audit is deferred, not cancelled. Both M20 page screenshots (249 and 253) have been supplied; page 253 cost corrections were already implemented according to the latest audit. No new default, profile registration, migration or production deployment is part of 7.1. Older clients must not silently reinterpret or overwrite new-profile records.
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -450,3 +453,8 @@ Reviewed the v1 forward map. Exact name matches and conservative omissions are d
 - Registered unconfirmed v1 → M20 v1 using the previously reviewed mapping. No reverse converter registered.
 - Added production-pair regression coverage for preview non-mutation, consent, loss acknowledgement, stale/tampered previews, separate IDs, JSON/PDF/ZIP restore and simulated vault/session payloads.
 - Verified locally on 2026-12-16 with automated checks, production build and Chrome. The DM fallback preserved the converted record in simulated sync. Live sync and Android remain pending.
+
+## Phase 7.1 — Primary ruleset decision (2026-12-18)
+- Second Edition core rules confirmed by the user; this supersedes M20 as the primary development target, not as an optional supported edition.
+- Phase 7 added to the plan; next is source verification before auditing or implementing rules.
+- No application code, runtime defaults, character records, edition IDs, converters, DM repository or Supabase changed at this checkpoint.
