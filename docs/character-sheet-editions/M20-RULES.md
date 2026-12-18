@@ -1,5 +1,7 @@
 # M20 creation rules — first source audit
 
+**Priority update (2026-12-18):** M20 remains an optional supported edition. Second Edition is the primary ruleset for new development. This audit and the existing M20 profile remain intact; the final printed layout reconciliation is deferred. The user has supplied legible screenshots of pages 249 and 253. These are M20-specific evidence, not evidence for Second Edition.
+
 Source: the supplied *Mage: The Ascension 20th Anniversary Edition Core Rulebook* EPUB, Onyx Path Publishing. References use the book's page numbers. No source file, artwork or extracted book text is included in the repository.
 
 ## Implemented scope
