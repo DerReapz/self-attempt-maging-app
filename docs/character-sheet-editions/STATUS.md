@@ -465,3 +465,9 @@ Reviewed the v1 forward map. Exact name matches and conservative omissions are d
 - Verified the edition, sheet, creation and experience tables, and key rules against the supplied scan. [The audit](SECOND-EDITION-RULES.md) includes page references, unresolved wording and proposed regression cases.
 - The conflicting Ability allocations and Willpower shape legends are legible in the book. No replacement screenshots are needed for these issues.
 - Documentation only. No player or DM runtime changes, new profile, character edits, conversion changes or Supabase writes. Phase 7.3 is next.
+
+## Supabase connection on gpt-fork (2026-12-18)
+
+The web regression build and manual Android build use the existing repository client settings. The web bundle and public Auth check passed on [the first connected run](https://github.com/DerReapz/self-attempt-maging-app/actions/runs/50391908596). Both combined edition column checks returned HTTP 400. The follow-up check separates the legacy payload fields from the five fields in [DM migration 012](https://github.com/DerReapz/mage-app-dm-backend/blob/gpt-fork/supabase/migrations/012_character_editions.sql).
+
+Do not assume new-edition sync works based on a successful build. No database changes, installed-device tests or signed-in sync tests were performed. Phase 7.3 remains next.

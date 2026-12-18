@@ -397,3 +397,9 @@ Documentation only. Checked that the OCR task follows all four existing M20 task
 - Checked printed/PDF pairs 2/19, 87/104, 169/186, 228/245 and 264/281. Visually checked the creation charts (PDF 155–156), the XP table (245), the casting charts (186–188) and the blank character sheet (313). The XP tables agree.
 - Compared the Ability text, worked example and chart (PDF 103, 106, 155) and both Willpower legends (104, 152). The conflicts persist in the images. Logged them for review.
 - Checked the documentation links, page pairs and task sequence. The proposed regression cases are pending implementation. No runtime tests, builds, live sync or database operations ran for this documentation checkpoint.
+
+## Supabase connection on gpt-fork (2026-12-18)
+
+- Run 50391908596 passed 115 player tests, built the web bundle, confirmed the client settings in the compiled JavaScript and reached public Auth settings. The edition metadata HEAD requests returned HTTP 400 for both tables.
+- Tested the refined check locally with 15 synthetic cases including missing settings, both supported client key formats, rejected privileged keys, a mismatched project, missing bundle values, network and API failures, denied table access and a legacy schema. Checked both workflow files as YAML.
+- The live check sends only GET for public Auth settings and HEAD with a zero-row limit for database columns. No sign-in, user data reads, uploads, migrations or production writes. APK assembly and signed-in sync remain separate checks.

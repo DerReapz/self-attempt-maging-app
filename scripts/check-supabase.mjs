@@ -48,15 +48,27 @@ if (process.argv.includes('--live')) {
   if (!settings?.external) fail('Unexpected Supabase Auth response.');
   console.log('Supabase Auth accepted the app configuration.');
 
-  // Probe column availability without retrieving any rows or using a player session.
-  for (const [table, columns] of [
-    ['player_characters', 'char_id,edition_id,schema_version'],
-    ['characters', 'session_id,source_char_id,edition_id,schema_version'],
-  ]) {
-    const result = await request('/rest/v1/' + table + '?select=' + columns + '&limit=0', 'HEAD')
+  // Check the legacy contract independently of the optional migration 012.
+  // HEAD + limit=0 requests no row data, even when public reads are allowed.
+  const checkColumns = async (table, columns) => {
+    const response = await request('/rest/v1/' + table + '?select=' + columns + '&limit=0', 'HEAD')
       .catch(() => null);
-    if (result?.ok) console.log(table + ' edition columns available.');
-    else console.warn('::warning::Could not verify ' + table + ' edition columns with a public key (' +
-      (result ? 'HTTP ' + result.status : 'unreachable') + '). Check compatibility before syncing new editions.');
+    if (response?.ok) return true;
+    const status = response ? 'HTTP ' + response.status : 'unreachable';
+    console.warn('::warning::Could not verify ' + table + ' (' + columns + ') with a public key: ' + status);
+    return false;
+  };
+
+  for (const [table, base, metadata] of [
+    ['player_characters', 'player_id,char_id,name,sheet,created_at,client_updated_at,deleted_at', ['edition_id', 'schema_version']],
+    ['characters', 'session_id,player_id,name,sheet', ['edition_id', 'schema_version', 'source_char_id']],
+  ]) {
+    if (!(await checkColumns(table, base))) continue;
+    console.log(table + ' legacy columns available.');
+    if (await checkColumns(table, metadata.join(','))) {
+      console.log(table + ' edition columns available.');
+    } else {
+      for (const column of metadata) await checkColumns(table, column);
+    }
   }
 }

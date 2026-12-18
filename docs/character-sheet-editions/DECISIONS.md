@@ -221,3 +221,7 @@ Use the supplied 1995 White Wolf Second Edition core book (WW4300) as the primar
 - Keep the permanent Willpower rating and current pool distinct. The book gives opposite shape legends, so ambiguous imports need review.
 - Keep paper layout, core mechanics and Storyteller options separate in the comparison. A shared label alone cannot establish that an older character conforms to Second Edition.
 - Keep the source scan and OCR out of the repository. Existing IDs, runtime defaults and conversion permissions remain unchanged.
+
+## Supabase connection on gpt-fork (2026-12-18)
+
+Use the player repository’s existing client settings in both Actions builds. Reject missing settings and server keys before bundling. Keep local offline builds available. Check Auth separately from the database column checks. A successful public request cannot establish that signed-in writes, realtime or older clients are safe. Leave migration 012 and production data untouched. This is independent of Phase 7.
