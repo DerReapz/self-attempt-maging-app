@@ -212,3 +212,12 @@ The user confirms that the campaign uses Mage: The Ascension Second Edition and 
 - Second Edition core rulebook and sheet evidence must govern new mechanics; do not transplant M20 or legacy numerical assumptions without verification. Document campaign-specific variations separately.
 - Preserve original characters and require reviewed directional converters, explicit consent and loss reporting for any conversion. No automatic relabelling or bulk migration.
 - Retain M20 as optional support; defer its remaining layout checkpoint. Preserve old/new client compatibility and leave production database rollout separately authorised.
+
+## Phase 7.2 — Second Edition source evidence (2026-12-18)
+
+Use the supplied 1995 White Wolf Second Edition core book (WW4300) as the primary source. [The source audit](SECOND-EDITION-RULES.md) records the scan fingerprint, printed and PDF references, and open questions. The specific printing number remains unverified.
+
+- Keep the 13/9/5 Ability allocation as a recommendation supported by the chart and worked example. The prose differs. Record the interpretation before enforcing a creation budget.
+- Keep the permanent Willpower rating and current pool distinct. The book gives opposite shape legends, so ambiguous imports need review.
+- Keep paper layout, core mechanics and Storyteller options separate in the comparison. A shared label alone cannot establish that an older character conforms to Second Edition.
+- Keep the source scan and OCR out of the repository. Existing IDs, runtime defaults and conversion permissions remain unchanged.

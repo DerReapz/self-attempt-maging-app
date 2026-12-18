@@ -1,18 +1,19 @@
 # Character Sheet Editions — Current Status
 
 ## Current checkpoint
-- Last checkpoint: **7.1 — Second Edition primary ruleset confirmed**
-- Status: **Decision and documentation complete; Second Edition implementation not started.**
-- Working branch: `gpt-fork`
-- Base branch: `main`
-- Next task: **7.2 — Verify Second Edition core source material**
-- Remaining verification: **Android, offline use, representative third-party sheets, cross-client compatibility and staging sync.**
+
+- **7.2 complete** — [Second Edition core source audit](SECOND-EDITION-RULES.md)
+- **Next task** — 7.3, compare the current app and M20 against Second Edition.
+- Working branch `gpt-fork` · base branch `main`
+- Second Edition implementation has not started. Android, offline use, representative third-party sheets, cross-client compatibility and staging sync remain outstanding.
 
 ## Next development target
 
-The user confirmed on 2026-12-18 that the campaign uses **Mage: The Ascension Second Edition (2nd Edition), with all core rules from that edition**. Second Edition is now the primary development target. Its exact source-backed implementation, schema and rules audit are outstanding. The existing unconfirmed profile is a compatibility profile, not proof of Second Edition field or rule conformance. Keep its metadata and runtime behaviour unchanged until an explicit compatibility audit and migration/conversion decision.
+The user confirmed on 2026-12-18 that the campaign uses **Mage: The Ascension Second Edition with all core rules**. The supplied WW4300 scan establishes the primary reference. See the [source conflicts](SECOND-EDITION-RULES.md#conflicts-and-review-decisions) before adopting a creation budget or interpreting Willpower marks.
 
-The 27 original implementation checkpoints and four completed M20 follow-up checkpoints remain recorded. M20 stays available as an optional edition, including the locally verified unconfirmed v1 → M20 v1 conversion. The final M20 layout audit is deferred, not cancelled. Both M20 page screenshots (249 and 253) have been supplied; page 253 cost corrections were already implemented according to the latest audit. No new default, profile registration, migration or production deployment is part of 7.1. Older clients must not silently reinterpret or overwrite new-profile records.
+For 7.3, compare the player and DM paths, including persisted fields, creation, advancement, magick, resource tracking, PDF import and sync. Distinguish verified core rules, Storyteller options, campaign adaptations and data that needs preservation. Preserve `mage-ascension-unconfirmed` as the compatibility profile. No automatic relabelling, default change or migration has been made.
+
+The 27 original implementation checkpoints and four completed M20 follow-ups remain recorded. M20 remains optional. The unconfirmed v1 → M20 v1 converter was verified locally. Both M20 screenshots were supplied and p. 253 cost corrections implemented. The p. 249 layout audit remains deferred. Older clients must not silently reinterpret or overwrite new-profile records.
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app
@@ -458,3 +459,9 @@ Reviewed the v1 forward map. Exact name matches and conservative omissions are d
 - Second Edition core rules confirmed by the user; this supersedes M20 as the primary development target, not as an optional supported edition.
 - Phase 7 added to the plan; next is source verification before auditing or implementing rules.
 - No application code, runtime defaults, character records, edition IDs, converters, DM repository or Supabase changed at this checkpoint.
+
+## Phase 7.2 — Second Edition source audit (2026-12-18)
+
+- Verified the edition, sheet, creation and experience tables, and key rules against the supplied scan. [The audit](SECOND-EDITION-RULES.md) includes page references, unresolved wording and proposed regression cases.
+- The conflicting Ability allocations and Willpower shape legends are legible in the book. No replacement screenshots are needed for these issues.
+- Documentation only. No player or DM runtime changes, new profile, character edits, conversion changes or Supabase writes. Phase 7.3 is next.

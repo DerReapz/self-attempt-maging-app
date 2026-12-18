@@ -56,7 +56,7 @@ Mage: The Ascension Second Edition (2nd Edition) and its core rules are the auth
 
 ## Phase 7 — Second Edition primary ruleset (active)
 - [x] 7.1 Record Second Edition as the primary ruleset; revise project priorities and preserve existing profiles.
-- [ ] 7.2 Verify Second Edition primary sources: core rulebook edition/printing, character sheet, creation tables, advancement, magick, resources, and core systems. Record page-specific evidence and unresolved issues.
+- [x] 7.2 Verify the Second Edition core source, character sheet, creation tables, advancement, magick, resources and core systems. [Page references and open questions](SECOND-EDITION-RULES.md) include conflicting passages and the unconfirmed printing number.
 - [ ] 7.3 Audit the existing app and M20 against Second Edition; distinguish core rules, campaign adaptations, schema differences, and compatibility requirements.
 - [ ] 7.4 Implement a distinct Second Edition schema, renderer, creator and edition registry profile with verified PDF mappings. Keep existing IDs unchanged.
 - [ ] 7.5 Implement and validate Second Edition core creation, advancement and gameplay rules. Document coverage and unresolved core mechanics; keep optional rules separate.

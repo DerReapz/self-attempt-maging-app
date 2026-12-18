@@ -390,3 +390,10 @@ Documentation only. Checked that the OCR task follows all four existing M20 task
 - Documentation-only checkpoint: record user confirmation of Second Edition core rules, add Phase 7, preserve M20 and legacy profile decisions, defer remaining M20 layout work.
 - No application code or data contract changes. No new runtime tests or builds executed for this checkpoint; prior test results are historical. Confirm changed paths are documentation only and the active next task is 7.2.
 - Before changing primary runtime selection or enabling Second Edition sync, require verified rules, profile-specific regression coverage, backup/restore and old/new client compatibility checks. No production database changes authorised.
+
+## Phase 7.2 — Second Edition source checks (2026-12-18)
+
+- Checked the supplied 314-page image scan. The title, credits and back cover identify Second Edition, White Wolf, © 1995, WW4300. No numbered printing was confirmed. See [the audit](SECOND-EDITION-RULES.md) for the fingerprint and page map.
+- Checked printed/PDF pairs 2/19, 87/104, 169/186, 228/245 and 264/281. Visually checked the creation charts (PDF 155–156), the XP table (245), the casting charts (186–188) and the blank character sheet (313). The XP tables agree.
+- Compared the Ability text, worked example and chart (PDF 103, 106, 155) and both Willpower legends (104, 152). The conflicts persist in the images. Logged them for review.
+- Checked the documentation links, page pairs and task sequence. The proposed regression cases are pending implementation. No runtime tests, builds, live sync or database operations ran for this documentation checkpoint.
