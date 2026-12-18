@@ -202,3 +202,13 @@ Legacy Wizard stores Essence under Avatar and may combine Nature and Demeanor in
 
 ## M20 price and wheel evidence
 Provide one-dot XP estimates only for confirmed cases. Keep freebie costs separate. Warn on wheel overflow without clipping values. Generic numbered PDF controls stay in review until an explicit mapping is established.
+
+## Phase 7.1 — Primary ruleset confirmed (2026-12-18)
+
+The user confirms that the campaign uses Mage: The Ascension Second Edition and all its core rules. Second Edition is the authoritative primary ruleset for future implementation. This supersedes M20 as the primary development priority, not the earlier decision to support M20 as a separate edition and conversion destination.
+
+- Retain `mage-ascension-unconfirmed` and `mage-ascension-m20` exactly as existing persisted identities. Do not infer that the legacy schema is Second Edition from the campaign's ruleset alone.
+- Treat primary development priority, preferred new-character selection, and legacy metadata fallback as distinct concepts. No default change before the Second Edition module is verified and compatibility is assessed.
+- Second Edition core rulebook and sheet evidence must govern new mechanics; do not transplant M20 or legacy numerical assumptions without verification. Document campaign-specific variations separately.
+- Preserve original characters and require reviewed directional converters, explicit consent and loss reporting for any conversion. No automatic relabelling or bulk migration.
+- Retain M20 as optional support; defer its remaining layout checkpoint. Preserve old/new client compatibility and leave production database rollout separately authorised.
