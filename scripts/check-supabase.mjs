@@ -1,0 +1,62 @@
+// Build-time checks only. Never log configuration values, response bodies or request errors.
+import { readdirSync, readFileSync } from 'node:fs';
+
+const url = process.env.VITE_SUPABASE_URL;
+const key = process.env.VITE_SUPABASE_ANON_KEY;
+
+function fail(message) {
+  console.error(message);
+  process.exit(1);
+}
+
+if (!url) fail('Missing VITE_SUPABASE_URL in the build environment.');
+if (!key) fail('Missing VITE_SUPABASE_ANON_KEY in the build environment.');
+if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url)) {
+  fail('Use the hosted Supabase project URL (https://<project>.supabase.co).');
+}
+
+// Only client keys may be bundled. The gateway verifies the actual key.
+if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) {
+  let claims;
+  try {
+    const parts = key.split('.');
+    if (parts.length === 3) claims = JSON.parse(Buffer.from(parts[1], 'base64url'));
+  } catch { /* Reject malformed keys below. */ }
+  if (claims?.role !== 'anon') fail('Expected a publishable key or legacy anon JWT.');
+  if (claims.ref && claims.ref !== new URL(url).hostname.split('.')[0]) {
+    fail('Supabase URL and anon key refer to different projects.');
+  }
+}
+
+if (process.argv.includes('--bundle')) {
+  const files = readdirSync('dist/assets').filter(name => name.endsWith('.js'));
+  const contains = value => files.some(name => readFileSync('dist/assets/' + name, 'utf8').includes(value));
+  if (!contains(url) || !contains(key)) fail('Supabase configuration is missing from the web bundle.');
+  console.log('Supabase client configuration verified in the web bundle.');
+}
+
+if (process.argv.includes('--live')) {
+  const headers = { apikey: key };
+  const request = (path, method = 'GET') => fetch(new URL(path, url), {
+    method, headers, redirect: 'error', signal: AbortSignal.timeout(10000),
+  });
+
+  const auth = await request('/auth/v1/settings').catch(() => null);
+  if (!auth) fail('Could not reach Supabase Auth.');
+  if (!auth.ok) fail('Supabase Auth returned HTTP ' + auth.status + '. Check the project and client key.');
+  const settings = await auth.json().catch(() => null);
+  if (!settings?.external) fail('Unexpected Supabase Auth response.');
+  console.log('Supabase Auth accepted the app configuration.');
+
+  // Probe column availability without retrieving any rows or using a player session.
+  for (const [table, columns] of [
+    ['player_characters', 'char_id,edition_id,schema_version'],
+    ['characters', 'session_id,source_char_id,edition_id,schema_version'],
+  ]) {
+    const result = await request('/rest/v1/' + table + '?select=' + columns + '&limit=0', 'HEAD')
+      .catch(() => null);
+    if (result?.ok) console.log(table + ' edition columns available.');
+    else console.warn('::warning::Could not verify ' + table + ' edition columns with a public key (' +
+      (result ? 'HTTP ' + result.status : 'unreachable') + '). Check compatibility before syncing new editions.');
+  }
+}
