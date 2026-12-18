@@ -51,10 +51,21 @@ Add per-character edition selection, guided creation by edition, PDF ingestion (
 - [x] 6.3 Make DM dashboard edition-aware.
 - [x] 6.4 Run cross-application regression tests.
 
-## Initial implementation target
-Keep the existing Mage: The Ascension sheet behaviour as the first supported edition while its exact publication edition/rules profile is confirmed. Do not infer edition identity solely from the current field layout.
+## Primary ruleset — confirmed 2026-12-18
+Mage: The Ascension Second Edition (2nd Edition) and its core rules are the authoritative target for this project, as confirmed by the user. Retain the existing app profile and M20 as separate supported profiles. Confirmation of the campaign ruleset does not establish that every field in a legacy sheet conforms to Second Edition. Do not relabel, migrate, or change the runtime default until a verified Second Edition module and compatibility plan are available.
 
-## Follow-up beyond the original 27 checkpoints — M20
+## Phase 7 — Second Edition primary ruleset (active)
+- [x] 7.1 Record Second Edition as the primary ruleset; revise project priorities and preserve existing profiles.
+- [ ] 7.2 Verify Second Edition primary sources: core rulebook edition/printing, character sheet, creation tables, advancement, magick, resources, and core systems. Record page-specific evidence and unresolved issues.
+- [ ] 7.3 Audit the existing app and M20 against Second Edition; distinguish core rules, campaign adaptations, schema differences, and compatibility requirements.
+- [ ] 7.4 Implement a distinct Second Edition schema, renderer, creator and edition registry profile with verified PDF mappings. Keep existing IDs unchanged.
+- [ ] 7.5 Implement and validate Second Edition core creation, advancement and gameplay rules. Document coverage and unresolved core mechanics; keep optional rules separate.
+- [ ] 7.6 Review and test directional conversion, source preservation and loss consent; introduce Second Edition as preferred new-character choice only after readiness and compatibility checks.
+- [ ] 7.7 Run player/DM regression checks, backups, cross-client compatibility, staging sync and device validation; document any deployment prerequisites. No production rollout without separate approval.
+
+Phase 7 is the active priority. The earlier M20 work is retained as optional edition support; its final layout audit remains open but deferred.
+
+## Follow-up beyond the original 27 checkpoints — M20 (optional edition)
 
 - [x] Verify the standard M20 schema, creation rules and validation against the core rulebook. Document source references and optional rules separately. [Initial allocation checks and source audit](M20-RULES.md) complete. Standard ledger verified within the documented scope. Optional systems and deferred prices excluded.
 - [x] Build and test a distinct profile with its own defaults, creator, renderer, validation and PDF mapping. Verified generated standard and interactive fixtures. Publisher layout checks remain pending. Preserve unsupported DM views until the DM renderer supports M20.
@@ -63,7 +74,9 @@ Keep the existing Mage: The Ascension sheet behaviour as the first supported edi
 
 ### Final M20 task — Resolve OCR gaps on pages 249 and 253
 
-- [ ] After the other M20 tasks, check legible copies of both pages, correct affected mappings and costs, and record the results in [the rules audit](M20-RULES.md) and TEST-LOG.md. Continue earlier work using verified rules only.
+Deferred while Phase 7 takes priority. The user has supplied legible screenshots of both pages; final layout reconciliation and regression tests remain outstanding.
+
+- [ ] When M20 work resumes, check the supplied legible copies of both pages, correct affected mappings and costs, and record the results in [the rules audit](M20-RULES.md) and TEST-LOG.md. Continue earlier work using verified rules only.
 
 The supplied p. 253 screenshot resolved the two outstanding prices; the creator and XP reference now implement both. Keep this checkpoint open until the printed p. 249 layout has been checked against both PDF import paths.
 
