@@ -113,3 +113,6 @@ A source profile may declare conversions[targetId] with sourceVersion, targetVer
 
 ## M20 v1
 The second registered profile is mage-ascension-m20. Explicit M20 backup wrappers restore through its own schema. New guided sheets use a separate allocation ledger, while blank, restored and experienced sheets use structural validation. See M20-RULES.md for supported scope. The DM app currently displays M20 as original read-only data.
+
+## Phase 7.1 — Primary ruleset policy
+Second Edition is the confirmed primary development target. It is not yet a registered profile. Primary preference must not replace an explicit per-character edition ID or the legacy metadata fallback. A verified Second Edition module will require its own permanent ID, schema, rules, creation/renderer loaders and import mapping. Its identity and readiness will be established in Phase 7. Existing IDs, normalisation, dispatch and conversion directions remain unchanged in 7.1. A preferred new-character choice will be introduced only after verification; older records and unsupported editions must never be silently reassigned to it.
