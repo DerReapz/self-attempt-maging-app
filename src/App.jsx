@@ -1,3 +1,4 @@
+import InventoryOffers from './editions/InventoryOffers.jsx';
 import { useState, useEffect, useRef } from 'react';
 import { useTheme } from './context/ThemeContext.jsx';
 import { applyTextSize } from './screens/SettingsScreen.jsx';
@@ -80,6 +81,10 @@ function BottomNav({ active, onChange }) {
 }
 
 export default function App() {
+  return <><AppContent /><InventoryOffers /></>;
+}
+
+function AppContent() {
   const G = useTheme();
   const [activeTab,    setActiveTab]    = useState('chars');
 

@@ -30,3 +30,10 @@ test('blank, missing or stale rows do not trigger another move', () => {
   for (const i of [0, 1, 2, -1]) assert.equal(moveItem(moved, 'gearCarried', i), moved);
   assert.equal(moveItem(moved, 'notes', 0), moved);
 });
+
+import { readStack } from './inventory.js';
+test('legacy numbers remain part of names and explicit stacks have bounded quantities', () => {
+  assert.deepEqual(readStack('5 torches'), { quantity: 1, name: '5 torches' });
+  assert.deepEqual(readStack('12 × Silver coin'), { quantity: 12, name: 'Silver coin' });
+  assert.equal(readStack('9999999 × Book').quantity, 1);
+});

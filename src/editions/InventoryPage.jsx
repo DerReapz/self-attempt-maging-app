@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { Divider, Lines } from '../components/SharedUI.jsx';
-import { moveItem } from './inventory.js';
+import { SendOffer, PendingSent } from './InventoryOffers.jsx';
+import { moveItem, readStack } from './inventory.js';
 
 const backgrounds = [
   ['acolytes', 'Acolytes'], ['familiar', 'Familiar'],
@@ -12,8 +13,9 @@ const backgrounds = [
 ];
 const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: 16 };
 
-export default function InventoryPage({ sheet, setSheet, card }) {
+export default function InventoryPage({ charId, sheet, setSheet, card }) {
   const G = useTheme();
+  const [selection, setSelection] = useState(null);
   const [notice, setNotice] = useState('');
   const heading = { display: 'block', fontFamily: 'Cinzel,serif', fontSize: 12, color: G.gold, marginBottom: 6 };
   const field = { width: '100%', minWidth: 0, boxSizing: 'border-box', background: 'transparent',
@@ -37,19 +39,31 @@ export default function InventoryPage({ sheet, setSheet, card }) {
       <div style={heading}>{title}</div>
       {rows.map((item, i) => {
         const enabled = typeof item === 'string' && !!item.trim();
-        return <div key={i} style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
-          <input aria-label={title + ' ' + (i + 1)} style={field} value={item ?? ''}
-            onChange={e => {
-              const value = e.target.value;
-              setNotice('');
-              setSheet(s => ({ ...s, [key]: s[key].map((old, j) => i === j ? value : old) }));
-            }} />
-          <button type="button" disabled={!enabled} aria-label={action + ' ' + (item || 'item') + ' — row ' + (i + 1)}
-            style={{ ...button, opacity: enabled ? 1 : .4, cursor: enabled ? 'pointer' : 'default' }}
+        const stack = readStack(item ?? '');
+        const update = (name, quantity) => {
+          const value = name && quantity > 1 ? quantity + ' × ' + name : name;
+          setNotice('');
+          setSheet(s => ({ ...s, [key]: s[key].map((old, j) => i === j ? value : old) }));
+        };
+        return <div key={i} style={{ marginBottom: 8 }}>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <input aria-label={title + ' ' + (i + 1)} style={field} value={stack.name}
+              onChange={e => update(e.target.value, stack.quantity)} />
+            {enabled && <input key={item} type="number" min={1} max={999999} aria-label={title + ' quantity ' + (i + 1)}
+              style={{ ...field, width: 78, flexShrink: 0 }} defaultValue={stack.quantity}
+              onBlur={e => {
+                if (e.target.value && e.target.validity.valid) update(stack.name, e.target.valueAsNumber);
+                else e.target.value = String(stack.quantity);
+              }} />}
+          </div>
+          {enabled && <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', marginTop: 4 }}>
+          <button type="button" style={button} onClick={() => setSelection({ bag: key, slot: i, raw: item })}>Offer</button>
+          <button type="button" aria-label={action + ' ' + item + ' — row ' + (i + 1)} style={button}
             onClick={() => {
               setSheet(s => moveItem(s, key, i));
               setNotice('Moved “' + item + '” to ' + destination + '.');
             }}>{action}</button>
+          </div>}
         </div>;
       })}
       {rows.every(value => typeof value === 'string' && value.trim()) &&
@@ -64,6 +78,10 @@ export default function InventoryPage({ sheet, setSheet, card }) {
     </div>
     <div style={card}>
       <Divider>Possessions</Divider>
+      <PendingSent charId={charId} />
+      {selection && <SendOffer selection={selection} charId={charId} close={() => setSelection(null)}
+        sent={() => { setSelection(null); setNotice('Offer sent. Waiting for the recipient.'); }} />}
+      <p style={{ color: G.goldDim, fontSize: 13 }}>Set quantity beside the item. Offer sends a request to another campaign character.</p>
       <div style={grid}>
         {list('gearCarried', 'Gear (Carried)', 'Store', 'Equipment (Owned)')}
         {list('equipmentOwned', 'Equipment (Owned)', 'Carry', 'Gear (Carried)')}

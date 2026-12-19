@@ -2,7 +2,7 @@ import InventoryPage from '../InventoryPage.jsx';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { Track, DamageTrack, Dots, Divider, Field, SkillRow, FreeRow, Lines, TArea, SphereBlock, Toast } from '../../components/SharedUI.jsx';
-import { loadAll, normalizeCharacterRecord } from '../../utils/storage.js';
+import { loadAll, normalizeCharacterRecord, subscribe } from '../../utils/storage.js';
 import { saveCharacterEdits } from '../../utils/rosterEdits.js';
 import { mergeSheet } from './defaultSheet.js';
 import { exportToPDF } from '../../utils/pdfExport.js';
@@ -29,6 +29,18 @@ export default function CharacterSheet({ charId, onBack, onEditionSettings }) {
     setSheet(savedSheet.current);
     return () => clearTimeout(statusTimer.current);
   }, [charId]);
+
+  // Apply a completed trade to a clean open editor. A dirty draft retains
+  // its original source so the usual conflict check protects local edits.
+  useEffect(() => subscribe(roster => {
+    const row = roster[charId];
+    if (sheet !== savedSheet.current || !row?.sheet?.inventoryRevision ||
+        row.sheet.inventoryRevision === source.current?.sheet?.inventoryRevision) return;
+    source.current = row;
+    savedSheet.current = mergeSheet(row.sheet);
+    setSheet(savedSheet.current);
+    setSaveError('');
+  }), [charId, sheet]);
 
   const flushToStorage = useCallback(() => {
     clearTimeout(saveTimer.current);
@@ -315,7 +327,7 @@ export default function CharacterSheet({ charId, onBack, onEditionSettings }) {
   );
 
   // ── Sheet III ──
-  const Page3 = <InventoryPage key={charId} sheet={sheet} setSheet={setSheet} card={card} />;
+  const Page3 = <InventoryPage charId={charId} key={charId} sheet={sheet} setSheet={setSheet} card={card} />;
 
   return (
     <div style={{ minHeight: '100%', background: G.bg, backgroundImage: 'radial-gradient(ellipse at 15% 10%,#1a1208 0%,transparent 55%)', overflowY: 'auto' }}>

@@ -12,3 +12,9 @@ export function moveItem(sheet, from, index) {
   source[index] = '';
   return { ...sheet, [from]: source, [to]: target };
 }
+
+// Keep legacy single-item strings readable. Only a leading "N × " denotes a stack.
+export function readStack(raw) {
+  const match = /^([1-9][0-9]{0,5}) × (.+)$/s.exec(raw);
+  return match ? { quantity: Number(match[1]), name: match[2] } : { quantity: 1, name: raw };
+}
