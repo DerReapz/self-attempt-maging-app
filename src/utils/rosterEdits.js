@@ -15,6 +15,6 @@ export function saveCharacterEdits(id, original, sheet) {
     throw new Error('The character changed or was removed elsewhere. Copy your edits before leaving.');
   }
   const updated = { ...record, sheet, updatedAt: Date.now() };
-  saveAll({ ...roster, [id]: updated });
+  saveAll({ ...roster, [id]: updated }, { id, previous: record });
   return updated;
 }

@@ -119,3 +119,16 @@ test('backup and restore report unreadable storage without replacing the roster'
   assert.match(vault.getVaultLastError(), /Realtime/);
   assert.equal(localStorage.getItem('mage_chars'), '{bad');
 });
+
+test('pull requeues a newer offline edit even if the cloud has the same character ID', async t => {
+  const { vault, table, setCloud, flush, writes } = await fixture(t);
+  table.upsert = row => { writes.push(row); return { error: null }; };
+  setCloud({ char_id: 'id', sheet: record('Cloud').sheet, client_updated_at: new Date(10).toISOString() });
+  localStorage.setItem('mage_chars', JSON.stringify({ id: record('Offline', 50) }));
+  await vault.pullVaultNow();
+  assert.equal(vault.getVaultStatus(), 'pending');
+  await flush();
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].sheet.identity.name, 'Offline');
+  assert.equal(vault.getVaultStatus(), 'idle');
+});

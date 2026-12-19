@@ -1,3 +1,4 @@
+import { restoreRecords as mergeBackup } from '../utils/restore.js';
 import { useEffect, useState, useRef } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { Toast } from '../components/SharedUI.jsx';
@@ -5,16 +6,20 @@ import CloudVaultModal from '../components/CloudVaultModal.jsx';
 import { loadAll, readRosterForUpdate, saveAll, newId, normalizeCharacterRecord, exportCharsToJson, parseCharacterBackup, subscribe } from '../utils/storage.js';
 import { exportCharAsPDF } from '../utils/pdfExport.js';
 import { exportAllAsPDFZip, importFromPDFZip } from '../utils/backup.js';
-import { pushAllVault, subscribeVaultStatus } from '../lib/vault.js';
-import { getUser } from '../lib/dmSync.js';
+import { getKnownVaultIds, pushAllVault, subscribeVaultStatus } from '../lib/vault.js';
+import { getUser, subscribeSyncIssue } from '../lib/dmSync.js';
 import { UNCONFIRMED_EDITION_ID, resolveEditionId } from '../utils/editionMetadata.js';
 import { inspectPdf } from '../utils/pdfInspection.js';
 import { mapImportedCharacterPayload } from '../editions/registry.js';
+
+const restoreRecords = records => mergeBackup(records, undefined, getKnownVaultIds());
 
 export default function CharacterList({ onOpen, onStartCreate, importActionRef, onPreviewPdf }) {
   const G = useTheme();
   const card = { background: G.card, border: `1px solid ${G.border}`, borderRadius: 3, padding: '12px 14px', marginBottom: 12 };
   const btnS = (extra = {}) => ({ fontFamily: 'Cinzel,serif', fontSize: 11, letterSpacing: '.15em', border: `1px solid ${G.gold}`, borderRadius: 3, background: 'transparent', color: G.gold, padding: '9px 18px', cursor: 'pointer', ...extra });
+  const [syncIssue, setSyncIssue] = useState('');
+  useEffect(() => subscribeSyncIssue(setSyncIssue), []);
   const [chars,       setChars]       = useState(loadAll);
   const [toast,       setToast]       = useState('');
   const [busy,        setBusy]        = useState(false);
@@ -29,7 +34,7 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
     // When the auto-pull on sign-in finishes, surface a toast so the user
     // knows the cloud round-trip happened (or failed visibly).
     if (lastStatusRef.current === 'pulling' && s === 'idle') {
-      toast2('Cloud sync up to date ✓', 2500);
+      toast2('Cloud check complete ✓', 2500);
     } else if (lastStatusRef.current === 'pulling' && s === 'error') {
       toast2('Cloud pull failed — open Settings → DM Sync for details', 5000);
     }
@@ -89,16 +94,12 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
         const imported = mapEditionImport(payload, 'mage-data-pdf-payload');
         const record = normalizeCharacterRecord(imported, imported?.id || newId());
         if (!record?.sheet) throw new Error('The PDF did not contain a valid character sheet.');
-        const id = record.id;
-        const updated = { ...readRosterForUpdate(), [id]: { ...record, updatedAt: Date.now() } };
-        saveAll(updated);
-        setChars(updated);
+        if (!restoreRecords([record])) return;
         toast2(`Restored "${record.sheet?.identity?.name || 'Unnamed Mage'}" from PDF ✓`);
 
       } else if (name.endsWith('.zip')) {
         const { chars: importedChars, skipped } = await importFromPDFZip(file);
-        const all = readRosterForUpdate();
-        let restored = 0;
+        const records = [];
         let invalid = 0;
         for (const payload of importedChars) {
           let record;
@@ -113,12 +114,11 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
             invalid += 1;
             continue;
           }
-          all[record.id] = { ...record, updatedAt: Date.now() };
-          restored += 1;
+          records.push(record);
         }
+        const restored = records.length;
         if (!restored) throw new Error('No valid character sheets could be restored from this ZIP.');
-        saveAll(all);
-        setChars(all);
+        if (!restoreRecords(records)) return;
         const skippedCount = skipped.length + invalid;
         const skipNote = skippedCount ? ` (${skippedCount} skipped)` : '';
         toast2(`Restored ${restored} character${restored !== 1 ? 's' : ''} from ZIP${skipNote} ✓`, 4000);
@@ -130,14 +130,9 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
           const character = mapEditionImport(payload, 'app-json-backup-record');
           const record = normalizeCharacterRecord(character, id);
           if (!record?.sheet) throw new Error(`Character ${id} does not contain valid sheet data.`);
-          return [id, record];
+          return record;
         });
-        const updated = readRosterForUpdate();
-        for (const [id, record] of mapped) {
-          updated[id] = { ...record, id, updatedAt: Date.now() };
-        }
-        saveAll(updated);
-        setChars(updated);
+        if (!restoreRecords(mapped)) return;
         const count = mapped.length;
         toast2(`Restored ${count} character${count !== 1 ? 's' : ''} from JSON ✓`, 4000);
       }
@@ -309,6 +304,7 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
       </div>
 
       <div style={{ padding: '0 16px 100px', maxWidth: 620, margin: '0 auto' }}>
+        {syncIssue && <p role="alert" style={{ color: G.red, marginBottom: 10 }}>{syncIssue}</p>}
         {sorted.length === 0 && (
           <div style={{ textAlign: 'center', color: G.goldDim, fontSize: 15, fontStyle: 'italic', marginTop: 40 }}>
             No characters yet. Create your first mage above.

@@ -5,7 +5,7 @@ import { isConfigured } from '../lib/supabase.js';
 import {
   getUser, signOut,
   listMySessions, joinSession, leaveSession,
-  getLinks, setLink, clearLink, pushBoundCharacter,
+  getLinks, setLink, clearLink, pushBoundCharacter, subscribeSyncIssue,
 } from '../lib/dmSync.js';
 import { pullVaultNow, subscribeVaultStatus } from '../lib/vault.js';
 import { loadAll, normalizeCharacterRecord } from '../utils/storage.js';
@@ -45,6 +45,8 @@ export default function DMSyncSection() {
   const [user,      setUser]      = useState(null);
   const [busy,      setBusy]      = useState(false);
   const [err,       setErr]       = useState('');
+  const [syncIssue, setSyncIssue] = useState('');
+  useEffect(() => subscribeSyncIssue(setSyncIssue), []);
   const [sessions,  setSessions]  = useState([]);
   const [links,     setLinks]     = useState(getLinks());
   const [invite,    setInvite]    = useState('');
@@ -136,6 +138,7 @@ export default function DMSyncSection() {
 
       <RecoveryAddress user={user} />
       <VaultStatusCard />
+      {syncIssue && <p role="alert" style={{ color: G.red }}>{syncIssue}</p>}
 
       <Field label="Join a chronicle (invite code)">
         <div style={{ display: 'flex', gap: 8 }}>
@@ -207,7 +210,7 @@ export default function DMSyncSection() {
       )}
 
       <Hint>
-        Once a character is bound, every edit auto-pushes to the DM after a short delay.
+        Edits to the linked character sync after a short delay. When changing characters, use Push Now to confirm the switch.
         Unbind by selecting "None".
       </Hint>
     </Section>
@@ -241,6 +244,7 @@ function VaultStatusCard() {
 
   const label =
     status === 'pulling' ? 'Pulling from cloud…' :
+    status === 'pending' ? 'Local changes waiting for backup…' :
     status === 'pushing' ? 'Pushing changes…' :
     status === 'error'   ? (isMissingTable
                               ? 'Vault table missing — apply migration 005_player_vault.sql'

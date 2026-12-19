@@ -26,7 +26,7 @@ export default function Sheet({ charId, onBack, onEditionSettings }) {
       }
       const prepared = prepareEditionSheet(M20_ID, sheet);
       const next = { ...original, sheet: prepared.sheet, updatedAt: Date.now() };
-      saveAll({ ...roster, [charId]: next });
+      saveAll({ ...roster, [charId]: next }, { id: charId, previous: original });
       setOriginal(next);
       setStatus('Saved');
       setDirty(false);

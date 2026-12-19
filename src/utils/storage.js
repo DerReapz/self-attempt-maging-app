@@ -22,10 +22,10 @@ export const subscribe = (fn) => {
   return () => subscribers.delete(fn);
 };
 
-export const saveAll = (data) => {
+export const saveAll = (data, edit = null) => {
   localStorage.setItem(LS_KEY, JSON.stringify(data));
   for (const fn of subscribers) {
-    try { fn(data); } catch { /* swallow — sync must not break saves */ }
+    try { fn(data, edit); } catch { /* swallow — sync must not break saves */ }
   }
 };
 

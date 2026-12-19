@@ -306,7 +306,7 @@ export default function SpellsRituals() {
             {/* Quick rules banner */}
             <div style={{ background: G.goldFaint, border: `1px solid ${G.border}`, borderRadius: 3, padding: '9px 12px', marginBottom: 12, fontSize: 12, color: G.textDim, lineHeight: 1.65 }}>
               <span style={{ fontFamily: 'Cinzel,serif', fontSize: 9, color: G.gold, letterSpacing: '.12em' }}>CASTING  </span>
-              Roll Arete. Coincidental: diff 5–6 · Vulgar (no witnesses): diff 7 · Vulgar (witnessed): diff 8–9.
+              Second Edition · Roll Arete. Use the highest Sphere rank in the Effect. Base difficulty is rank + 3 for coincidental magick, rank + 4 for vulgar magick without witnesses and rank + 5 with witnesses. At rank 1 these are 4, 5 and 6.
               Extra successes extend duration or potency.
             </div>
 

@@ -27,6 +27,8 @@ let realtimeCh       = null;
 let userId           = null;
 let started          = false;
 let applyingRemote   = false;            // suppress push handler during merges
+let knownCloudIds = new Set();
+export const getKnownVaultIds = () => new Set(knownCloudIds);
 let lastCloudLiveIds = new Set();        // best-effort view of live cloud ids
 
 const status     = { current: 'offline', lastError: '', cloudCount: null, hiddenCount: 0 };
@@ -143,6 +145,7 @@ async function pushBatch(uid, label) {
       if (error) throw error;
       if (uid !== userId) return cancelled;
       if (pending.get(id) === ch) pending.delete(id);
+      knownCloudIds.add(id);
       lastCloudLiveIds.add(id);
       pushed++;
     } catch (e) {
@@ -154,12 +157,13 @@ async function pushBatch(uid, label) {
   }
   if (uid !== userId) return cancelled;
   const error = failed ? `${pushed} saved, ${failed} failed: ${firstError}` : null;
-  setStatus(error ? 'error' : 'idle', error ? `${label}: ${error}` : '');
+  setStatus(error ? 'error' : pending.size ? 'pending' : 'idle', error ? `${label}: ${error}` : '');
   const cloudTotal = await fetchCloudCount();
   return { pushed, cloudTotal, error };
 }
 
 function scheduleFlush() {
+  setStatus('pending');
   clearTimeout(pushTimer);
   pushTimer = setTimeout(() => {
     if (pending.size) queuePush('Push');
@@ -222,6 +226,7 @@ function mergeRowInto(next, row, { force = false } = {}) {
 //                     previously-deleted characters come back and stay.
 export async function pullVaultNow({ force = false, ignoreGraveyard = false } = {}) {
   if (!userId) return { added: 0, updated: 0, deleted: 0, total: 0, skipped: 0, error: 'Not signed in' };
+  const uid = userId;
   setStatus('pulling');
   try {
     const { data, error } = await supabase
@@ -230,6 +235,7 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } = 
       .eq('player_id', userId);
     if (error) throw error;
 
+    if (uid !== userId) throw new Error('Account changed during restore');
     if (!Array.isArray(data)) throw new Error('No vault data received');
     const before = readRosterForUpdate();
     let graveyard = loadGraveyard();
@@ -242,6 +248,7 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } = 
 
     const next   = { ...before };
     const cloudLiveIds = new Set();
+    const newerLocal = new Set();
     const resurrect    = [];              // tombstoned ids being brought back
     let added = 0, updated = 0, deleted = 0, totalLive = 0, skipped = 0;
 
@@ -255,6 +262,10 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } = 
       if (!explicit && graveyard.has(row.char_id)) { skipped++; continue; }
 
       const hadLocal  = !!next[row.char_id];
+      const cloudTime = Date.parse(row.client_updated_at);
+      if (!force && hadLocal && Number.isFinite(cloudTime) && next[row.char_id].updatedAt > cloudTime) {
+        newerLocal.add(row.char_id);
+      }
       const localJson = hadLocal ? JSON.stringify(next[row.char_id]) : null;
       // Merge as live, dropping the deleted flag so resurrection works.
       mergeRowInto(next, isTomb ? { ...row, deleted_at: null } : row, { force });
@@ -281,6 +292,7 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } = 
     if (explicit) saveGraveyard(graveyard);
     snapshot = next;
     lastCloudLiveIds = cloudLiveIds;
+    knownCloudIds = new Set(data.map(row => row.char_id));
 
     // Prune graveyard ids that no longer exist in the cloud (tidy up).
     if (!explicit && graveyard.size) {
@@ -296,23 +308,23 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } = 
       if (next[id]) pending.set(id, next[id]);
     }
 
-    // Auto-back-up any local-only characters not yet in the cloud (skip in
-    // force mode, where local has been made to mirror the cloud).
+    // A local edit made while signed out also needs to reach an existing
+    // older cloud row. Do not echo equal or newer incoming versions.
     if (!force) {
       for (const [id, ch] of Object.entries(next)) {
-        if (!cloudLiveIds.has(id)) pending.set(id, ch);
+        if (!cloudLiveIds.has(id) || newerLocal.has(id)) pending.set(id, ch);
       }
     }
     if (pending.size) scheduleFlush();
 
     setCloudCount(totalLive);
     recomputeHidden();
-    setStatus('idle');
+    if (!pending.size) setStatus('idle');
     return { added, updated, deleted, total: totalLive, skipped, error: null };
   } catch (e) {
     const msg = e?.message || String(e);
     console.warn('[vault] pull failed', msg);
-    setStatus('error', `Pull: ${msg}`);
+    if (uid === userId) setStatus('error', `Pull: ${msg}`);
     return { added: 0, updated: 0, deleted: 0, total: 0, skipped: 0, error: msg };
   }
 }
@@ -383,6 +395,7 @@ export async function restoreOneFromCloud(charId) {
     const g = loadGraveyard();
     if (g.delete(charId)) saveGraveyard(g);
 
+    knownCloudIds.add(charId);
     lastCloudLiveIds.add(charId);
     if (data.deleted_at) { pending.set(charId, next[charId]); scheduleFlush(); }
 
@@ -405,6 +418,7 @@ export async function deleteFromCloud(charId) {
       .eq('player_id', userId)
       .eq('char_id', charId);
     if (error) throw error;
+    knownCloudIds.delete(charId);
     lastCloudLiveIds.delete(charId);
     pending.delete(charId);   // don't immediately re-upload it from a queued edit
     recomputeHidden();
@@ -418,6 +432,7 @@ export async function deleteFromCloud(charId) {
 function applyRemoteRow(row) {
   if (!row) return;
   if (row.deleted_at) return;                 // ignore tombstones; cloud is a backup
+  knownCloudIds.add(row.char_id);
   if (loadGraveyard().has(row.char_id)) return; // deleted here — don't resurrect
 
   const next = readRosterForUpdate();
@@ -454,6 +469,8 @@ function unsubscribeRealtime() {
 }
 
 async function onSignedIn(uid) {
+  if (userId === uid) return;
+  if (userId) onSignedOut();
   userId = uid;
   snapshot = loadAll();
   subscribeRealtime(uid);
@@ -465,6 +482,7 @@ function onSignedOut() {
   unsubscribeRealtime();
   setCloudCount(null);
   setHiddenCount(0);
+  knownCloudIds.clear();
   lastCloudLiveIds = new Set();
   pending.clear();
   clearTimeout(pushTimer);
@@ -479,12 +497,21 @@ export async function startVaultAutoSync() {
   subscribe(onLocalChange);
   snapshot = loadAll();
 
+  // Return immediately from the Auth callback so requests can acquire
+  // the session lock. Ignore work superseded by a later account change.
+  let generation = 0;
   supabase.auth.onAuthStateChange((evt, session) => {
-    if (evt === 'SIGNED_IN' && session?.user) onSignedIn(session.user.id);
-    else if (evt === 'SIGNED_OUT')            onSignedOut();
+    if (evt === 'SIGNED_IN' && session?.user) {
+      const ticket = ++generation;
+      setTimeout(() => { if (ticket === generation) onSignedIn(session.user.id); }, 0);
+    } else if (evt === 'SIGNED_OUT') {
+      generation++;
+      onSignedOut();
+    }
   });
 
   const { data } = await supabase.auth.getUser();
+  if (generation) return;
   if (data?.user) await onSignedIn(data.user.id);
   else            setStatus('unauth');
 }
