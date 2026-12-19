@@ -1,6 +1,8 @@
+import { canEditLegacy } from './canEditLegacy.js';
 import { jsPDF } from 'jspdf';
+import { normalizeCharacterRecord } from './storage.js';
 
-// ── HTML renderer (used for browser window.print path) ──────────────────────
+// ── Legacy HTML renderer (retained for a future print-only export path) ────
 function boolTrack(arr) {
   return arr.map((v) => (v ? '●' : '○')).join(' ');
 }
@@ -142,12 +144,14 @@ function buildPDFDoc(ch) {
   try {
     doc.setProperties({
       title:    `Mage: The Ascension — ${id.name || 'Character Sheet'}`,
-      subject:  'Mage: The Ascension 2nd Edition Character Sheet',
+      subject:  'Mage: The Ascension Character Sheet',
       author:   'Mage Companion App',
       keywords: 'MAGE_DATA:' + chToBase64(ch),
       creator:  'Mage Companion',
     });
-  } catch { /* non-critical */ }
+  } catch (error) {
+    throw new Error('Unable to embed character backup.', { cause: error });
+  }
 
   const colW = (PAGE_W - 2*M - 16) / 3;
   let y = M;
@@ -184,6 +188,34 @@ function buildPDFDoc(ch) {
   doc.setDrawColor(201, 168, 76); doc.setLineWidth(0.8);
   doc.line(M, y, PAGE_W - M, y);
   y += 10;
+
+  if (!canEditLegacy(ch)) {
+    title(ch.editionId || 'Read-only data');
+    const write = (value, path) => {
+      if (value && typeof value === 'object') {
+        for (const [k, child] of Object.entries(value)) write(child, [...path, k]);
+        return;
+      }
+      if (value === '' || value == null) return;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(40, 32, 16);
+      const lines = doc.splitTextToSize(path.join(' / ') + ': ' + String(value), PAGE_W - 2*M - 4);
+      for (const line of lines) {
+        ensure(14);
+        doc.text(line, M, y + 9);
+        y += 13;
+      }
+    };
+    for (const [key, value] of Object.entries(s)) {
+      if (value && typeof value === 'object') {
+        ensure(34);
+        title(key);
+        for (const [part, child] of Object.entries(value)) write(child, [part]);
+      } else write(value, [key]);
+    }
+    return doc;
+  }
 
   // Identity meta (2 columns)
   doc.setFontSize(8.5);
@@ -349,31 +381,35 @@ async function detectNative() {
 }
 
 // Returns raw PDF bytes (Uint8Array) without any side effects.
-export function buildPDFBytes(ch) {
-  return buildPDFDoc(ch).output('uint8array');
+export function buildPDFBytes(character) {
+  const ch = normalizeCharacterRecord(character, character?.id);
+  if (!ch?.sheet) throw new Error('Cannot export a character without valid sheet data.');
+  return new Uint8Array(buildPDFDoc(ch).output('arraybuffer'));
 }
 
 // Download a single character as a PDF file in the browser.
-export async function exportCharAsPDF(ch) {
-  const safeName = (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_\- ]/gi, '_');
+export async function exportCharAsPDF(character) {
+  const ch = normalizeCharacterRecord(character, character?.id);
+  if (!ch?.sheet) throw new Error('Cannot export a character without valid sheet data.');
+  const safeName = (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_ -]/gi, '_');
   const isNative = await detectNative();
 
   if (isNative) {
     return exportToPDF(ch);
   }
 
+  // Use the same metadata-bearing PDF generator in the browser and on Android.
+  // The print-dialog route cannot reliably preserve the MAGE_DATA restore payload.
   const blob = new Blob([buildPDFDoc(ch).output('arraybuffer')], { type: 'application/pdf' });
   const filename = `${safeName}.pdf`;
 
-  // Try the user's chosen folder first (File System Access API)
   try {
     const { saveToDirHandle } = await import('./backupLocation.js');
     if (await saveToDirHandle(filename, blob)) return { method: 'pdf-dir-write' };
   } catch { /* fall through to download */ }
 
-  // Fall back to browser download
   const url = URL.createObjectURL(blob);
-  const a   = Object.assign(document.createElement('a'), { href: url, download: filename });
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -382,7 +418,9 @@ export async function exportCharAsPDF(ch) {
 }
 
 // ── Public entry point ─────────────────────────────────────────────────────
-export async function exportToPDF(ch) {
+export async function exportToPDF(character) {
+  const ch = normalizeCharacterRecord(character, character?.id);
+  if (!ch?.sheet) throw new Error('Cannot export a character without valid sheet data.');
   const safeName = (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_\- ]/gi, '_');
   const isNative = await detectNative();
 
@@ -415,50 +453,7 @@ export async function exportToPDF(ch) {
     return { method: 'native-pdf', uri };
   }
 
-  // Web/PWA: render rich HTML in a hidden iframe and trigger print dialog
-  // (every browser's print dialog includes "Save as PDF")
-  const html = buildCharacterHTML(ch);
-  return new Promise((resolve, reject) => {
-    const iframe = document.createElement('iframe');
-    iframe.setAttribute('aria-hidden', 'true');
-    iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
-
-    let settled = false;
-    const cleanup = () => { try { document.body.removeChild(iframe); } catch {} };
-    const fail = (err) => { if (settled) return; settled = true; cleanup(); reject(err); };
-    const succeed = () => { if (settled) return; settled = true; setTimeout(cleanup, 1500); resolve({ method: 'print-dialog' }); };
-
-    iframe.onload = () => {
-      try {
-        const w = iframe.contentWindow;
-        // Give the iframe a moment to apply styles before triggering print
-        setTimeout(() => {
-          try { w.focus(); w.print(); succeed(); }
-          catch (e) { fail(e); }
-        }, 80);
-      } catch (e) { fail(e); }
-    };
-    iframe.onerror = (e) => fail(e);
-
-    try {
-      iframe.srcdoc = html;
-      document.body.appendChild(iframe);
-    } catch (e) {
-      // Older browsers without srcdoc: fall back to document.write
-      try {
-        document.body.appendChild(iframe);
-        const d = iframe.contentDocument;
-        d.open(); d.write(html); d.close();
-        setTimeout(() => {
-          try { iframe.contentWindow.focus(); iframe.contentWindow.print(); succeed(); }
-          catch (err) { fail(err); }
-        }, 120);
-      } catch (err) { fail(err); }
-    }
-
-    // Hard timeout safety net (in case onload never fires)
-    setTimeout(() => {
-      if (!settled) fail(new Error('Print dialog timed out'));
-    }, 8000);
-  });
+  // Browser/PWA exports must use the metadata-bearing PDF path as well,
+  // otherwise the app cannot restore its own exported PDF.
+  return exportCharAsPDF(ch);
 }

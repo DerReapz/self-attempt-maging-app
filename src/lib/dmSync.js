@@ -1,3 +1,4 @@
+import { publishEdit } from './sessionWrites.js';
 // DM sync — opt-in cloud push of character sheets to a Supabase backend.
 //
 // Storage layout (all in localStorage):
@@ -6,8 +7,9 @@
 //
 // Hook into the existing save path via storage.subscribe().
 
-import { supabase, ensureProfile, isConfigured } from './supabase.js';
+import { supabase, isConfigured } from './supabase.js';
 import { loadAll, subscribe } from '../utils/storage.js';
+import { upsertCharacter, buildSessionCharacterRow } from './characterSyncPayloads.js';
 
 const LINKS_KEY = 'mage_session_links';
 
@@ -43,21 +45,9 @@ export async function getUser() {
   return data?.user || null;
 }
 
-export async function signIn(email, password) {
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) throw error;
-  await ensureProfile();
-}
-
-export async function signUp(email, password, handle) {
-  const { error } = await supabase.auth.signUp({ email, password });
-  if (error) throw error;
-  const { data: { session } } = await supabase.auth.getSession();
-  if (session) await ensureProfile(handle);
-}
-
 export async function signOut() {
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
+  if (error) throw error;
 }
 
 // ── Session management ────────────────────────────────────────────────────
@@ -88,27 +78,32 @@ export async function joinSession(code) {
 export async function leaveSession(sessionId) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not signed in');
-  const { error } = await supabase
+  // Remove the shared DM-visible copy before leaving the session. The
+  // player's local character and private vault backup remain untouched.
+  const { error: characterError } = await supabase
+    .from('characters')
+    .delete()
+    .eq('session_id', sessionId)
+    .eq('player_id', user.id);
+  if (characterError) throw characterError;
+
+  const { error: membershipError } = await supabase
     .from('session_members')
     .delete()
     .eq('session_id', sessionId)
     .eq('player_id', user.id);
-  if (error) throw error;
+  if (membershipError) throw membershipError;
   clearLink(sessionId);
 }
 
 // ── Pushing a character ───────────────────────────────────────────────────
 
-async function pushOne(sessionId, ch) {
+async function pushOne(sessionId, ch, localId) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not signed in');
-  const name = ch?.sheet?.identity?.name || 'Unnamed Mage';
-  const { error } = await supabase
-    .from('characters')
-    .upsert(
-      { session_id: sessionId, player_id: user.id, name, sheet: ch.sheet || {} },
-      { onConflict: 'session_id,player_id' },
-    );
+  const payload = buildSessionCharacterRow(sessionId, user.id, ch, localId);
+  if (!payload) throw new Error('Character has no valid sheet data');
+  const { error } = await upsertCharacter(supabase.from('characters'), payload, 'session_id,player_id');
   if (error) throw error;
 }
 
@@ -117,7 +112,9 @@ export async function pushBoundCharacter(sessionId) {
   if (!localId) throw new Error('No character bound to this session');
   const ch = loadAll()[localId];
   if (!ch) throw new Error('Bound character no longer exists');
-  await pushOne(sessionId, ch);
+  if (!window.confirm('Replace your shared character for this chronicle with ' + (ch.sheet?.identity?.name || 'this character') + '? This can replace changes from another device.')) return;
+  await pushOne(sessionId, ch, localId);
+  reportSyncIssue('');
 }
 
 // ── Shared story log ──────────────────────────────────────────────────────
@@ -272,33 +269,60 @@ export function subscribeStoryPages(sessionId, onChange) {
 
 // ── Auto-sync on save ─────────────────────────────────────────────────────
 
-let debounceTimer = null;
-let pendingChars  = null;
+// Only editor saves include an edit descriptor. Vault pulls, imports,
+// creation, deletion and unrelated saves cannot publish a linked sheet.
+const jobs = new Map();
+let activeUser = null;
+let started = false;
+let issue = '';
+const issueListeners = new Set();
 
-function scheduleSync(allChars) {
-  pendingChars = allChars;
-  clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(async () => {
-    const chars = pendingChars;
-    pendingChars = null;
-    debounceTimer = null;
-    if (!isConfigured()) return;
-    const user = await getUser().catch(() => null);
-    if (!user) return;
-    const links = getLinks();
-    const tasks = Object.entries(links)
-      .filter(([, localId]) => chars[localId])
-      .map(([sessionId, localId]) => pushOne(sessionId, chars[localId]).catch((e) => {
-        // eslint-disable-next-line no-console
-        console.warn('[dmSync] push failed', sessionId, e.message);
-      }));
-    await Promise.all(tasks);
-  }, 800);
+export function subscribeSyncIssue(listener) {
+  issueListeners.add(listener);
+  listener(issue);
+  return () => issueListeners.delete(listener);
+}
+function reportSyncIssue(message) {
+  issue = message;
+  for (const listener of issueListeners) listener(message);
 }
 
-let started = false;
+function scheduleSync(chars, edit) {
+  if (!activeUser || !edit?.previous || !chars[edit.id]) return;
+  const uid = activeUser;
+  for (const [sessionId, id] of Object.entries(getLinks())) {
+    if (id !== edit.id) continue;
+    const pending = jobs.get(sessionId);
+    clearTimeout(pending?.timer);
+    const previous = pending?.id === id ? pending.previous : edit.previous;
+    const record = chars[id];
+    const current = () => activeUser === uid && getLink(sessionId) === id &&
+      JSON.stringify(loadAll()[id]) === JSON.stringify(record);
+    const timer = setTimeout(async () => {
+      jobs.delete(sessionId);
+      try {
+        if (!current() || (await getUser())?.id !== uid) return;
+        const payload = buildSessionCharacterRow(sessionId, uid, record, id);
+        if (!payload) throw new Error('Invalid character data');
+        await publishEdit(supabase, payload, previous, current);
+      } catch {
+        if (current()) reportSyncIssue('DM sync paused. Check the shared character with your DM before using Push Now in Settings.');
+      }
+    }, 800);
+    jobs.set(sessionId, { id, previous, timer });
+  }
+}
+
 export function startAutoSync() {
-  if (started) return;
+  if (started || !isConfigured()) return;
   started = true;
   subscribe(scheduleSync);
+  supabase.auth.onAuthStateChange((_event, session) => {
+    const uid = session?.user?.id || null;
+    if (uid === activeUser) return;
+    for (const job of jobs.values()) clearTimeout(job.timer);
+    jobs.clear();
+    activeUser = uid;
+    reportSyncIssue('');
+  });
 }

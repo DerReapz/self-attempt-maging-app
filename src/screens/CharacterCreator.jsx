@@ -981,7 +981,7 @@ function Step6({ wiz, onDone, onCancel }) {
     const sheet = wizardToSheet(wiz);
     const all = loadAll();
     const id = newId();
-    all[id] = sheet;
+    all[id] = { id, sheet, createdAt: Date.now(), updatedAt: Date.now() };
     saveAll(all);
     onDone(id);
   };
