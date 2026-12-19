@@ -1,3 +1,4 @@
+import InventoryPage from '../InventoryPage.jsx';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { Track, DamageTrack, Dots, Divider, Field, SkillRow, FreeRow, Lines, TArea, SphereBlock, Toast } from '../../components/SharedUI.jsx';
@@ -314,33 +315,7 @@ export default function CharacterSheet({ charId, onBack, onEditionSettings }) {
   );
 
   // ── Sheet III ──
-  const Page3 = (
-    <>
-      {/* ── Possessions ── */}
-      <div style={card}>
-        <Divider>Possessions</Divider>
-
-        {/* Gear & Equipment */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
-          <div>
-            <div style={{ fontFamily: 'Cinzel,serif', fontSize: 9, letterSpacing: '.18em', color: G.goldDim, marginBottom: 6 }}>GEAR (CARRIED)</div>
-            <Lines values={sheet.gearCarried} onChange={(v) => upd('gearCarried', v)} />
-          </div>
-          <div>
-            <div style={{ fontFamily: 'Cinzel,serif', fontSize: 9, letterSpacing: '.18em', color: G.goldDim, marginBottom: 6 }}>EQUIPMENT (OWNED)</div>
-            <Lines values={sheet.equipmentOwned} onChange={(v) => upd('equipmentOwned', v)} />
-          </div>
-        </div>
-
-        {/* Vehicles */}
-        <div>
-          <div style={{ fontFamily: 'Cinzel,serif', fontSize: 9, letterSpacing: '.18em', color: G.goldDim, marginBottom: 6 }}>VEHICLES</div>
-          <Lines values={sheet.vehicles} onChange={(v) => upd('vehicles', v)} />
-        </div>
-      </div>
-
-    </>
-  );
+  const Page3 = <InventoryPage key={charId} sheet={sheet} setSheet={setSheet} card={card} />;
 
   return (
     <div style={{ minHeight: '100%', background: G.bg, backgroundImage: 'radial-gradient(ellipse at 15% 10%,#1a1208 0%,transparent 55%)', overflowY: 'auto' }}>
