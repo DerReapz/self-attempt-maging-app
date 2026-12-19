@@ -1,3 +1,4 @@
+import HistoryPage from '../history/HistoryPage.jsx';
 import InventoryPage from '../InventoryPage.jsx';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTheme } from '../../context/ThemeContext.jsx';
@@ -135,9 +136,9 @@ export default function CharacterSheet({ charId, onBack, onEditionSettings }) {
         </div>
       )}
       <div style={{ display: 'flex', borderTop: `1px solid ${G.goldFaint}` }}>
-        {['SHEET I', 'SHEET II', 'SHEET III'].map((t, i) => (
+        {['SHEET I', 'SHEET II', 'SHEET III', 'SHEET IV'].map((t, i) => (
           <button key={i} onClick={() => setTab(i)}
-            style={{ fontFamily: 'Cinzel,serif', fontSize: 10, letterSpacing: '.12em', border: 'none', borderBottom: tab === i ? `2px solid ${G.gold}` : '2px solid transparent', background: 'transparent', color: tab === i ? G.gold : G.goldDim, padding: '10px 16px', cursor: 'pointer' }}>
+            style={{ fontFamily: 'Cinzel,serif', fontSize: 10, letterSpacing: '.12em', border: 'none', borderBottom: tab === i ? `2px solid ${G.gold}` : '2px solid transparent', background: 'transparent', color: tab === i ? G.gold : G.goldDim, padding: '10px 1px', flex: 1, minWidth: 0, cursor: 'pointer' }}>
             {t}
           </button>
         ))}
@@ -333,7 +334,9 @@ export default function CharacterSheet({ charId, onBack, onEditionSettings }) {
     <div style={{ minHeight: '100%', background: G.bg, backgroundImage: 'radial-gradient(ellipse at 15% 10%,#1a1208 0%,transparent 55%)', overflowY: 'auto' }}>
       {TopBar}
       <div style={{ padding: '16px 16px 100px', maxWidth: 980, margin: '0 auto' }}>
-        {tab === 0 ? Page1 : tab === 1 ? Page2 : Page3}
+        {tab === 0 ? Page1 : tab === 1 ? Page2 : tab === 2 ? Page3 : (
+          <HistoryPage key={charId} sheet={sheet} setSheet={setSheet} card={card} />
+        )}
       </div>
       <Toast msg={toast} />
     </div>
