@@ -6,7 +6,7 @@
 //
 // Hook into the existing save path via storage.subscribe().
 
-import { supabase, ensureProfile, isConfigured } from './supabase.js';
+import { supabase, isConfigured } from './supabase.js';
 import { loadAll, subscribe } from '../utils/storage.js';
 import { upsertCharacter, buildSessionCharacterRow } from './characterSyncPayloads.js';
 
@@ -44,21 +44,9 @@ export async function getUser() {
   return data?.user || null;
 }
 
-export async function signIn(email, password) {
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) throw error;
-  await ensureProfile();
-}
-
-export async function signUp(email, password, handle) {
-  const { error } = await supabase.auth.signUp({ email, password });
-  if (error) throw error;
-  const { data: { session } } = await supabase.auth.getSession();
-  if (session) await ensureProfile(handle);
-}
-
 export async function signOut() {
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
+  if (error) throw error;
 }
 
 // ── Session management ────────────────────────────────────────────────────

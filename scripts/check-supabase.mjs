@@ -48,6 +48,11 @@ if (process.argv.includes('--live')) {
   if (!settings?.external) fail('Unexpected Supabase Auth response.');
   console.log('Supabase Auth accepted the app configuration.');
 
+  if (settings.external.email !== true) console.warn('::warning::Supabase email sign-in is disabled.');
+  if (settings.mailer_autoconfirm === false) console.log('Confirm email enabled.');
+  else if (settings.mailer_autoconfirm === true) console.warn('::warning::Confirm email is off. New registrations and address changes are blocked by the apps.');
+  else console.warn('::warning::Could not verify the Confirm email setting.');
+
   // Check the legacy contract independently of the optional migration 012.
   // HEAD + limit=0 requests no row data, even when public reads are allowed.
   const checkColumns = async (table, columns) => {

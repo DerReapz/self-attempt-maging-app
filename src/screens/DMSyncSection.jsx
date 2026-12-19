@@ -1,8 +1,9 @@
+import AccountForm, { RecoveryAddress } from '../components/AccountForm.jsx';
 import { useEffect, useState } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { isConfigured } from '../lib/supabase.js';
 import {
-  getUser, signIn, signUp, signOut,
+  getUser, signOut,
   listMySessions, joinSession, leaveSession,
   getLinks, setLink, clearLink, pushBoundCharacter,
 } from '../lib/dmSync.js';
@@ -43,10 +44,6 @@ export default function DMSyncSection() {
   const configured = isConfigured();
   const [user,      setUser]      = useState(null);
   const [busy,      setBusy]      = useState(false);
-  const [mode,      setMode]      = useState('signin'); // signin | signup
-  const [email,     setEmail]     = useState('');
-  const [password,  setPassword]  = useState('');
-  const [handle,    setHandle]    = useState('');
   const [err,       setErr]       = useState('');
   const [sessions,  setSessions]  = useState([]);
   const [links,     setLinks]     = useState(getLinks());
@@ -80,12 +77,6 @@ export default function DMSyncSection() {
     catch (e) { setErr(e.message || String(e)); }
     finally   { setBusy(false); }
   };
-
-  const submitAuth = () => tryAsync(async () => {
-    if (mode === 'signup') await signUp(email, password, handle);
-    else                   await signIn(email, password);
-    await refreshUser();
-  });
 
   const handleSignOut = () => tryAsync(async () => {
     await signOut();
@@ -123,38 +114,7 @@ export default function DMSyncSection() {
           enter an invite code your DM has shared and pick which local character syncs
           to that chronicle.
         </Hint>
-        <div style={{ display: 'flex', gap: 8, margin: '12px 0' }}>
-          {['signin','signup'].map((m) => {
-            const active = mode === m;
-            return (
-              <button key={m} onClick={() => setMode(m)} style={{
-                flex: 1, fontFamily: 'Cinzel,serif', fontSize: 10, letterSpacing: '.1em',
-                padding: '9px 4px', borderRadius: 2, cursor: 'pointer',
-                border: `1px solid ${active ? G.gold : G.border}`,
-                background: active ? G.goldFaint : 'transparent',
-                color: active ? G.gold : G.muted,
-              }}>
-                {m === 'signin' ? 'Sign In' : 'Create Account'}
-              </button>
-            );
-          })}
-        </div>
-        <Field label="Email">
-          <input style={inputS} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-        </Field>
-        <Field label="Password">
-          <input style={inputS} type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-            autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} />
-        </Field>
-        {mode === 'signup' && (
-          <Field label="Display Handle (optional)">
-            <input style={inputS} type="text" value={handle} onChange={(e) => setHandle(e.target.value)} />
-          </Field>
-        )}
-        {err && <div style={{ color: G.red, fontSize: 12, marginBottom: 8 }}>{err}</div>}
-        <button onClick={submitAuth} disabled={busy || !email || !password} style={btnS(G.gold, { opacity: busy ? 0.5 : 1 })}>
-          {busy ? '…' : (mode === 'signin' ? 'SIGN IN' : 'CREATE ACCOUNT')}
-        </button>
+        <AccountForm onSignedIn={refreshUser} />
       </Section>
     );
   }
@@ -174,6 +134,7 @@ export default function DMSyncSection() {
         }}>Sign out</button>
       </div>
 
+      <RecoveryAddress user={user} />
       <VaultStatusCard />
 
       <Field label="Join a chronicle (invite code)">
