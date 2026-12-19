@@ -66,7 +66,7 @@ export default function EditionSelectionScreen({ onSelect, onCancel, forPdf = fa
                     fontFamily: 'Cinzel,serif', color: G.goldDim,
                     fontSize: 10, letterSpacing: '.08em',
                   }}>
-                    SELECT →
+                    {edition.id === 'mage-ascension-2e' ? 'PRIMARY →' : 'SELECT →'}
                   </span>
                 </div>
                 <div style={{

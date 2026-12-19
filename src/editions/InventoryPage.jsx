@@ -13,7 +13,7 @@ const backgrounds = [
 ];
 const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: 16 };
 
-export default function InventoryPage({ charId, sheet, setSheet, card }) {
+export default function InventoryPage({ charId, sheet, setSheet, card, hideVehicles = false }) {
   const G = useTheme();
   const [selection, setSelection] = useState(null);
   const [notice, setNotice] = useState('');
@@ -93,9 +93,10 @@ export default function InventoryPage({ charId, sheet, setSheet, card }) {
       <Divider>Chantry</Divider>
       <div style={grid}>{note(['chantryLocation', 'Location'])}{note(['chantryDescription', 'Description'])}</div>
     </div>
-    <div style={card}>
+    {!hideVehicles && <div style={card}>
+      {/* Existing vehicle entries stay on the legacy sheet. */}
       <Divider>Vehicles</Divider>
       <Lines values={sheet.vehicles} onChange={vehicles => setSheet(s => ({ ...s, vehicles }))} />
-    </div>
+    </div>}
   </>;
 }

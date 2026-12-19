@@ -313,7 +313,7 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
         {sorted.map((ch) => {
           const s    = ch.sheet;
           const name = s?.identity?.name || 'Unnamed Mage';
-          const trad = ch.editionId === 'mage-ascension-m20' ? 'M20 · ' + (s?.identity?.affiliation || 'Unaffiliated') : s?.identity?.tradition || '—';
+          const trad = ch.editionId === 'mage-ascension-m20' ? 'M20 · ' + (s?.identity?.affiliation || 'Unaffiliated') : (ch.editionId === 'mage-ascension-2e' ? '2E · ' : '') + (s?.identity?.tradition || '—');
           const arete = Array.isArray(s?.arete) ? s.arete.filter(Boolean).length : Number.isSafeInteger(s?.arete) ? s.arete : '—';
           const ts = ch.updatedAt
             ? new Date(ch.updatedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })

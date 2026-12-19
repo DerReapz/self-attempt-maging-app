@@ -1,3 +1,4 @@
+import { secondEdition } from './mage-ascension-2e/profile.js';
 import { m20Profile } from './mage-ascension-m20/profile.js';
 import { isValidEditionId } from '../utils/editionMetadata.js';
 import { isValidSchemaVersion } from '../utils/schemaVersion.js';
@@ -240,6 +241,7 @@ export function mapImportedCharacterPayload(editionId, sourceType, payload) {
   };
 }
 
+registerEdition(secondEdition);
 registerEdition(MAGE_ASCENSION_UNCONFIRMED_EDITION);
 registerEdition(m20Profile);
 

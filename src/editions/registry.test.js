@@ -20,7 +20,7 @@ import {
 } from './registry.js';
 import { MAGE_ASCENSION_UNCONFIRMED_EDITION } from './mageAscensionUnconfirmed.js';
 
-test('registry starts with the current app sheet under an explicitly unconfirmed edition ID', () => {
+test('registry leads with 2e while keeping the legacy profile unconfirmed', () => {
   const edition = getEdition(UNCONFIRMED_EDITION_ID);
   assert.ok(edition);
   assert.equal(edition.id, 'mage-ascension-unconfirmed');
@@ -28,11 +28,11 @@ test('registry starts with the current app sheet under an explicitly unconfirmed
   assert.equal(edition.publishedEdition, null);
   assert.equal(edition.status, 'legacy-current-profile');
   const choices = listEditions();
-  assert.deepEqual(choices.map(({ id }) => id), [UNCONFIRMED_EDITION_ID, 'mage-ascension-m20']);
-  assert.equal(choices[0].name, edition.name);
-  assert.equal(choices[0].description, edition.description);
-  assert.equal(choices[0].publishedEdition, null);
-  assert.equal(choices[0].creationId, edition.creation.id);
+  assert.deepEqual(choices.map(({ id }) => id), ['mage-ascension-2e', UNCONFIRMED_EDITION_ID, 'mage-ascension-m20']);
+  assert.equal(choices[1].name, edition.name);
+  assert.equal(choices[1].description, edition.description);
+  assert.equal(choices[1].publishedEdition, null);
+  assert.equal(choices[1].creationId, edition.creation.id);
 });
 
 test('registry exposes schema, rules, creation flow, renderer and import mapping contracts', () => {

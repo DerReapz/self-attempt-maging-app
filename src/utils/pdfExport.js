@@ -189,9 +189,10 @@ function buildPDFDoc(ch) {
   doc.line(M, y, PAGE_W - M, y);
   y += 10;
 
-  if (ch.editionId === M20_ID) {
-    title('20th Anniversary Edition');
+  if (ch.editionId === M20_ID || ch.editionId === 'mage-ascension-2e') {
+    title(ch.editionId === M20_ID ? '20th Anniversary Edition' : '2nd Edition');
     const write = (value, path) => {
+      if (path.at(-1) === 'sketch' && typeof value === 'string' && value.startsWith('data:image')) return;
       if (value && typeof value === 'object') {
         for (const [k, child] of Object.entries(value)) write(child, [...path, k]);
         return;
