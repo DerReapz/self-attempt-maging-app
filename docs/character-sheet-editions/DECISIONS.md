@@ -241,3 +241,7 @@ Use the current rating for XP prices. Apply the Talisman premium to both allocat
 ## 7.5.4 · Combat · 20 December 2026
 
 Preserve the campaign’s temporary and permanent marks. Store wound type separately and show A for aggravated and N for natural-only injuries. Use an optional combat object on the v1 sheet and the existing guarded character save. Never apply a player's attack to another character automatically. The [combat audit](SECOND-EDITION-COMBAT.md) describes the rules and limits.
+
+## 7.5.5 · Oracle and Cassandra · 20 December 2026
+
+Keep the campaign advisors on Second Edition. Make character sharing optional, show the projected fields and isolate consultations when switching mages. Use local rank and casting data for checks. Treat generated advice as a proposal. [Scope and limits](SECOND-EDITION-ADVISORS.md).

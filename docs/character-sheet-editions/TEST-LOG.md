@@ -428,3 +428,9 @@ Documentation only. Checked that the OCR task follows all four existing M20 task
 - Audited WW4300 combat and injury charts and detailed rules. See [coverage and table decisions](SECOND-EDITION-COMBAT.md).
 - All 178 player tests and 3 cross-app checks passed locally. Includes deterministic rolls, firearm and crossbow differences, Do, armour, stunning, death, healing costs and limits, old marks, correction and malformed state. JSON and embedded PDF backups round-tripped a 2E character with XP and combat data.
 - Vite built with test settings and the existing chunk-size warning. Chromium at 375 and 1280 px exercised custom weapons, damage, undo, reopening, vulgar healing and cost, initiative, turn changes, Sheet I and natural recovery. Blank and guided XP flows and a simulated DM view also passed. Live sync, Android and multiplayer sessions remain untested.
+
+## Phase 7.5.5 · 20 December 2026
+
+- 183 player tests and 3 cross-app checks passed locally. New tests exercise both prompt paths, all 45 ranks, the sharing projection, permanent Willpower cap, malformed replies, rank limits and damage types.
+- Vite built with test settings and the existing chunk-size warning. Local Chromium at 375 and 1280 px tested Oracle and Cassandra with a mocked API, a mixed roster, insufficient ranks, literal markup, character switching, denied clipboard access and unchanged roster data. Combat smoke tests passed at both widths.
+- No real AI requests, provider credentials, live Supabase writes or Android tests. Provider availability and generated advice quality remain unverified.
