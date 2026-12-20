@@ -1,19 +1,24 @@
 # Character Sheet Editions — Current Status
 
-## Current checkpoint
+## Current checkpoint · 20 December 2026
 
-- **7.2 complete** — [Second Edition core source audit](SECOND-EDITION-RULES.md)
-- **Next task** — 7.3, compare the current app and M20 against Second Edition.
-- Working branch `gpt-fork` · base branch `main`
-- Second Edition implementation has not started. Android, offline use, representative third-party sheets, cross-client compatibility and staging sync remain outstanding.
+**7.5.1 complete on gpt-fork.** The [Sphere audit](SECOND-EDITION-SPHERES.md) compares all 45 ranks with the supplied WW4300 scan. The shared Spheres tab now shows the campaign’s Second Edition reference with printed page numbers. The [core rules audit](SECOND-EDITION-RULES.md) remains the baseline for the other mechanics.
+
+| Area | Verified progress | Remaining work |
+| --- | --- | --- |
+| 7.3 comparison | The reference audit documents differences from the previous app. | Complete the broader legacy, 2E and M20 comparison. |
+| 7.4 profile | Player a886273 added mage-ascension-2e v1, guided and blank creation, four sheet pages, backup and import. DM 2a7e003 added a read-only view. | The supplied interactive sheet has 703 mapped controls. Its two illustration buttons need manual handling. |
+| 7.5 rules | The creator implements core pools and basic freebie spending. All nine Sphere cards and the overview were checked in 7.5.1. | Check the starting Do cap of two and the two-point Talisman Background cost. The current creator applies generic costs and limits. Reconcile Prime 1 storage above Avatar (p. 212) with creation and the campaign tracks. Advancement, casting, combat and other references remain open. |
+| 7.6 conversion | 2E appears first for new characters. The unconfirmed v1 → M20 v1 converter remains available. | No converter to or from 2E. Keep existing IDs and originals intact. |
+| 7.7 validation | Local regression, browser and database checks are recorded in the [test log](TEST-LOG.md). Production checks confirmed the 012 columns, inventory objects and 014 support in both relevant functions. | Test offers with two signed-in players, staging sync, old and new clients, offline recovery and Android. No release sign-off. |
 
 ## Next development target
 
-The user confirmed on 2026-12-18 that the campaign uses **Mage: The Ascension Second Edition with all core rules**. The supplied WW4300 scan establishes the primary reference. See the [source conflicts](SECOND-EDITION-RULES.md#conflicts-and-review-decisions) before adopting a creation budget or interpreting Willpower marks.
+**7.5.2 · Spells, rituals and casting.** Compare the app’s rotes with the rank boundaries and conjunctions in the audit. Check witnesses, difficulty, required successes, range, duration, damage and Paradox against printed pp. 162–171 and the Sphere examples. Record any campaign rulings separately. The Spheres tab is a shared reference. It does not enforce casting or change saved characters.
 
-For 7.3, compare the player and DM paths, including persisted fields, creation, advancement, magick, resource tracking, PDF import and sync. Distinguish verified core rules, Storyteller options, campaign adaptations and data that needs preservation. Preserve `mage-ascension-unconfirmed` as the compatibility profile. No automatic relabelling, default change or migration has been made.
+## Historical implementation notes
 
-The 27 original implementation checkpoints and four completed M20 follow-ups remain recorded. M20 remains optional. The unconfirmed v1 → M20 v1 converter was verified locally. Both M20 screenshots were supplied and p. 253 cost corrections implemented. The p. 249 layout audit remains deferred. Older clients must not silently reinterpret or overwrite new-profile records.
+The earlier checkpoints below record the state when written. For current scope and outstanding checks use the table above.
 
 ## Repositories
 - Player application: https://github.com/DerReapz/self-attempt-maging-app

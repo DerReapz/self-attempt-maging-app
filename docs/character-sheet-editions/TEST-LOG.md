@@ -403,3 +403,10 @@ Documentation only. Checked that the OCR task follows all four existing M20 task
 - Run 50391908596 passed 115 player tests, built the web bundle, confirmed the client settings in the compiled JavaScript and reached public Auth settings. The edition metadata HEAD requests returned HTTP 400 for both tables.
 - Tested the refined check locally with 15 synthetic cases including missing settings, both supported client key formats, rejected privileged keys, a mismatched project, missing bundle values, network and API failures, denied table access and a legacy schema. Checked both workflow files as YAML.
 - The live check sends only GET for public Auth settings and HEAD with a zero-row limit for database columns. No sign-in, user data reads, uploads, migrations or production writes. APK assembly and signed-in sync remain separate checks.
+
+## Phase 7.5.1 · 20 December 2026
+
+- Checked WW4300 chapter eight and PDF 312 against the previous player reference at a886273. See the [rank comparison](SECOND-EDITION-SPHERES.md).
+- Node 24 · `node --test` passed 154/154 including 11 new reference checks. `node scripts/check-editions.mjs ../d` passed 3/3 with the DM checkout at 2a7e003.
+- Vite production build passed using test client settings. In local Chromium at 375 × 780 and 1280 × 780, opened all nine cards, expanded all 45 ranks by keyboard, checked descriptions, first examples and printed pages, then verified all 45 overview cells. No browser errors. These checks verify rendering and consistency. The source comparison is manual.
+- Earlier profile work tested blank and guided creation, PDF import, JSON/PDF restore, DM viewing and simulated inventory transfers. Subsequent read-only Supabase checks confirmed Second Edition in inventory_peers and resolve_inventory, authenticated execution and anonymous exclusion. No live trades, Android tests, production writes or deployment during 7.5.1.

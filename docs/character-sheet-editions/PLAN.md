@@ -58,9 +58,11 @@ Mage: The Ascension Second Edition (2nd Edition) and its core rules are the auth
 - [x] 7.1 Record Second Edition as the primary ruleset; revise project priorities and preserve existing profiles.
 - [x] 7.2 Verify the Second Edition core source, character sheet, creation tables, advancement, magick, resources and core systems. [Page references and open questions](SECOND-EDITION-RULES.md) include conflicting passages and the unconfirmed printing number.
 - [ ] 7.3 Audit the existing app and M20 against Second Edition; distinguish core rules, campaign adaptations, schema differences, and compatibility requirements.
-- [ ] 7.4 Implement a distinct Second Edition schema, renderer, creator and edition registry profile with verified PDF mappings. Keep existing IDs unchanged.
+- [x] 7.4 Implement a distinct Second Edition schema, renderer, creator and edition registry profile with verified PDF mappings. Keep existing IDs unchanged.
 - [ ] 7.5 Implement and validate Second Edition core creation, advancement and gameplay rules. Document coverage and unresolved core mechanics; keep optional rules separate.
-- [ ] 7.6 Review and test directional conversion, source preservation and loss consent; introduce Second Edition as preferred new-character choice only after readiness and compatibility checks.
+  - [x] 7.5.1 [Audit all 45 Sphere ranks](SECOND-EDITION-SPHERES.md), update the shared player reference and record source conflicts.
+  - [ ] 7.5.2 Compare spells, rituals and casting with the audited ranks, conjunctions and magick charts.
+- [ ] 7.6 Review and test directional conversion, source preservation and loss consent; verify compatibility of the preferred Second Edition choice before release.
 - [ ] 7.7 Run player/DM regression checks, backups, cross-client compatibility, staging sync and device validation; document any deployment prerequisites. No production rollout without separate approval.
 
 Phase 7 is the active priority. The earlier M20 work is retained as optional edition support; its final layout audit remains open but deferred.

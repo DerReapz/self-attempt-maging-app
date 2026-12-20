@@ -225,3 +225,7 @@ Use the supplied 1995 White Wolf Second Edition core book (WW4300) as the primar
 ## Supabase connection on gpt-fork (2026-12-18)
 
 Use the player repository’s existing client settings in both Actions builds. Reject missing settings and server keys before bundling. Keep local offline builds available. Check Auth separately from the database column checks. A successful public request cannot establish that signed-in writes, realtime or older clients are safe. Leave migration 012 and production data untouched. This is independent of Phase 7.
+
+## 7.5.1 · Shared Sphere reference · 20 December 2026
+
+The campaign uses WW4300. The global Spheres tab is explicitly Second Edition regardless of which character was last opened. Use the detailed chapter eight ranks, cross-check PDF 312 and cite printed pages. Treat examples as suggestions subject to Storyteller rulings. Keep the Life 2 apple example visible alongside the general Life 3 rule. Show rank numbers throughout to resolve conflicting labels in the old UI. Use the creator’s specialty mapping and derive overview cells from the same entries as the cards. This changes reference content only. No new edition mapping, character conversion or database migration is required.
