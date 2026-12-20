@@ -440,3 +440,8 @@ Documentation only. Checked that the OCR task follows all four existing M20 task
 - 189 player tests and 3 cross-app checks passed locally. The new coverage includes v1 direction gates, raw legacy records, M20 wounds, resource and rating limits, duplicate rows, extensions, inventory beyond six slots, unaccepted losses, altered previews and stale originals.
 - Copies round-tripped through app JSON and embedded PDF backups and vault payload mapping. Session payloads used the copy ID. Vite built using test settings with the existing chunk-size warning.
 - Local Chromium exercised legacy → 2E at 375 px and M20 → 2E at 1280 px. Checked cancellation, reset consent, blocked confirmation, source-only data in the report, new editor routing, editable notes, disabled reverse paths and unchanged source records. Synthetic roster only. Live transfers, staging sync and Android remain for 7.7.
+
+## 7.7 planning baseline · 20 December 2026
+
+- Rechecked player 6a7a606 and DM 2a7e003 on gpt-fork. Local Node suites passed 189 player and 12 DM tests. The player edition check against the DM checkout passed 3 additional tests. No failures or skips.
+- [Next checks](RELEASE-VALIDATION.md) start with legacy writer compatibility. No hosted staging, device, live provider or production tests in this baseline.

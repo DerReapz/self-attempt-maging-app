@@ -2,7 +2,7 @@
 
 ## Current checkpoint · 20 December 2026
 
-**7.6 complete on gpt-fork.** [Convert a legacy or M20 character to a separate 2E copy](SECOND-EDITION-CONVERSION.md) from Character edition. [Oracle and Cassandra](SECOND-EDITION-ADVISORS.md) use shared WW4300 guidance and optional character details. Open Combat on a Second Edition sheet to track turns, wounds and recovery. See the [combat audit](SECOND-EDITION-COMBAT.md) for rules and table decisions. The [creation and advancement guide](SECOND-EDITION-ADVANCEMENT.md) covers Do, Talismans, Prime storage, XP awards, single-dot purchases and study discounts. The [casting audit](SECOND-EDITION-CASTING.md) covers 55 rotes, ten combination examples and six rituals. The shared Spells screen includes a single-roll difficulty and Paradox calculator, a damage and duration chart, and extended casting guidance. The [Sphere audit](SECOND-EDITION-SPHERES.md) compares all 45 ranks with the supplied WW4300 scan. The shared Spheres tab now shows the campaign’s Second Edition reference with printed page numbers. The [core rules audit](SECOND-EDITION-RULES.md) remains the baseline for the other mechanics.
+**7.6 complete on gpt-fork. Phase 7.7 planning started.** [Release validation plan](RELEASE-VALIDATION.md) · 204 local checks passed. Shared deployment remains unverified. [Convert a legacy or M20 character to a separate 2E copy](SECOND-EDITION-CONVERSION.md) from Character edition. [Oracle and Cassandra](SECOND-EDITION-ADVISORS.md) use shared WW4300 guidance and optional character details. Open Combat on a Second Edition sheet to track turns, wounds and recovery. See the [combat audit](SECOND-EDITION-COMBAT.md) for rules and table decisions. The [creation and advancement guide](SECOND-EDITION-ADVANCEMENT.md) covers Do, Talismans, Prime storage, XP awards, single-dot purchases and study discounts. The [casting audit](SECOND-EDITION-CASTING.md) covers 55 rotes, ten combination examples and six rituals. The shared Spells screen includes a single-roll difficulty and Paradox calculator, a damage and duration chart, and extended casting guidance. The [Sphere audit](SECOND-EDITION-SPHERES.md) compares all 45 ranks with the supplied WW4300 scan. The shared Spheres tab now shows the campaign’s Second Edition reference with printed page numbers. The [core rules audit](SECOND-EDITION-RULES.md) remains the baseline for the other mechanics.
 
 | Area | Verified progress | Remaining work |
 | --- | --- | --- |
@@ -14,7 +14,7 @@
 
 ## Next development target
 
-**Proposed 7.7 · Release validation.** Exercise old and new clients, DM rendering, backups, offline recovery, staging sync, live provider compatibility, two-player offers and Android. Track unresolved checks before any release decision.
+**7.7.1 · Old and new client compatibility.** Identify installed builds and run the [first test matrix](RELEASE-VALIDATION.md) with synthetic records before shared deployment.
 
 ## Historical implementation notes
 
