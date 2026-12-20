@@ -28,6 +28,46 @@ jobs:
       - run: npm install -g @capacitor/cli@6.2.1
       - run: cap add android
       - run: cap sync android
+      - name: Install Mage launcher icons
+        shell: bash
+        run: |
+          set -euo pipefail
+          icon='native-android/Icon 1024 (export)@2x.webp'
+          if [[ ! -f "$icon" ]]; then
+            echo "::warning::Mage artwork missing, keeping the default launcher icons"
+            exit 0
+          fi
+          if ! command -v convert >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y imagemagick
+          fi
+          res=android/app/src/main/res
+          # Keep the lower title inside circular masks. Adaptive icons show
+          # the central 72 dp of a 108 dp layer, with a 66 dp safe circle.
+          for spec in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            dir="$res/mipmap-${spec%:*}"
+            size=${spec#*:}
+            side=$((size * 94 / 100))
+            layer=$((size * 9 / 4))
+            art=$((layer * 60 / 100))
+            mkdir -p "$dir"
+            convert "$icon" -resize "$side" -gravity center -background '#0b0717' \
+              -extent "${size}x${size}" "$dir/ic_launcher.png"
+            convert "$dir/ic_launcher.png" -alpha set \( +clone -alpha off -fill black -colorize 100 \
+              -fill white -draw "circle $((size/2)),$((size/2)) $((size/2)),0" \) \
+              -compose CopyOpacity -composite "$dir/ic_launcher_round.png"
+            convert "$icon" -resize "$art" -gravity center -background '#0b0717' \
+              -extent "${layer}x${layer}" "$dir/ic_launcher_foreground.png"
+          done
+          adaptive="$res/mipmap-anydpi-v26"
+          mkdir -p "$adaptive"
+          cat > "$adaptive/ic_launcher.xml" <<'XML'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@android:color/black" />
+            <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+          </adaptive-icon>
+          XML
+          cp "$adaptive/ic_launcher.xml" "$adaptive/ic_launcher_round.xml"
       - name: Install WebView crash-recovery MainActivity
         run: |
           MAIN=$(find android/app/src/main/java -name MainActivity.java | head -1)
