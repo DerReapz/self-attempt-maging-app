@@ -1,5 +1,6 @@
+import { currentScope, subscribeScope } from './utils/accountScope.js';
 import InventoryOffers from './editions/InventoryOffers.jsx';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useTheme } from './context/ThemeContext.jsx';
 import { applyTextSize } from './screens/SettingsScreen.jsx';
 import { startAutoBackupScheduler, stopAutoBackupScheduler } from './utils/autoBackup.js';
@@ -81,17 +82,28 @@ function BottomNav({ active, onChange }) {
 }
 
 export default function App() {
-  return <><AppContent /><InventoryOffers /></>;
+  const [activeTab, setActiveTab] = useState('chars');
+  const scope = useSyncExternalStore(subscribeScope, currentScope);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    startAutoSync();
+    startVaultAutoSync().then(() => setReady(true), () => setFailed(true));
+  }, []);
+  if (failed) return <p role="alert">Unable to open the local account. <button onClick={() => location.reload()}>Retry</button></p>;
+  if (!ready) return <p role="status">Opening characters…</p>;
+  return <AccountApp key={scope.revision} activeTab={activeTab} setActiveTab={setActiveTab}/>;
 }
 
-function AppContent() {
+function AccountApp(props) {
+  return <><AppContent {...props}/><InventoryOffers /></>;
+}
+
+function AppContent({activeTab, setActiveTab}) {
   const G = useTheme();
-  const [activeTab,    setActiveTab]    = useState('chars');
 
   useEffect(() => {
     startAutoBackupScheduler();
-    startAutoSync();
-    startVaultAutoSync();
     return () => stopAutoBackupScheduler();
   }, []);
   const [openCharId,   setOpenCharId]   = useState(null);

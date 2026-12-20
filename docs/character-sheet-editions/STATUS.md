@@ -2,7 +2,9 @@
 
 ## Current checkpoint · 20 December 2026
 
-**7.6 complete on gpt-fork. Phase 7.7 planning started.** [Release validation plan](RELEASE-VALIDATION.md) · 204 local checks passed. Shared deployment remains unverified. [Convert a legacy or M20 character to a separate 2E copy](SECOND-EDITION-CONVERSION.md) from Character edition. [Oracle and Cassandra](SECOND-EDITION-ADVISORS.md) use shared WW4300 guidance and optional character details. Open Combat on a Second Edition sheet to track turns, wounds and recovery. See the [combat audit](SECOND-EDITION-COMBAT.md) for rules and table decisions. The [creation and advancement guide](SECOND-EDITION-ADVANCEMENT.md) covers Do, Talismans, Prime storage, XP awards, single-dot purchases and study discounts. The [casting audit](SECOND-EDITION-CASTING.md) covers 55 rotes, ten combination examples and six rituals. The shared Spells screen includes a single-roll difficulty and Paradox calculator, a damage and duration chart, and extended casting guidance. The [Sphere audit](SECOND-EDITION-SPHERES.md) compares all 45 ranks with the supplied WW4300 scan. The shared Spheres tab now shows the campaign’s Second Edition reference with printed page numbers. The [core rules audit](SECOND-EDITION-RULES.md) remains the baseline for the other mechanics.
+**7.7.A–E passed locally with updated clients. 7.7.F passed hosted database checks and synthetic role tests. Unmodified legacy builds still crash on newer editions. Shared deployment remains on hold.** See the [findings and follow-up](PHASE-7.7-RESULTS.md) and [release validation plan](RELEASE-VALIDATION.md). Staging migration 015 blocks direct vault writes. Migration 016 requires revision-aware updates to tagged shared characters. Keep the shared database unchanged until compatible builds are ready and tested in staging.
+
+**7.6 complete on gpt-fork.** [Convert a legacy or M20 character to a separate 2E copy](SECOND-EDITION-CONVERSION.md) from Character edition. [Oracle and Cassandra](SECOND-EDITION-ADVISORS.md) use shared WW4300 guidance and optional character details. Open Combat on a Second Edition sheet to track turns, wounds and recovery. See the [combat audit](SECOND-EDITION-COMBAT.md) for rules and table decisions. The [creation and advancement guide](SECOND-EDITION-ADVANCEMENT.md) covers Do, Talismans, Prime storage, XP awards, single-dot purchases and study discounts. The [casting audit](SECOND-EDITION-CASTING.md) covers 55 rotes, ten combination examples and six rituals. The shared Spells screen includes a single-roll difficulty and Paradox calculator, a damage and duration chart, and extended casting guidance. The [Sphere audit](SECOND-EDITION-SPHERES.md) compares all 45 ranks with the supplied WW4300 scan. The shared Spheres tab now shows the campaign’s Second Edition reference with printed page numbers. The [core rules audit](SECOND-EDITION-RULES.md) remains the baseline for the other mechanics.
 
 | Area | Verified progress | Remaining work |
 | --- | --- | --- |
@@ -14,7 +16,7 @@
 
 ## Next development target
 
-**7.7.1 · Old and new client compatibility.** Identify installed builds and run the [first test matrix](RELEASE-VALIDATION.md) with synthetic records before shared deployment.
+**7.7.F · Hosted staging and installed device checks.** Use mage-staging with verified client builds. Database checks passed. Test two players and a DM, email delivery, recovery, session changes, concurrent inventory acceptance, network interruptions, Realtime, rollback and native Android file recovery. The original main builds remain unsuitable for a shared mixed-edition environment. No production rollout approved.
 
 ## Historical implementation notes
 
@@ -25,7 +27,7 @@ The earlier checkpoints below record the state when written. For current scope a
 - DM application: https://github.com/DerReapz/mage-app-dm-backend
 
 ## Verified local storage contract (current implementation)
-- Storage key: `mage_chars` in `localStorage`.
+- Account rosters use `mage_chars:user:<uid>` in localStorage. Signed-out device data remains in `mage_chars`. Session links follow the same separation.
 - The value is a JSON object keyed by local character ID.
 - Normal editor, vault and DM-sync paths expect a character wrapper similar to:
   ```js

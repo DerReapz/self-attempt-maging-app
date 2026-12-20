@@ -1,3 +1,4 @@
+import { accountKey, currentScope } from '../utils/accountScope.js';
 import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { isConfigured } from '../lib/supabase.js';
@@ -20,7 +21,7 @@ export default function StoryScreen() {
   const G = useTheme();
   const [user,      setUser]      = useState(null);
   const [sessions,  setSessions]  = useState([]);
-  const [sessionId, setSessionId] = useState(localStorage.getItem(LAST_SESSION_KEY) || '');
+  const [sessionId, setSessionId] = useState(localStorage.getItem(accountKey(LAST_SESSION_KEY)) || '');
   const [pages,     setPages]     = useState([]);
   const [activeId,  setActiveId]  = useState(null);
   const [status,    setStatus]    = useState('idle'); // idle | loading | saving | error
@@ -75,6 +76,7 @@ export default function StoryScreen() {
 
   // ── Save plumbing ────────────────────────────────────────────────────
   const doSave = async (job) => {
+    if (job.owner !== currentScope()) return;
     try {
       setStatus('saving');
       await updateStoryPageContent(job.pageId, job.content);
@@ -98,7 +100,7 @@ export default function StoryScreen() {
   };
 
   const scheduleSave = (pageId, content) => {
-    pendingRef.current = { pageId, content };
+    pendingRef.current = { pageId, content, owner: currentScope() };
     dirtyRef.current = true;
     lastEditRef.current = Date.now();
     clearTimeout(saveTimerRef.current);
@@ -112,7 +114,7 @@ export default function StoryScreen() {
   // ── Load + subscribe per session ─────────────────────────────────────
   useEffect(() => {
     if (!sessionId) { setPages([]); setActiveId(null); return; }
-    localStorage.setItem(LAST_SESSION_KEY, sessionId);
+    localStorage.setItem(accountKey(LAST_SESSION_KEY), sessionId);
 
     let cancelled = false;
     setStatus('loading'); setErr(''); pendingRef.current = null; dirtyRef.current = false;

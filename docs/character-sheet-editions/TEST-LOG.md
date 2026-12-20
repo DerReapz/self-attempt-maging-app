@@ -445,3 +445,70 @@ Documentation only. Checked that the OCR task follows all four existing M20 task
 
 - Rechecked player 6a7a606 and DM 2a7e003 on gpt-fork. Local Node suites passed 189 player and 12 DM tests. The player edition check against the DM checkout passed 3 additional tests. No failures or skips.
 - [Next checks](RELEASE-VALIDATION.md) start with legacy writer compatibility. No hosted staging, device, live provider or production tests in this baseline.
+
+## Phase 7.7.A · 20 December 2026 · Local only
+
+- Player 193, DM 12 and shared edition checks 3 passed. The player Vite build succeeded with test settings. New automated coverage includes rapid account changes, late restore and Realtime callbacks, pending uploads, unassigned rosters, same-ID characters, session links and provider settings.
+- Replayed the original sign-out → other account sequence in Chromium for both legacy and 2E characters. The second account displayed no previous character and sent no player-character writes. Tested a guest and two signed-in owners using the same character ID at 375 and 1280 px. Verified the second account’s explicit backup contained only its record, then switched back and reloaded the first roster with the vault unavailable.
+- All 32 selected roster, restore, offline, linkage and related browser checks passed after correcting one fixture reader to follow the current session following login. Simulated account flows and 2E inventory popups passed. All service requests were intercepted. Hosted staging and installed Android remain untested.
+
+## 7.7.B · 20 December 2026 · Local only
+
+- Player 199/199, DM 12/12, cross-app 3/3. Both production builds compiled.
+- In-memory PostgreSQL under simulated Supabase roles applied 015 twice over populated rows. Replayed the main and fork manual backups separately. Direct writes failed, the 16:01 notes survived, and an obsolete token with a future device timestamp failed. Tested duplicate creation, no-op save, stale and cross-owner deletes, valid delete and stale update after deletion.
+- Extended the backend inventory test with vault checks. Acceptance changed revisions and stale inventory was rejected even with a matching vault token. Partial and whole transfers, replay, stale item, cancellation, decline and privacy checks passed.
+- Chromium with mocked network at 375 and 1280 pixels verified visible conflict, rejected backup, reload, explicit restore confirmation and account switching. Unit tests covered delayed autosave, edits during restore, missing migration and successful unrelated writes.
+- Pending hosted staging, real concurrent sessions, quota testing and native devices. No shared database or GitHub changes.
+
+## 7.7.C · 20 December 2026 · Local only
+
+- Player 201/201, DM 12/12 and cross-app 3/3. Both builds compiled. Replaced the obsolete metadata-stripping fallback test with coverage for rejection, confirmation and concurrent changes.
+- Replayed the captured passive main write before and after 016. It reproduced the mismatch before and was blocked after each of four explicit legacy and 2E switches. Verified the complete row and DM interpretation.
+- Applied 016 twice to populated in-memory PostgreSQL. Tested legacy-only insert and repeat write, upgrade, source removal, stale edits, owner isolation, accepted transfer, reconnect and attempted stale replacement. Vault and inventory suites passed.
+- Chromium with simulated network at 375 and 1280 pixels showed no passive publish, named both characters on confirmation and displayed an error for a lost race without retrying after reload.
+- Hosted staging and native devices remain pending. GitHub and production unchanged.
+
+## 7.7.D · 20 December 2026 · Local only
+
+- The unchanged main player showed its error screen on M20 and 2E and issued passive writes. The unchanged DM failed on numeric Arete. Both opened legacy sheets.
+- Local source snapshots under tmp/qa/legacy-player (d508f5a) and tmp/qa/legacy-dm (cb58935) have independent compat/legacy-editions branches. Both source diffs passed git apply --check against the original main77 and od snapshots. No remote branches were created.
+- Player 35/35 and DM 6/6. Both release builds compiled. These suites overlap prior tests and are reported separately.
+- Dcheck.cjs exercised a mixed roster at 375 and 1280 pixels with simulated authentication and database responses. Both updated clients displayed all three profiles. Only the legacy player sheet was uploaded on manual backup and edit. Both foreign sheets were unchanged. The DM opened 2E with XP notes and M20 read-only.
+- Dbackup.mjs compared all three records in both directions between the compatibility player and the fork. JSON and PDF ZIP round trips preserved complete records. Additional embedded-PDF tests cover future versions and Unicode.
+- Local results do not validate deployed clients, live Realtime, Android storage or the upgrade of an installed application. No production changes.
+
+## 7.7.E · Integrated local regression · 20 December 2026
+
+The local player and DM candidates include the A–C changes. The updated legacy player and DM are separate source snapshots d508f5a and cb58935. All four web builds compiled with synthetic configuration. No GitHub or hosted database writes.
+
+| Suite | Result |
+| --- | --- |
+| Player, DM and cross-app | 201, 12 and 3 passed respectively |
+| Legacy compatibility player and DM | 35 and 6 passed respectively |
+| Browser matrix | 77 of 79 on first pass. Tests 47 and 48 passed after targeting the counted Correspondence summary and the Prime filter separately from the Prime card. Rechecked rank 1 difficulty explicitly. |
+| Database upgrade | 26 passed across the migration sequence. The earlier unguarded schema reproduced both captured session overwrite failures. After the guards were applied both writes failed safely and a conditional switch succeeded. |
+| Conversion and recovery | At 375 and 1280 pixels, converted a linked legacy sheet to a 2E copy, imported an older backup with the original ID, and reopened. Three distinct records survived. The link stayed on the original, each inventory matched its own source and no share was published. |
+| Files | Full JSON and PDF ZIP records round-tripped both ways between the fork and compatibility player. Empty and occupied imports, embedded PDF, cancellation and malformed inputs were exercised. |
+| 2E workflows | Blank and guided creation, advancement, combat, healing, legacy and M20 conversion, all 45 Sphere ranks, spells, rituals, casting, DM views and mocked Oracle and Cassandra checks passed. |
+| Authentication | Simulated signup, recovery, blocked attempts and email changes passed on the fork player and DM. Account isolation, unavailable vault and reload passed on both viewport sizes. |
+| Offers | Legacy and 2E character popups in the fork player passed at 375 and 1280 pixels. Later, decline, acceptance, refresh and offering a partial stack without immediate deduction were checked. |
+
+Totals overlap between suites. The local browser uses simulated HTTP responses. In-memory PostgreSQL runs with synthetic Supabase roles and sequential replays, so true concurrent transactions, network delivery, live providers, Android and rollback remain open for 7.7.F.
+
+### Repeating the inventory regression
+
+With PGlite available, run the following in the DM project. Each run creates an independent in-memory database.
+
+```sh
+node supabase/tests/inventory-offers.mjs legacy-to-2e
+node supabase/tests/inventory-offers.mjs 2e-to-legacy
+node supabase/tests/inventory-offers.mjs 2e-to-2e
+```
+
+All three passed. The sender's pre-transfer backup and shared edit were rejected after reconnect. Both sides retained the same transfer ID. Repeating acceptance did not change either balance. Partial and whole transfers, decline, cancellation, stale items and permissions passed.
+
+## 7.7.F · Hosted database verified on 20 December 2026
+
+The isolated mage-staging project passed all 12 catalogue checks after schema.sql, explicit authenticated grants and migrations 012–016. The hosted transaction used two synthetic player identities and one DM under the authenticated database role. It confirmed private vault isolation, stale save rejection, blocked direct writes, protection against unversioned shared updates and DM access to two shared characters. A pending 2E offer left five potions with the sender. Accepting three twice left two carried and four owned by the recipient, who began with one. Rollback left zero profiles. The backend includes staging-grants.sql, staging-preflight.sql and staging-smoke.sql under supabase/tests. The snapshot restore and upgrade rehearsal ran locally.
+
+Real sign-in, email recovery, live Realtime delivery, concurrent clients, offline reconnects, hosted restore, installed Android and live provider checks remain open. Keep production unchanged. Legacy compatibility patches under compat require separate builds.

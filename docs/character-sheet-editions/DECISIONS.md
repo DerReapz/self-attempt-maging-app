@@ -249,3 +249,25 @@ Keep the campaign advisors on Second Edition. Make character sharing optional, s
 ## 7.6 · Conversion to Second Edition · 20 December 2026
 
 Allow direct v1 copies from the legacy and M20 profiles. Keep the previous legacy to M20 route and block reverse conversion. Use the existing preview, validation and fresh-source checks. Require acknowledgement for each 2E copy. Keep XP as reference text and put narrative material in optional editable conversion notes. See the [mapping and loss review](SECOND-EDITION-CONVERSION.md).
+
+## Phase 7.7.A · Ownership before sync
+
+Use a stable user ID independent of the email address. Keep signed-out data and historical unassigned records separate from each signed-in roster. Never assign old local records to whoever signs in first. Offer explicit export and import for migration. Scope links, saved destinations, automated backup settings and AI keys per account. Invalidate late work even when a user signs back into the same account. Prior accidental uploads require separate review with the owners.
+
+## 7.7.B · Local vault candidate · 20 December 2026
+
+Use an opaque database revision per private character. A missing token permits only an insert. Compare the revision atomically on edits and permanent deletion. Require the signed-in owner and preserve the 013 inventory check inside the privileged save function. Realtime events prompt a fresh read. The app stores a canonical copy of acknowledged sheet content and edition metadata per account and character, separately from portable exports. This consumes extra device storage. Differing content without an established base requires review.
+
+Migration 015 revokes direct browser writes to prevent older clients bypassing the comparison. This compatibility tradeoff requires staging and a release decision. No production change has been approved.
+
+## 7.7.C · Shared session revisions · 20 December 2026
+
+The local candidate keeps untagged legacy session writes available. A trigger consumes a one-use expected revision on tagged updates and rotates the stored UUID for all changes, including accepted inventory transfers. RLS continues to control ownership. The player uses conditional updates and separate inserts for first shares. Automatic edits also compare the prior sheet, source, edition and schema. Push Now asks for confirmation after loading the current share. No metadata-free fallback is permitted.
+
+## 7.7.D · Separate legacy compatibility updates · 20 December 2026
+
+Preserve the original main clients for regression comparisons. Keep compatibility changes separate from the edition-aware fork. The legacy player uses the account, vault and session safeguards from A–C. It must preserve foreign records in local JSON and embedded backups without editing or automatically publishing them. The legacy dashboard reuses the fork's read-only edition handling. A database migration alone cannot change installed renderers.
+
+## 7.7.E · Release gate · 20 December 2026
+
+The four updated web builds can proceed to isolated staging. Local results do not establish compatibility with the actual installed apps. Unmodified main clients must remain isolated from mixed-edition data. No release, merge or production migration was authorised by this test phase.

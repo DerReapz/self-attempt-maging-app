@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  upsertCharacter,
   buildPlayerVaultRow,
   mapPlayerVaultRowToLocal,
   buildSessionCharacterRow,
@@ -177,23 +176,4 @@ test('cloud identity travels with the sheet, including unknown profiles and futu
   assert.equal(replaced.custom, 'kept');
   assert.equal(mapPlayerVaultRowToLocal({ ...row, schema_version: null }, local).schemaVersion, 1);
   assert.equal(buildSessionCharacterRow('s','p',record,'c').schema_version, 17);
-});
-
-test('retry only known legacy schema failures for unconfirmed v1 characters', async () => {
-  const rows = [];
-  let code = 'PGRST204';
-  const table = { upsert(row) {
-    rows.push(row);
-    return { error: row.edition_id ? { code, message: 'missing edition_id' } : null };
-  } };
-  const row = buildSessionCharacterRow('s', 'p', sampleSheet(), 'c');
-  assert.equal((await upsertCharacter(table, row, 'session_id,player_id')).error, null);
-  assert.equal(rows.length, 2);
-  assert.deepEqual(Object.keys(rows[1]).sort(), ['name', 'player_id', 'session_id', 'sheet']);
-  for (const extra of [{ edition_id: 'future' }, { schema_version: 2 }]) {
-    assert.ok((await upsertCharacter(table, { ...row, ...extra }, 'x')).error);
-  }
-  code = '42501';
-  assert.ok((await upsertCharacter(table, row, 'x')).error);
-  assert.equal(rows.length, 5);
 });

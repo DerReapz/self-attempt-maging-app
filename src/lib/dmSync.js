@@ -1,4 +1,5 @@
-import { publishEdit } from './sessionWrites.js';
+import { accountKey, currentScope, checkScope } from '../utils/accountScope.js';
+import { publishEdit, publishConfirmed } from './sessionWrites.js';
 // DM sync — opt-in cloud push of character sheets to a Supabase backend.
 //
 // Storage layout (all in localStorage):
@@ -9,17 +10,17 @@ import { publishEdit } from './sessionWrites.js';
 
 import { supabase, isConfigured } from './supabase.js';
 import { loadAll, subscribe } from '../utils/storage.js';
-import { upsertCharacter, buildSessionCharacterRow } from './characterSyncPayloads.js';
+import { buildSessionCharacterRow } from './characterSyncPayloads.js';
 
 const LINKS_KEY = 'mage_session_links';
 
 export function getLinks() {
-  try { return JSON.parse(localStorage.getItem(LINKS_KEY) || '{}'); }
+  try { return JSON.parse(localStorage.getItem(accountKey(LINKS_KEY)) || '{}'); }
   catch { return {}; }
 }
 
 function saveLinks(links) {
-  localStorage.setItem(LINKS_KEY, JSON.stringify(links));
+  localStorage.setItem(accountKey(LINKS_KEY), JSON.stringify(links));
 }
 
 export function getLink(sessionId) {
@@ -76,6 +77,7 @@ export async function joinSession(code) {
 }
 
 export async function leaveSession(sessionId) {
+  const owner = currentScope();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not signed in');
   // Remove the shared DM-visible copy before leaving the session. The
@@ -93,18 +95,30 @@ export async function leaveSession(sessionId) {
     .eq('session_id', sessionId)
     .eq('player_id', user.id);
   if (membershipError) throw membershipError;
+  checkScope(owner);
   clearLink(sessionId);
 }
 
 // ── Pushing a character ───────────────────────────────────────────────────
 
 async function pushOne(sessionId, ch, localId) {
+  const owner = currentScope();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not signed in');
+  checkScope(owner);
+  if (owner.uid !== user.id) throw new Error('Account changed before sharing.');
   const payload = buildSessionCharacterRow(sessionId, user.id, ch, localId);
   if (!payload) throw new Error('Character has no valid sheet data');
-  const { error } = await upsertCharacter(supabase.from('characters'), payload, 'session_id,player_id');
-  if (error) throw error;
+  const current = () => owner === currentScope() && getLink(sessionId) === localId &&
+    JSON.stringify(loadAll()[localId]) === JSON.stringify(ch);
+  const sent = await publishConfirmed(supabase, payload, current, row => {
+    const target = row ? (row.name || 'Unnamed Mage') + ' (' + (row.edition_id || 'unconfirmed') + ')' : null;
+    return window.confirm(target
+      ? 'Replace ' + target + ' with ' + payload.name + ' (' + payload.edition_id + ')? This replaces the shared sheet, including changes from other devices.'
+      : 'Share ' + payload.name + ' with this chronicle?');
+  });
+  checkScope(owner);
+  if (sent && current()) reportSyncIssue('');
 }
 
 export async function pushBoundCharacter(sessionId) {
@@ -112,9 +126,7 @@ export async function pushBoundCharacter(sessionId) {
   if (!localId) throw new Error('No character bound to this session');
   const ch = loadAll()[localId];
   if (!ch) throw new Error('Bound character no longer exists');
-  if (!window.confirm('Replace your shared character for this chronicle with ' + (ch.sheet?.identity?.name || 'this character') + '? This can replace changes from another device.')) return;
   await pushOne(sessionId, ch, localId);
-  reportSyncIssue('');
 }
 
 // ── Shared story log ──────────────────────────────────────────────────────
@@ -290,13 +302,15 @@ function reportSyncIssue(message) {
 function scheduleSync(chars, edit) {
   if (!activeUser || !edit?.previous || !chars[edit.id]) return;
   const uid = activeUser;
+  const owner = currentScope();
+  if (owner.uid !== uid) return;
   for (const [sessionId, id] of Object.entries(getLinks())) {
     if (id !== edit.id) continue;
     const pending = jobs.get(sessionId);
     clearTimeout(pending?.timer);
     const previous = pending?.id === id ? pending.previous : edit.previous;
     const record = chars[id];
-    const current = () => activeUser === uid && getLink(sessionId) === id &&
+    const current = () => owner === currentScope() && activeUser === uid && getLink(sessionId) === id &&
       JSON.stringify(loadAll()[id]) === JSON.stringify(record);
     const timer = setTimeout(async () => {
       jobs.delete(sessionId);

@@ -1,3 +1,4 @@
+import { currentScope, checkScope } from '../utils/accountScope.js';
 import { restoreRecords as mergeBackup } from '../utils/restore.js';
 import { useEffect, useState, useRef } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
@@ -12,7 +13,7 @@ import { UNCONFIRMED_EDITION_ID, resolveEditionId } from '../utils/editionMetada
 import { inspectPdf } from '../utils/pdfInspection.js';
 import { mapImportedCharacterPayload } from '../editions/registry.js';
 
-const restoreRecords = records => mergeBackup(records, undefined, getKnownVaultIds());
+
 
 export default function CharacterList({ onOpen, onStartCreate, importActionRef, onPreviewPdf }) {
   const G = useTheme();
@@ -23,6 +24,7 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
   const [chars,       setChars]       = useState(loadAll);
   const [toast,       setToast]       = useState('');
   const [busy,        setBusy]        = useState(false);
+  const [vaultError, setVaultError] = useState('');
   const [vaultStatus, setVaultStatus] = useState('offline');
   const [signedIn,    setSignedIn]    = useState(false);
   const [showCloud,   setShowCloud]   = useState(false);
@@ -30,7 +32,8 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
 
   useEffect(() => subscribe((next) => setChars(next)), []);
 
-  useEffect(() => subscribeVaultStatus((s) => {
+  useEffect(() => subscribeVaultStatus((s, error) => {
+    setVaultError(error);
     // When the auto-pull on sign-in finishes, surface a toast so the user
     // knows the cloud round-trip happened (or failed visibly).
     if (lastStatusRef.current === 'pulling' && s === 'idle') {
@@ -61,6 +64,11 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
   };
 
   const handleImport = async () => {
+    const owner = currentScope();
+    const restoreRecords = records => {
+      checkScope(owner);
+      return mergeBackup(records, undefined, getKnownVaultIds());
+    };
     if (busy) return;
     setBusy(true);
     try {
@@ -84,6 +92,7 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
         const pdf = await inspectPdf(new Uint8Array(await file.arrayBuffer()), {
           extractFields: true, extractText: true,
         });
+        checkScope(owner);
         if (pdf.kind === 'ordinary' || pdf.kind === 'acroform') {
           onPreviewPdf({ filename: file.name, source: pdf });
           return;
@@ -304,6 +313,7 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
       </div>
 
       <div style={{ padding: '0 16px 100px', maxWidth: 620, margin: '0 auto' }}>
+        {vaultError && <p role="alert" style={{ color: G.red }}>{vaultError}</p>}
         {syncIssue && <p role="alert" style={{ color: G.red, marginBottom: 10 }}>{syncIssue}</p>}
         {sorted.length === 0 && (
           <div style={{ textAlign: 'center', color: G.goldDim, fontSize: 15, fontStyle: 'italic', marginTop: 40 }}>

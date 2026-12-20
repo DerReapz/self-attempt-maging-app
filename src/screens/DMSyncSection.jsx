@@ -114,7 +114,8 @@ export default function DMSyncSection() {
         <Hint>
           Sign in to push your character sheet to a Storyteller's dashboard. You'll then
           enter an invite code your DM has shared and pick which local character syncs
-          to that chronicle.
+          to that chronicle. Signed-out characters stay on this device. Export a backup before signing in
+          and import it into your account to copy them.
         </Hint>
         <AccountForm onSignedIn={refreshUser} />
       </Section>
@@ -136,6 +137,8 @@ export default function DMSyncSection() {
         }}>Sign out</button>
       </div>
 
+      <Hint>Each account has its own roster and session links. For older device-only characters,
+        sign out, export them, then sign back in and import the backup. Check your chronicle links before sharing.</Hint>
       <RecoveryAddress user={user} />
       <VaultStatusCard />
       {syncIssue && <p role="alert" style={{ color: G.red }}>{syncIssue}</p>}

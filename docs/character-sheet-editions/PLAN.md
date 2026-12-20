@@ -66,7 +66,14 @@ Mage: The Ascension Second Edition (2nd Edition) and its core rules are the auth
   - [x] 7.5.4 [Audit combat, wounds and recovery and implement per-character tracking](SECOND-EDITION-COMBAT.md).
   - [x] 7.5.5 [Align Oracle and Cassandra with WW4300 and add optional character checks](SECOND-EDITION-ADVISORS.md).
 - [x] 7.6 [Review and test directional conversion, source preservation, loss consent and the preferred Second Edition choice](SECOND-EDITION-CONVERSION.md).
-- [ ] 7.7 [Release validation plan and acceptance tests](RELEASE-VALIDATION.md). Local baseline passed. Next up is 7.7.1, old and new client compatibility. No production rollout without separate approval.
+- [ ] 7.7 [Release validation plan and acceptance tests](RELEASE-VALIDATION.md). [Local findings](PHASE-7.7-RESULTS.md). No production rollout without separate approval.
+  - [x] 7.7.A Implement account isolation and repeat the local account-switch tests. Hosted confirmation remains open.
+  - [x] 7.7.B Protect vault backups from stale updates locally. Stage migration 015 with compatible clients before rollout.
+  - [x] 7.7.C Prevent mismatched session metadata from older writers locally. Test migration 016 with installed clients in staging.
+  - [x] 7.7.D Verify updated legacy clients locally. Keep unmodified clients isolated from mixed rosters.
+  - [x] 7.7.E Repeat regressions after fixes. All four updated builds passed local checks.
+  - [x] 7.7.F Verify isolated hosted database, revision guards and synthetic 2E transfers.
+  - [ ] 7.7.F Complete signed-in staging, recovery and device validation.
 
 Phase 7 is the active priority. The earlier M20 work is retained as optional edition support; its final layout audit remains open but deferred.
 

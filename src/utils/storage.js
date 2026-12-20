@@ -1,13 +1,13 @@
-const LS_KEY = 'mage_chars';
+import { accountKey } from './accountScope.js';
 
 export const loadAll = () => {
-  try { return JSON.parse(localStorage.getItem(LS_KEY) || '{}'); }
+  try { return JSON.parse(localStorage.getItem(accountKey('mage_chars')) || '{}'); }
   catch { return {}; }
 };
 
 // A failed read must never look like an empty roster on a write path.
 export function readRosterForUpdate() {
-  const raw = localStorage.getItem(LS_KEY);
+  const raw = localStorage.getItem(accountKey('mage_chars'));
   if (raw === null) return {};
   const roster = JSON.parse(raw);
   if (!isRecordObject(roster)) throw new Error('The saved roster is unreadable.');
@@ -23,7 +23,7 @@ export const subscribe = (fn) => {
 };
 
 export const saveAll = (data, edit = null) => {
-  localStorage.setItem(LS_KEY, JSON.stringify(data));
+  localStorage.setItem(accountKey('mage_chars'), JSON.stringify(data));
   for (const fn of subscribers) {
     try { fn(data, edit); } catch { /* swallow — sync must not break saves */ }
   }

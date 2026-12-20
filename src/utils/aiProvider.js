@@ -1,3 +1,4 @@
+import { accountKey } from './accountScope.js';
 // Shared AI provider abstraction for Oracle & Cassandra screens.
 
 export const PROVIDERS = [
@@ -40,14 +41,14 @@ export function getStoredProvider() {
 export function getStoredKey(provider) {
   // Migrate legacy single key to per-provider key on first read
   if (provider === 'claude') {
-    const legacy = localStorage.getItem('mage_api_key');
-    const keyed  = localStorage.getItem('mage_api_key_claude');
+    const legacy = localStorage.getItem(accountKey('mage_api_key'));
+    const keyed  = localStorage.getItem(accountKey('mage_api_key_claude'));
     if (!keyed && legacy) {
-      localStorage.setItem('mage_api_key_claude', legacy);
+      localStorage.setItem(accountKey('mage_api_key_claude'), legacy);
       return legacy;
     }
   }
-  return localStorage.getItem(`mage_api_key_${provider}`) || '';
+  return localStorage.getItem(accountKey(`mage_api_key_${provider}`)) || '';
 }
 
 export function storeProvider(provider) {
@@ -55,7 +56,7 @@ export function storeProvider(provider) {
 }
 
 export function storeKey(provider, key) {
-  localStorage.setItem(`mage_api_key_${provider}`, key);
+  localStorage.setItem(accountKey(`mage_api_key_${provider}`), key);
 }
 
 // ── API call normalised to return raw text ─────────────────────────────────

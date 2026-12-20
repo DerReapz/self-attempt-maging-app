@@ -27,8 +27,11 @@ export default function CloudVaultModal({ onClose, onToast }) {
 
   const doRestore = async (row) => {
     if (busyId) return;
+    if (localIds.has(row.char_id) && !window.confirm(
+      'Replace the local copy with the cloud copy? Export your local character first to keep both versions.'
+    )) return;
     setBusyId(row.char_id);
-    const { error, name } = await restoreOneFromCloud(row.char_id);
+    const { error, name } = await restoreOneFromCloud(row.char_id, row.vault_revision);
     setBusyId('');
     if (error) { onToast?.(`Restore failed: ${error}`, 6000); return; }
     onToast?.(`Restored "${name}" ✓`, 3000);
@@ -50,7 +53,7 @@ export default function CloudVaultModal({ onClose, onToast }) {
     setConfirmDel(null);
     if (!row) return;
     setBusyId(row.char_id);
-    const { error } = await deleteFromCloud(row.char_id);
+    const { error } = await deleteFromCloud(row.char_id, row.vault_revision);
     setBusyId('');
     if (error) { onToast?.(`Delete failed: ${error}`, 6000); return; }
     onToast?.('Deleted from cloud', 2500);

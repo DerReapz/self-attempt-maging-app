@@ -1,3 +1,4 @@
+import { accountKey } from '../utils/accountScope.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { isConfigured, supabase } from '../lib/supabase.js';
@@ -31,7 +32,7 @@ export default function BattlemapScreen() {
   const G = useTheme();
   const [user,      setUser]      = useState(null);
   const [sessions,  setSessions]  = useState([]);
-  const [sessionId, setSessionId] = useState(localStorage.getItem(LAST_SESSION_KEY) || '');
+  const [sessionId, setSessionId] = useState(localStorage.getItem(accountKey(LAST_SESSION_KEY)) || '');
 
   useEffect(() => { (async () => setUser(await getUser().catch(() => null)))(); }, []);
   useEffect(() => {
@@ -42,7 +43,7 @@ export default function BattlemapScreen() {
     if (!sessions.length) return;
     if (!sessions.find((s) => s.id === sessionId)) setSessionId(sessions[0].id);
   }, [sessions]);
-  useEffect(() => { if (sessionId) localStorage.setItem(LAST_SESSION_KEY, sessionId); }, [sessionId]);
+  useEffect(() => { if (sessionId) localStorage.setItem(accountKey(LAST_SESSION_KEY), sessionId); }, [sessionId]);
 
   if (!isConfigured()) return <Gate G={G} msg={<>Cloud sync isn't configured in this build, so the shared battlemap is unavailable. The DM Sync section in Settings explains how to enable it.</>} />;
   if (!user)            return <Gate G={G} msg={<>Sign in from <strong style={{ color: G.gold }}>Settings → DM Sync</strong> to read and edit the shared battlemap.</>} />;
