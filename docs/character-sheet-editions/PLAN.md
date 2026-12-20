@@ -74,6 +74,7 @@ Mage: The Ascension Second Edition (2nd Edition) and its core rules are the auth
   - [x] 7.7.E Repeat regressions after fixes. All four updated builds passed local checks.
   - [x] 7.7.F Verify isolated hosted database, revision guards and synthetic 2E transfers.
   - [ ] 7.7.F Complete signed-in staging, recovery and device validation.
+  - [x] 7.8 Add DM rewards, persisted notifications and item acceptance for linked Second Edition characters. Test the database in staging and clients locally.
 
 Phase 7 is the active priority. The earlier M20 work is retained as optional edition support; its final layout audit remains open but deferred.
 

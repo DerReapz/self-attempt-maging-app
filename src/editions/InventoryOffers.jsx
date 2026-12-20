@@ -116,15 +116,20 @@ export function PendingSent({ charId }) {
 // well as periodically so a dropped websocket never silently loses an offer.
 export default function InventoryOffers() {
   const [uid, setUid] = useState(null);
-  const [incoming, setIncoming] = useState([]);
-  const [later, setLater] = useState([]);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
   useEffect(() => {
     if (!isConfigured()) return;
     const { data } = supabase.auth.onAuthStateChange((_, session) => setUid(session?.user.id ?? null));
     return () => data.subscription.unsubscribe();
   }, []);
+  return uid ? <Inbox key={uid} uid={uid}/> : null;
+}
+
+function Inbox({ uid }) {
+  const [rewards, setRewards] = useState([]);
+  const [incoming, setIncoming] = useState([]);
+  const [later, setLater] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
   useEffect(() => {
     setIncoming([]); setLater([]); setNotice('');
     const outbox = rows => window.dispatchEvent(new CustomEvent('mage-outbox', { detail: rows }));
@@ -141,27 +146,50 @@ export default function InventoryOffers() {
       setIncoming(data.filter(o => o.recipient === uid));
       outbox(data.filter(o => o.sender === uid));
     }
-    load();
-    const timer = setInterval(load, 15000);
-    window.addEventListener('mage-offers', load);
-    document.addEventListener('visibilitychange', load);
+    async function loadRewards(request) {
+      const { data, error } = await supabase.from('dm_rewards').select('*')
+        .eq('recipient',uid).is('seen_at',null).order('created_at');
+      if (request === version && !error) setRewards(data.filter(r => r.recipient === uid));
+    }
+    const refresh = () => {
+      if (document.hidden) return;
+      void load();
+      void loadRewards(version);
+    };
+    refresh();
+    const timer = setInterval(refresh, 15000);
+    window.addEventListener('online', refresh);
+    window.addEventListener('mage-offers', refresh);
+    document.addEventListener('visibilitychange', refresh);
     return () => {
       version++; clearInterval(timer);
-      window.removeEventListener('mage-offers', load);
-      document.removeEventListener('visibilitychange', load);
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('mage-offers', refresh);
+      document.removeEventListener('visibilitychange', refresh);
     };
   }, [uid]);
 
   const pending = incoming.filter(o => o.recipient === uid);
-  const current = pending.find(o => !later.includes(o.id));
+  const current = [...rewards,...pending].find(o => !later.includes(o.id));
   async function resolve(kind) {
     if (busy || !current) return;
     setBusy(true);
     try {
-      const { data, error } = await supabase.rpc('resolve_inventory', { p_id: current.id, p_action: kind });
+      const reward = !!current.kind;
+      const { data, error } = await supabase.rpc(reward ? 'respond_reward' : 'resolve_inventory',
+        { p_id: current.id, p_action: kind });
       if (error) throw error;
+      if (reward) setRewards(rows => rows.filter(r => r.id !== current.id));
       setIncoming(rows => rows.filter(o => o.id !== current.id));
       window.dispatchEvent(new Event('mage-offers'));
+      if (reward) {
+        if (data === 'accepted' || data === 'awarded') {
+          const sync = await pullVaultNow();
+          setNotice(sync.error ? 'Saved in the cloud. Review vault sync before editing.' :
+            data === 'awarded' ? 'XP recorded in advancement history.' : 'Accepted into Equipment (Owned).');
+        } else setNotice(data === 'stale' ? 'Character link changed. Ask the DM to resend.' : 'Item declined.');
+        return;
+      }
       if (data === 'accepted') {
         setNotice('Accepted. Updating Equipment (Owned)…');
         const sync = await pullVaultNow();
@@ -171,6 +199,20 @@ export default function InventoryOffers() {
   }
   if (!uid) return null;
   const postpone = () => { if (!busy) { setLater(ids => [...ids, current.id]); setNotice(''); } };
+  if (current?.kind) return <Popup key={current.id} title={current.kind === 'xp' ? 'XP awarded' : 'Item from your DM'} close={postpone}>
+    <p>{current.campaign} · For <strong>{current.character_name}</strong></p>
+    <p>{current.kind === 'xp' ? current.quantity + ' XP added to your cloud character.' : current.quantity + ' × ' + current.item}</p>
+    <p>{current.note}</p>
+    <p>{current.kind === 'xp' ? 'Already recorded. Do not enter this award again.' : 'Accept to add this to Equipment (Owned).'}</p>
+    {notice && <p role="status">{notice}</p>}
+    <div style={controls}>
+      <button style={action} disabled={busy} onClick={postpone}>Later</button>
+      {current.kind === 'xp' ? <button style={action} disabled={busy} onClick={()=>resolve('seen')}>Got it</button> : <>
+        <button style={action} disabled={busy} onClick={()=>resolve('decline')}>Decline</button>
+        <button style={action} disabled={busy} onClick={()=>resolve('accept')}>Accept</button>
+      </>}
+    </div>
+  </Popup>;
   if (current) return <Popup key={current.id} title="Incoming item" close={postpone}>
     <p>{current.campaign} · For <strong>{current.to_name}</strong></p>
     <p><strong>{current.from_name}</strong> offers {current.quantity} × {current.item}.</p>
@@ -184,6 +226,7 @@ export default function InventoryOffers() {
   </Popup>;
   return <div style={{ position: 'fixed', right: 12, bottom: 86, zIndex: 220, maxWidth: '90vw' }}>
     {notice && <button style={action} onClick={() => setNotice('')}>{notice} ×</button>}
+    {rewards.length > 0 && <button style={action} onClick={() => setLater([])}>Review rewards ({rewards.length})</button>}
     {pending.length > 0 && <button style={action} onClick={() => setLater([])}>Review offers ({pending.length})</button>}
   </div>;
 }

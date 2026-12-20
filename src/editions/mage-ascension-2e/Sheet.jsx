@@ -49,7 +49,8 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
   useEffect(()=>subscribe(roster=>{
     const next=roster[charId];
     if (dirty || next?.editionId!==record.editionId || next.schemaVersion!==record.schemaVersion ||
-        !next.sheet?.inventoryRevision || next.sheet.inventoryRevision===record.sheet.inventoryRevision ||
+        !next.sheet || (next.sheet.inventoryRevision===record.sheet.inventoryRevision &&
+          JSON.stringify(next.sheet.xpLog)===JSON.stringify(record.sheet.xpLog)) ||
         !validate(next.sheet).valid) return;
     saved.current=next;
     setRecord(next);

@@ -512,3 +512,12 @@ All three passed. The sender's pre-transfer backup and shared edit were rejected
 The isolated mage-staging project passed all 12 catalogue checks after schema.sql, explicit authenticated grants and migrations 012–016. The hosted transaction used two synthetic player identities and one DM under the authenticated database role. It confirmed private vault isolation, stale save rejection, blocked direct writes, protection against unversioned shared updates and DM access to two shared characters. A pending 2E offer left five potions with the sender. Accepting three twice left two carried and four owned by the recipient, who began with one. Rollback left zero profiles. The backend includes staging-grants.sql, staging-preflight.sql and staging-smoke.sql under supabase/tests. The snapshot restore and upgrade rehearsal ran locally.
 
 Real sign-in, email recovery, live Realtime delivery, concurrent clients, offline reconnects, hosted restore, installed Android and live provider checks remain open. Keep production unchanged. Legacy compatibility patches under compat require separate builds.
+
+## 7.8 · Chronicle rewards · 20 December 2026
+
+Both web builds succeeded. Vite warned about large player chunks. All 257 automated checks and 79 browser scenarios passed on the final builds. An earlier browser run overlapped a rebuild and three tabs lost their lazy-loaded assets. The full rerun used a fixed build.
+
+- Chromium at 375 and 1280 px with intercepted service calls exercised group XP, single item, a lost reply and identical retry, recipient filtering, history, reconnect, XP updates on an open sheet, deferral, decline and acceptance. Existing player trades also passed at both widths.
+- Local PostgreSQL-compatible tests and hosted mage-staging ran the rewards.sql transaction under simulated authenticated roles. Verified owner-only awards, batch rollback, duplicates, private fields, one and multiple recipients, recipient isolation, acknowledgement, decline, acceptance and link changes. Hosted result PASS with zero remaining rewards.
+- The DM can retry an uncertain delivery from the same tab using the same request ID. A fresh submission is a new award. Check history before resending. An unsynced or relinked character can prevent a batch from completing. Local unsaved edits retain the existing vault conflict protections.
+- Hosted tests used database roles. Real concurrent signed-in devices, Android, live notification timing and production remain outside this run.
