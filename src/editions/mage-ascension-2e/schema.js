@@ -1,3 +1,4 @@
+import { validCombat } from './combat.js';
 // Character creation chart pp. 138–139, chapter six pp. 86–87 and the
 // campaign's four-page interactive sheet. Keep all names in printed order.
 export const ID = 'mage-ascension-2e';
@@ -85,6 +86,7 @@ export function validate(sheet) {
   check(sheet,blank(),[]);
   if (!errors.length) {
     const {cabal,seekings,quiets} = sheet.page4;
+    if (sheet.combat!==undefined && !validCombat(sheet)) errors.push("Invalid combat track");
     const strings = (item,keys)=>keys.every(k=>typeof item?.[k]==='string');
     const unique = list=>new Set(list.map(row=>row?.id)).size===list.length;
     if (sheet.xpLog !== undefined) {

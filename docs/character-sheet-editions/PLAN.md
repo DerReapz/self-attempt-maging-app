@@ -63,6 +63,7 @@ Mage: The Ascension Second Edition (2nd Edition) and its core rules are the auth
   - [x] 7.5.1 [Audit all 45 Sphere ranks](SECOND-EDITION-SPHERES.md), update the shared player reference and record source conflicts.
   - [x] 7.5.2 [Audit spells, rituals and casting](SECOND-EDITION-CASTING.md) against the ranks, conjunctions and magick charts.
   - [x] 7.5.3 [Correct creation limits and implement Second Edition experience spending](SECOND-EDITION-ADVANCEMENT.md).
+  - [x] 7.5.4 [Audit combat, wounds and recovery and implement per-character tracking](SECOND-EDITION-COMBAT.md).
 - [ ] 7.6 Review and test directional conversion, source preservation and loss consent; verify compatibility of the preferred Second Edition choice before release.
 - [ ] 7.7 Run player/DM regression checks, backups, cross-client compatibility, staging sync and device validation; document any deployment prerequisites. No production rollout without separate approval.
 

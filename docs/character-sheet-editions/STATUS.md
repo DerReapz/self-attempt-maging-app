@@ -2,19 +2,19 @@
 
 ## Current checkpoint · 20 December 2026
 
-**7.5.3 complete on gpt-fork.** The [creation and advancement guide](SECOND-EDITION-ADVANCEMENT.md) covers Do, Talismans, Prime storage, XP awards, single-dot purchases and study discounts. The [casting audit](SECOND-EDITION-CASTING.md) covers 55 rotes, ten combination examples and six rituals. The shared Spells screen includes a single-roll difficulty and Paradox calculator, a damage and duration chart, and extended casting guidance. The [Sphere audit](SECOND-EDITION-SPHERES.md) compares all 45 ranks with the supplied WW4300 scan. The shared Spheres tab now shows the campaign’s Second Edition reference with printed page numbers. The [core rules audit](SECOND-EDITION-RULES.md) remains the baseline for the other mechanics.
+**7.5.4 complete on gpt-fork.** Open Combat on a Second Edition sheet to track turns, wounds and recovery. See the [combat audit](SECOND-EDITION-COMBAT.md) for rules and table decisions. The [creation and advancement guide](SECOND-EDITION-ADVANCEMENT.md) covers Do, Talismans, Prime storage, XP awards, single-dot purchases and study discounts. The [casting audit](SECOND-EDITION-CASTING.md) covers 55 rotes, ten combination examples and six rituals. The shared Spells screen includes a single-roll difficulty and Paradox calculator, a damage and duration chart, and extended casting guidance. The [Sphere audit](SECOND-EDITION-SPHERES.md) compares all 45 ranks with the supplied WW4300 scan. The shared Spheres tab now shows the campaign’s Second Edition reference with printed page numbers. The [core rules audit](SECOND-EDITION-RULES.md) remains the baseline for the other mechanics.
 
 | Area | Verified progress | Remaining work |
 | --- | --- | --- |
 | 7.3 comparison | The reference audit documents differences from the previous app. | Complete the broader legacy, 2E and M20 comparison. |
 | 7.4 profile | Player a886273 added mage-ascension-2e v1, guided and blank creation, four sheet pages, backup and import. DM 2a7e003 added a read-only view. | The supplied interactive sheet has 703 mapped controls. Its two illustration buttons need manual handling. |
-| 7.5 rules | The dedicated 2E creator applies Do and Talisman limits. Prime gates extra storage. The XP panel records awards and purchases. Sphere, spell and casting references use WW4300. | Combat, Oracle and Cassandra remain open. Casting is a reference aid. Study, training and Storyteller permissions require table confirmation. |
+| 7.5 rules | The dedicated 2E creator applies Do and Talisman limits. Prime gates extra storage. The XP panel records awards and purchases. Sphere, spell and casting references use WW4300. | Combat tracks individual characters. Oracle and Cassandra remain open. Casting is a reference aid. Study, training and Storyteller permissions require table confirmation. |
 | 7.6 conversion | 2E appears first for new characters. The unconfirmed v1 → M20 v1 converter remains available. | No converter to or from 2E. Keep existing IDs and originals intact. |
 | 7.7 validation | Local regression, browser and database checks are recorded in the [test log](TEST-LOG.md). Production checks confirmed the 012 columns, inventory objects and 014 support in both relevant functions. | Test offers with two signed-in players, staging sync, old and new clients, offline recovery and Android. No release sign-off. |
 
 ## Next development target
 
-**Proposed 7.5.4 · Combat, wounds and recovery.** Audit attack and defence rolls, damage, soak, health penalties, healing and incapacitation against WW4300. Preserve the campaign’s manual health marks and existing records.
+**Proposed 7.5.5 · Oracle and Cassandra.** Check edition routing, rules references and character context against the audited Second Edition mechanics.
 
 ## Historical implementation notes
 

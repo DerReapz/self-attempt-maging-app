@@ -422,3 +422,9 @@ Documentation only. Checked that the OCR task follows all four existing M20 task
 - Confirmed WW4300 creation limits, Prime storage, both XP charts and pp. 227–228 on study and Seekings. Updated the guided fixture to move the third starting Do dot to Firearms.
 - Node 24 passed all 167 player tests and 3 cross-app checks. Coverage includes pricing, study, Arete, rating caps, unavailable purchases, retained inventory and history, XP validation and JSON/PDF round trips. Vite built with test settings and a chunk-size warning.
 - Local Chromium used a blank character at 375 px and guided creation at 1280 px. Tested a 30 XP award, Seeking gate, Arete purchase, Instruction discount on Occult and persistence after reopening. Opened the guided character on the DM dashboard with simulated session data. No live player writes or Android tests.
+
+## Phase 7.5.4 · 20 December 2026
+
+- Audited WW4300 combat and injury charts and detailed rules. See [coverage and table decisions](SECOND-EDITION-COMBAT.md).
+- All 178 player tests and 3 cross-app checks passed locally. Includes deterministic rolls, firearm and crossbow differences, Do, armour, stunning, death, healing costs and limits, old marks, correction and malformed state. JSON and embedded PDF backups round-tripped a 2E character with XP and combat data.
+- Vite built with test settings and the existing chunk-size warning. Chromium at 375 and 1280 px exercised custom weapons, damage, undo, reopening, vulgar healing and cost, initiative, turn changes, Sheet I and natural recovery. Blank and guided XP flows and a simulated DM view also passed. Live sync, Android and multiplayer sessions remain untested.

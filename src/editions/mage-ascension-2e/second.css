@@ -46,3 +46,13 @@
 .second .xp-check { display:flex; align-items:flex-start; gap:10px; }
 .second .xp-check input[type=checkbox] { width:18px; height:18px; flex:none; }
 .second header button[aria-pressed=true] { color:var(--base); background:var(--gold); }
+.second header .row,.second .fight-actions { flex-wrap:wrap; }
+.second .fight-actions { display:flex; gap:8px; margin:10px 0; }
+.second .fight-actions button { flex:auto; }
+.second .fight-actions .primary { background:var(--gold); color:var(--base); }
+.second .fight-status { border-left:3px solid var(--gold); padding-left:10px; margin:10px 0; }
+.second .fight-track { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; margin:8px 0; }
+.second .fight-track span { text-align:center; border:1px solid var(--line); padding:5px 0; }
+.second .fight-track .marked { color:var(--red); border-color:currentColor; }
+.second .fight-log { padding:5px 0; border-top:1px solid var(--line); }
+.second .fight-error { position:fixed; bottom:12px; right:12px; left:12px; z-index:11; background:var(--paper); border:1px solid var(--red); padding:12px; }

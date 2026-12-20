@@ -1,3 +1,5 @@
+import Combat from './Combat.jsx';
+import { manualMark } from './combat.js';
 import { useEffect, useState, useRef } from 'react';
 import { readRosterForUpdate, subscribe } from '../../utils/storage.js';
 import { saveCharacterEdits } from '../../utils/rosterEdits.js';
@@ -28,7 +30,7 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
     try { return commit(sheet); }
     catch (e) { setError(e.message); return false; }
   }
-  // XP and its new rating must be written together against the original record.
+  // Combat and XP changes must be written together against the original record.
   function commit(updated) {
     const check=validate(updated);
     if (!check.valid) throw new Error(check.errors[0]);
@@ -53,7 +55,7 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
     setRecord(next);
     setSheet(next.sheet);
   }),[charId,dirty,record]);
-  const props={sheet,patch:(path,v)=>setSheet(s=>withField(s,path,v))};
+  const props={sheet,patch:(path,v)=>setSheet(s=>path[0]==="health"?manualMark(s,path[1]):withField(s,path,v))};
   return <Frame>
     <header>
       <div className="row">
@@ -62,6 +64,7 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
         <button onClick={async()=>{try { await exportToPDF({...record,sheet}); } catch(e) {setError(e.message);} }}>PDF</button>
       </div>
       <div className="row"><small role="status">{dirty?'Unsaved changes':'Saved'}</small>
+        <button aria-pressed={tab===5} onClick={e=>{e.currentTarget.closest(".second").scrollTop=0;select(5);}}>Combat</button>
         <button aria-pressed={tab===4} onClick={e=>{e.currentTarget.closest(".second").scrollTop=0;select(4);}}>XP</button>
         <button onClick={()=>save() && onEditionSettings()}>Character edition</button></div>
       <nav>{['Sheet I','Sheet II','Sheet III','Sheet IV'].map((label,i)=>
@@ -69,7 +72,7 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
       {error && <div role="alert">{error} <button onClick={save}>Retry</button>
         <button onClick={()=>window.confirm('Discard unsaved changes?') && onBack()}>Discard</button></div>}
     </header>
-    {!validation.valid?<p role="alert">This sheet needs review. {validation.errors[0]}</p>:tab===4?<Experience sheet={sheet} commit={commit}/>:tab===0?<>
+    {!validation.valid?<p role="alert">This sheet needs review. {validation.errors[0]}</p>:tab===5?<Combat sheet={sheet} commit={commit}/>:tab===4?<Experience sheet={sheet} commit={commit}/>:tab===0?<>
       <Identity {...props}/><Traits {...props} section="attributes"/><Traits {...props} section="abilities"/>
       <Traits {...props} section="spheres"/><Advantages {...props}/>
     </>:tab===1?<Details {...props}/>:tab===2?<InventoryPage charId={charId} sheet={sheet} setSheet={setSheet} card={card} hideVehicles/>:

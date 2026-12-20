@@ -1,3 +1,4 @@
+import { injury, turn } from './combat.js';
 import { award, advance } from './experience.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -78,7 +79,7 @@ test('2E backup round trip includes the four pages, profile and character ID',as
   sheet.gearCarried[0]='2 × Scroll';
   sheet.page4.seekings.push({id:'a',date:'1995-01-01',text:'Awake'});
   sheet.weapons[0].Weapon='Staff';
-  const record=createCharacterRecord(advance(award(sheet,4,'Test award'),'Do',{trained:true}),{editionId:ID,schemaVersion:1});
+  const record=createCharacterRecord(advance(award(injury(turn(sheet),2,'Aggravated'),4,'Test award'),'Do',{trained:true}),{editionId:ID,schemaVersion:1});
   const json=parseCharacterBackup(createCharacterBackup({[record.id]:record}));
   const pdf=await importFromPDF(new Blob([buildPDFBytes(record)]));
   for(const [type,source] of [['app-json-backup-record',json[record.id]],['mage-data-pdf-payload',pdf]]){

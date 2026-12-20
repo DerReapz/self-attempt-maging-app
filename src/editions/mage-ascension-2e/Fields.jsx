@@ -92,7 +92,8 @@ export function Advantages({sheet,patch}) {
         </>}
       </div>)}
     </section>
-    <section><h2>Health</h2>{health.map((label,i)=><div className="row" key={label}>{label}
+    <section><h2>Health{sheet.combat?.dead?" · Dead":""}</h2>{health.map((label,i)=><div className="row" key={label}>{label}
+      {sheet.combat?.wounds[i] && sheet.combat.wounds[i]!=="Normal" && <small>{sheet.combat.wounds[i]}</small>}
       <button aria-label={label+' '+['unmarked','temporary','permanent'][sheet.health[i]]}
         onClick={()=>patch(['health',i],(sheet.health[i]+1)%3)}>{['□','⧄','☒'][sheet.health[i]]}</button></div>)}
       <p>Single line · temporary. Cross · permanent.</p>

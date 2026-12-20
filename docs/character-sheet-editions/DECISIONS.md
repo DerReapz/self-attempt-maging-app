@@ -237,3 +237,7 @@ Keep the original example names for lookup. Tie requirements to the method descr
 ## 7.5.3 · Creation and experience · 20 December 2026
 
 Use the current rating for XP prices. Apply the Talisman premium to both allocation and additional dots. Keep existing Experience text separate from spendable XP. Keep earned and spent points in one optional sheet history and save purchases with the rating. Retain manual edits, require player confirmation of story prerequisites, and preserve existing excess Quintessence. [Rules, source choices and limitations](SECOND-EDITION-ADVANCEMENT.md).
+
+## 7.5.4 · Combat · 20 December 2026
+
+Preserve the campaign’s temporary and permanent marks. Store wound type separately and show A for aggravated and N for natural-only injuries. Use an optional combat object on the v1 sheet and the existing guarded character save. Never apply a player's attack to another character automatically. The [combat audit](SECOND-EDITION-COMBAT.md) describes the rules and limits.
