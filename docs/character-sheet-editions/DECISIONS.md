@@ -229,3 +229,7 @@ Use the player repository’s existing client settings in both Actions builds. R
 ## 7.5.1 · Shared Sphere reference · 20 December 2026
 
 The campaign uses WW4300. The global Spheres tab is explicitly Second Edition regardless of which character was last opened. Use the detailed chapter eight ranks, cross-check PDF 312 and cite printed pages. Treat examples as suggestions subject to Storyteller rulings. Keep the Life 2 apple example visible alongside the general Life 3 rule. Show rank numbers throughout to resolve conflicting labels in the old UI. Use the creator’s specialty mapping and derive overview cells from the same entries as the cards. This changes reference content only. No new edition mapping, character conversion or database migration is required.
+
+## 7.5.2 · Spells and rituals · 20 December 2026
+
+Keep the original example names for lookup. Tie requirements to the method described and show printed WW4300 pages. Use p. 245 for crafting, document the differing Prime 3 summary on p. 215 and keep the Background rules distinct. Let the table choose casting context. Compare ordinary single-roll outcomes without changing a character or assuming an extended ritual has triggered backlash. See the [comparison and limits](SECOND-EDITION-CASTING.md).

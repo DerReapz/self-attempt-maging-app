@@ -410,3 +410,9 @@ Documentation only. Checked that the OCR task follows all four existing M20 task
 - Node 24 · `node --test` passed 154/154 including 11 new reference checks. `node scripts/check-editions.mjs ../d` passed 3/3 with the DM checkout at 2a7e003.
 - Vite production build passed using test client settings. In local Chromium at 375 × 780 and 1280 × 780, opened all nine cards, expanded all 45 ranks by keyboard, checked descriptions, first examples and printed pages, then verified all 45 overview cells. No browser errors. These checks verify rendering and consistency. The source comparison is manual.
 - Earlier profile work tested blank and guided creation, PDF import, JSON/PDF restore, DM viewing and simulated inventory transfers. Subsequent read-only Supabase checks confirmed Second Edition in inventory_peers and resolve_inventory, authenticated execution and anonymous exclusion. No live trades, Android tests, production writes or deployment during 7.5.1.
+
+## Phase 7.5.2 · 20 December 2026
+
+- Matched every prior example name at 77f111d to exactly one reviewed entry. Manually compared ranks, effects and ritual guidance with the WW4300 scan, including the printed charts on pp. 170–171 and crafting on p. 245.
+- Node 24 passed 159/159 player tests and 3/3 cross-app checks. The five new tests include all ranks, ordinary modifiers and witness contexts, damage bands, sample conjunctions and ritual recovery. Vite built with test client settings and warned about chunk size.
+- Local Chromium at 320 × 780 and 1280 × 780 opened all 71 examples and 13 rule entries by keyboard. Checked each explanation and page reference, rank 3 results with modifiers 0 and +3, and table fit. No browser errors. No live data, native device or AI service tests.

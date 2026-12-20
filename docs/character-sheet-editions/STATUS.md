@@ -2,19 +2,19 @@
 
 ## Current checkpoint · 20 December 2026
 
-**7.5.1 complete on gpt-fork.** The [Sphere audit](SECOND-EDITION-SPHERES.md) compares all 45 ranks with the supplied WW4300 scan. The shared Spheres tab now shows the campaign’s Second Edition reference with printed page numbers. The [core rules audit](SECOND-EDITION-RULES.md) remains the baseline for the other mechanics.
+**7.5.2 complete on gpt-fork.** The [casting audit](SECOND-EDITION-CASTING.md) covers 55 rotes, ten combination examples and six rituals. The shared Spells screen includes a single-roll difficulty and Paradox calculator, a damage and duration chart, and extended casting guidance. The [Sphere audit](SECOND-EDITION-SPHERES.md) compares all 45 ranks with the supplied WW4300 scan. The shared Spheres tab now shows the campaign’s Second Edition reference with printed page numbers. The [core rules audit](SECOND-EDITION-RULES.md) remains the baseline for the other mechanics.
 
 | Area | Verified progress | Remaining work |
 | --- | --- | --- |
 | 7.3 comparison | The reference audit documents differences from the previous app. | Complete the broader legacy, 2E and M20 comparison. |
 | 7.4 profile | Player a886273 added mage-ascension-2e v1, guided and blank creation, four sheet pages, backup and import. DM 2a7e003 added a read-only view. | The supplied interactive sheet has 703 mapped controls. Its two illustration buttons need manual handling. |
-| 7.5 rules | The creator implements core pools and basic freebie spending. All nine Sphere cards and the overview were checked in 7.5.1. | Check the starting Do cap of two and the two-point Talisman Background cost. The current creator applies generic costs and limits. Reconcile Prime 1 storage above Avatar (p. 212) with creation and the campaign tracks. Advancement, casting, combat and other references remain open. |
+| 7.5 rules | The creator implements core pools and basic freebie spending. All nine Sphere cards and the overview were checked in 7.5.1. | Check the starting Do cap of two and the two-point Talisman Background cost. The current creator applies generic costs and limits. Reconcile Prime 1 storage above Avatar (p. 212) with creation and the campaign tracks. Advancement, combat, Oracle and Cassandra remain open. Casting is a reference aid only. |
 | 7.6 conversion | 2E appears first for new characters. The unconfirmed v1 → M20 v1 converter remains available. | No converter to or from 2E. Keep existing IDs and originals intact. |
 | 7.7 validation | Local regression, browser and database checks are recorded in the [test log](TEST-LOG.md). Production checks confirmed the 012 columns, inventory objects and 014 support in both relevant functions. | Test offers with two signed-in players, staging sync, old and new clients, offline recovery and Android. No release sign-off. |
 
 ## Next development target
 
-**7.5.2 · Spells, rituals and casting.** Compare the app’s rotes with the rank boundaries and conjunctions in the audit. Check witnesses, difficulty, required successes, range, duration, damage and Paradox against printed pp. 162–171 and the Sphere examples. Record any campaign rulings separately. The Spheres tab is a shared reference. It does not enforce casting or change saved characters.
+**Proposed 7.5.3 · Creation checks and advancement.** Resolve the Do cap, Talisman cost and Avatar storage checks above. Verify XP costs, prerequisites and study discounts from the core audit before adding expenditure controls. Preserve existing character data.
 
 ## Historical implementation notes
 
