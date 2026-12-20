@@ -86,6 +86,7 @@ export function validate(sheet) {
   check(sheet,blank(),[]);
   if (!errors.length) {
     const {cabal,seekings,quiets} = sheet.page4;
+    if (sheet.conversionNotes!==undefined && typeof sheet.conversionNotes!=="string") errors.push("Invalid conversion notes");
     if (sheet.combat!==undefined && !validCombat(sheet)) errors.push("Invalid combat track");
     const strings = (item,keys)=>keys.every(k=>typeof item?.[k]==='string');
     const unique = list=>new Set(list.map(row=>row?.id)).size===list.length;

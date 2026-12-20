@@ -1,6 +1,22 @@
+import { ID as SECOND } from './mage-ascension-2e/schema.js';
 import { useState } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { getCharacterEditionSettings, previewConversion, saveConvertedCopy } from './editionSettings.js';
+
+function SecondEditionSummary({sheet}) {
+  const ratings=values=>Object.entries(values).filter(([,n])=>n).map(([k,n])=>k+' '+n).join(', ')||'None';
+  return <section>
+    <h4>Proposed Second Edition copy</h4>
+    <p>{sheet.identity.name||'Unnamed'} · {sheet.identity.tradition||'Tradition unassigned'}</p>
+    <p>Arete {sheet.arete} · Willpower {sheet.willBoxes.filter(v=>v===1).length}/{sheet.willpower}
+      {' '}· Quintessence {sheet.quintessence} · Paradox {sheet.paradox} · Wounds {sheet.health.filter(Boolean).length}/7</p>
+    <p><strong>Attributes</strong> · {ratings(sheet.attributes)}</p>
+    <p><strong>Abilities</strong> · {ratings(sheet.abilities)}</p>
+    <p><strong>Spheres</strong> · {ratings(sheet.spheres)}</p>
+    {sheet.conversionNotes && <details><summary>Conversion notes included in copy</summary>
+      <p style={{whiteSpace:'pre-wrap'}}>{sheet.conversionNotes}</p></details>}
+  </section>;
+}
 
 export default function CharacterEditionSettings({ record, onBack, onConverted }) {
   const [preview, setPreview] = useState(null);
@@ -24,7 +40,7 @@ export default function CharacterEditionSettings({ record, onBack, onConverted }
   const button = { background: 'transparent', color: G.gold, border: `1px solid ${G.goldDim}`, padding: '8px 14px', borderRadius: 4, cursor: 'pointer', fontFamily: 'Cinzel,serif' };
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: G.bg, color: G.text, padding: 16, boxSizing: 'border-box' }}>
-      <div style={{ maxWidth: 650, margin: '0 auto' }}>
+      <div style={{ overflowWrap: 'anywhere', maxWidth: 650, margin: '0 auto' }}>
         <button style={button} onClick={onBack}>← Back</button>
         <h2 style={{ color: G.gold, fontFamily: 'Cinzel,serif' }}>Character edition</h2>
         <p>{record?.sheet?.identity?.name || 'Unnamed character'}</p>
@@ -41,12 +57,13 @@ export default function CharacterEditionSettings({ record, onBack, onConverted }
             <strong>{choice.name}</strong>
             <p>{choice.change.message}</p>
             {choice.change.allowed
-              ? <button style={button} onClick={() => review(choice.id)}>Preview conversion</button>
+              ? <button style={button} onClick={() => review(choice.id)}>Preview conversion{choice.id===SECOND?' to 2E':''}</button>
               : <button disabled style={{ ...button, opacity: 0.5, cursor: 'not-allowed' }}>Conversion unavailable</button>}
             {preview?.targetEditionId === choice.id && <div>
               <h3>Conversion review</h3>
               <p>{settings.name} → {choice.name}</p>
-              <p>{preview.losses.length ? 'Information missing from the converted sheet' : 'The converter reported no losses.'}</p>
+              {choice.id===SECOND && <SecondEditionSummary sheet={preview.sheet}/>}
+              <p>{preview.losses.length ? 'Changes, defaults and information left on the original' : 'The converter reported no losses.'}</p>
               {preview.losses.map((loss, i) => <p key={i}>{loss}</p>)}
               {preview.warnings.map((warning, i) => <p key={i}>{String(warning)}</p>)}
               {[['Original sheet', preview.source.sheet], ['Converted sheet', preview.sheet]].map(([title, sheet]) =>

@@ -65,7 +65,7 @@ Mage: The Ascension Second Edition (2nd Edition) and its core rules are the auth
   - [x] 7.5.3 [Correct creation limits and implement Second Edition experience spending](SECOND-EDITION-ADVANCEMENT.md).
   - [x] 7.5.4 [Audit combat, wounds and recovery and implement per-character tracking](SECOND-EDITION-COMBAT.md).
   - [x] 7.5.5 [Align Oracle and Cassandra with WW4300 and add optional character checks](SECOND-EDITION-ADVISORS.md).
-- [ ] 7.6 Review and test directional conversion, source preservation and loss consent; verify compatibility of the preferred Second Edition choice before release.
+- [x] 7.6 [Review and test directional conversion, source preservation, loss consent and the preferred Second Edition choice](SECOND-EDITION-CONVERSION.md).
 - [ ] 7.7 Run player/DM regression checks, backups, cross-client compatibility, staging sync and device validation; document any deployment prerequisites. No production rollout without separate approval.
 
 Phase 7 is the active priority. The earlier M20 work is retained as optional edition support; its final layout audit remains open but deferred.

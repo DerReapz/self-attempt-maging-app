@@ -245,3 +245,7 @@ Preserve the campaign’s temporary and permanent marks. Store wound type separa
 ## 7.5.5 · Oracle and Cassandra · 20 December 2026
 
 Keep the campaign advisors on Second Edition. Make character sharing optional, show the projected fields and isolate consultations when switching mages. Use local rank and casting data for checks. Treat generated advice as a proposal. [Scope and limits](SECOND-EDITION-ADVISORS.md).
+
+## 7.6 · Conversion to Second Edition · 20 December 2026
+
+Allow direct v1 copies from the legacy and M20 profiles. Keep the previous legacy to M20 route and block reverse conversion. Use the existing preview, validation and fresh-source checks. Require acknowledgement for each 2E copy. Keep XP as reference text and put narrative material in optional editable conversion notes. See the [mapping and loss review](SECOND-EDITION-CONVERSION.md).

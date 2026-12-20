@@ -1,3 +1,5 @@
+import { ID as SECOND } from "../mage-ascension-2e/schema.js";
+import { fromM20 } from "../mage-ascension-2e/convert.js";
 import { defaultM20, M20_ID, normalizeM20, validateM20, damage } from './schema.js';
 import { attributes, primaryAbilities, spheres } from './creation.js';
 import { affinities } from './guided.js';
@@ -70,6 +72,7 @@ function backup(payload) {
 }
 
 export const m20Profile = {
+  conversions: { [SECOND]: fromM20 },
   id: M20_ID, name: 'Mage: The Ascension — 20th Anniversary Edition',
   publishedEdition: 'M20', status: 'standard',
   description: 'M20 core traits, focus and Spheres. Guided creation covers standard allocations and freebie purchases.',

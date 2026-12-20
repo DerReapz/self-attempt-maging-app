@@ -434,3 +434,9 @@ Documentation only. Checked that the OCR task follows all four existing M20 task
 - 183 player tests and 3 cross-app checks passed locally. New tests exercise both prompt paths, all 45 ranks, the sharing projection, permanent Willpower cap, malformed replies, rank limits and damage types.
 - Vite built with test settings and the existing chunk-size warning. Local Chromium at 375 and 1280 px tested Oracle and Cassandra with a mocked API, a mixed roster, insufficient ranks, literal markup, character switching, denied clipboard access and unchanged roster data. Combat smoke tests passed at both widths.
 - No real AI requests, provider credentials, live Supabase writes or Android tests. Provider availability and generated advice quality remain unverified.
+
+## Phase 7.6 · 20 December 2026
+
+- 189 player tests and 3 cross-app checks passed locally. The new coverage includes v1 direction gates, raw legacy records, M20 wounds, resource and rating limits, duplicate rows, extensions, inventory beyond six slots, unaccepted losses, altered previews and stale originals.
+- Copies round-tripped through app JSON and embedded PDF backups and vault payload mapping. Session payloads used the copy ID. Vite built using test settings with the existing chunk-size warning.
+- Local Chromium exercised legacy → 2E at 375 px and M20 → 2E at 1280 px. Checked cancellation, reset consent, blocked confirmation, source-only data in the report, new editor routing, editable notes, disabled reverse paths and unchanged source records. Synthetic roster only. Live transfers, staging sync and Android remain for 7.7.

@@ -98,6 +98,7 @@ export function Advantages({sheet,patch}) {
         onClick={()=>patch(['health',i],(sheet.health[i]+1)%3)}>{['□','⧄','☒'][sheet.health[i]]}</button></div>)}
       <p>Single line · temporary. Cross · permanent.</p>
       <label>Experience<textarea rows={3} value={sheet.experience} onChange={e=>patch(['experience'],e.target.value)}/></label>
+      {sheet.conversionNotes!==undefined && <label>Conversion notes<textarea rows={8} value={sheet.conversionNotes} onChange={e=>patch(["conversionNotes"],e.target.value)}/></label>}
     </section>
   </div>;
 }
