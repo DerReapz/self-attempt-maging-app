@@ -1,6 +1,6 @@
 import { useRef, useEffect } from 'react';
 import { attributes, abilities, spheres, traditions, choices, backgrounds, health, identity, tables } from './schema.js';
-import { used, costs } from './creation.js';
+import { used, freebieCost, quintessenceLimit } from './creation.js';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import './second.css';
 
@@ -10,10 +10,10 @@ export function Frame({children}) {
     '--line':g.border,'--base':g.bg,'--blue':g.blue,'--red':g.red}}><main>{children}</main></div>;
 }
 const title = s => s[0].toUpperCase()+s.slice(1);
-export function Dots({label,value,set,max=5,min=0,square=false}) {
+export function Dots({label,value,set,max=5,min=0,square=false,limit=max}) {
   return <span role="group" aria-label={label+' rating'} className={'dots'+(square?' boxes':'')}>
     {Array.from({length:max},(_,i)=><button type="button" key={i} aria-label={label+' '+(i+1)}
-      aria-pressed={i<value} onClick={()=>set(Math.max(min,value===i+1?i:i+1))}><span /></button>)}
+      disabled={i+1>limit && i+1>value} aria-pressed={i<value} onClick={()=>set(Math.max(min,value===i+1?i:i+1))}><span /></button>)}
   </span>;
 }
 export function Identity({sheet,patch,guided}) {
@@ -37,12 +37,12 @@ export function Traits({section,sheet,patch,guided=false}) {
   return <section><h2>{title(section)}</h2>
     {guided && <p>{magic?'Five dots plus one in '+(traditions[sheet.identity.tradition] || 'a Sphere of your choice')+'. Set each focus below. Raise Arete with freebies.':
       isAttr?'Add 7 / 5 / 3 dots in any priority order. Every Attribute begins at one.':
-      'Allocate 13 / 9 / 5 dots in any priority order. Up to three per Ability before freebies.'}</p>}
+      'Allocate 13 / 9 / 5 dots in any priority order. Up to three per Ability before freebies. Do starts at two or less, even with freebies.'}</p>}
     <div className="three">{Object.entries(groups).map(([group,names])=><div key={group}>
       {!magic && <h3>{group}{guided?' · '+used(sheet,section,names):''}</h3>}
       {names.map(name=><div className="trait" key={name}>
         <div className="row"><span>{name}</span><Dots label={name} min={isAttr?1:0}
-          max={guided&&!isAttr?3:5} value={sheet[section][name]} set={v=>patch([section,name],v)} /></div>
+          max={guided&&!isAttr?(name==='Do'?2:3):5} value={sheet[section][name]} set={v=>patch([section,name],v)} /></div>
         <input aria-label={name+(magic?' focus':' speciality')} placeholder={magic?'Focus':'Speciality'} value={sheet[text][name]}
           onChange={e=>patch([text,name],e.target.value)}/>
       </div>)}
@@ -79,11 +79,13 @@ function WillBox({i,value,update}) {
     <span>{value===2?'×':''}</span></button>;
 }
 export function Advantages({sheet,patch}) {
+  const limit=quintessenceLimit(sheet);
   return <div className="three"><div><RatedRows sheet={sheet} patch={patch}/><RatedRows sheet={sheet} patch={patch} other/></div>
     <section><h2>Advantages</h2>
       {['arete','willpower','quintessence','paradox'].map((k,i)=><div key={k} className={k}>
         <h3>{title(k)} · {sheet[k]}</h3>
-        <Dots label={title(k)} min={i<2?1:0} max={10} square={i>1} value={sheet[k]} set={v=>patch([k],v)}/>
+        <Dots label={title(k)} min={i<2?1:0} max={10} limit={k==='quintessence'?limit:10} square={i>1} value={sheet[k]} set={v=>patch([k],v)}/>
+        {k==='quintessence' && limit<10 && <p>Prime 1 required above Avatar ({limit}).{sheet.quintessence>limit?' Existing excess retained. You can reduce it.':''}</p>}
         {k==='willpower' && <>
           <div className="dots">{sheet.willBoxes.map((v,j)=><WillBox key={j} i={j} value={v} update={n=>patch(['willBoxes',j],n)}/>)}</div>
           <p>Tap to spend or restore. Hold or press A to toggle availability.</p>
@@ -125,7 +127,7 @@ export function Details({sheet,patch}) {
 
 export function Freebies({base,extras,setExtra,result}) {
   function buy(key,label,start,max) {
-    const cost=costs[key.split('.')[0]];
+    const cost=freebieCost(base,key);
     if (!start && !extras[key] && key!=='quintessence') return null;
     return <div className="row" key={key}><span>{label} · {cost} pt{cost===1?'':'s'}</span>
       <button aria-label={'Refund '+label} disabled={!extras[key]} onClick={()=>setExtra(key,-1)}>−</button>
@@ -135,14 +137,14 @@ export function Freebies({base,extras,setExtra,result}) {
   }
   const start=result.sheet.quintessence-4*(extras.quintessence||0);
   return <section><h2>Freebies · {15-result.spent} left</h2>
-    <p>Only previously purchased traits can be raised. Quintessence starts at Avatar and increases four points per purchase.</p>
-    {buy('arete','Arete',1,9)}{buy('willpower','Willpower',5,5)}{buy('quintessence','Quintessence',start,Math.floor((10-start)/4))}
+    <p>Only previously purchased traits can be raised. Quintessence starts at Avatar and increases four points per purchase with Prime 1. Talismans cost two freebies per dot.</p>
+    {buy('arete','Arete',1,9)}{buy('willpower','Willpower',5,5)}{buy('quintessence','Quintessence',start,Math.floor((quintessenceLimit(result.sheet)-start)/4))}
     {result.sheet.arete>3 && <p>Starting Arete above three exceeds the core book recommendation. Check with your Storyteller.</p>}
     <div className="two">{['attributes','abilities','spheres','backgrounds'].map(k=><div key={k}>
       <h3>{title(k)}</h3>
       {Object.entries(base[k]).map(([name,row])=>{
         const value=k==='backgrounds'?row.value:row;
-        return buy(k+'.'+name,k==='backgrounds'?row.name||'Background '+(+name+1):name,value,(k==='spheres'?3:5)-value);
+        return buy(k+'.'+name,k==='backgrounds'?row.name||'Background '+(+name+1):name,value,(k==='spheres'?3:name==='Do'?2:5)-value);
       })}
     </div>)}</div>
   </section>;

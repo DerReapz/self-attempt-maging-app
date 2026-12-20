@@ -43,3 +43,6 @@
 .second .quintessence { color:var(--blue); }
 .second .paradox { color:var(--red); }
 .second :is(.quintessence,.paradox) h3 { color:inherit; }
+.second .xp-check { display:flex; align-items:flex-start; gap:10px; }
+.second .xp-check input[type=checkbox] { width:18px; height:18px; flex:none; }
+.second header button[aria-pressed=true] { color:var(--base); background:var(--gold); }

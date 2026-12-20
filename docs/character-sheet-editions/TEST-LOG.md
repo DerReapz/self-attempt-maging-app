@@ -416,3 +416,9 @@ Documentation only. Checked that the OCR task follows all four existing M20 task
 - Matched every prior example name at 77f111d to exactly one reviewed entry. Manually compared ranks, effects and ritual guidance with the WW4300 scan, including the printed charts on pp. 170–171 and crafting on p. 245.
 - Node 24 passed 159/159 player tests and 3/3 cross-app checks. The five new tests include all ranks, ordinary modifiers and witness contexts, damage bands, sample conjunctions and ritual recovery. Vite built with test client settings and warned about chunk size.
 - Local Chromium at 320 × 780 and 1280 × 780 opened all 71 examples and 13 rule entries by keyboard. Checked each explanation and page reference, rank 3 results with modifiers 0 and +3, and table fit. No browser errors. No live data, native device or AI service tests.
+
+## Phase 7.5.3 · 20 December 2026
+
+- Confirmed WW4300 creation limits, Prime storage, both XP charts and pp. 227–228 on study and Seekings. Updated the guided fixture to move the third starting Do dot to Firearms.
+- Node 24 passed all 167 player tests and 3 cross-app checks. Coverage includes pricing, study, Arete, rating caps, unavailable purchases, retained inventory and history, XP validation and JSON/PDF round trips. Vite built with test settings and a chunk-size warning.
+- Local Chromium used a blank character at 375 px and guided creation at 1280 px. Tested a 30 XP award, Seeking gate, Arete purchase, Instruction discount on Occult and persistence after reopening. Opened the guided character on the DM dashboard with simulated session data. No live player writes or Android tests.

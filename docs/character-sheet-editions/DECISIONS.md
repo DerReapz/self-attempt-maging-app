@@ -233,3 +233,7 @@ The campaign uses WW4300. The global Spheres tab is explicitly Second Edition re
 ## 7.5.2 · Spells and rituals · 20 December 2026
 
 Keep the original example names for lookup. Tie requirements to the method described and show printed WW4300 pages. Use p. 245 for crafting, document the differing Prime 3 summary on p. 215 and keep the Background rules distinct. Let the table choose casting context. Compare ordinary single-roll outcomes without changing a character or assuming an extended ritual has triggered backlash. See the [comparison and limits](SECOND-EDITION-CASTING.md).
+
+## 7.5.3 · Creation and experience · 20 December 2026
+
+Use the current rating for XP prices. Apply the Talisman premium to both allocation and additional dots. Keep existing Experience text separate from spendable XP. Keep earned and spent points in one optional sheet history and save purchases with the rating. Retain manual edits, require player confirmation of story prerequisites, and preserve existing excess Quintessence. [Rules, source choices and limitations](SECOND-EDITION-ADVANCEMENT.md).

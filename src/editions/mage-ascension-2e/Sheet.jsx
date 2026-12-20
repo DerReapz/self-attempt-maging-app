@@ -4,6 +4,7 @@ import { saveCharacterEdits } from '../../utils/rosterEdits.js';
 import { exportToPDF } from '../../utils/pdfExport.js';
 import { validate } from './schema.js';
 import { Frame, Identity, Traits, Advantages, Details } from './Fields.jsx';
+import Experience from './Experience.jsx';
 import InventoryPage from '../InventoryPage.jsx';
 import HistoryPage from '../history/HistoryPage.jsx';
 
@@ -24,14 +25,19 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
   const validation=validate(sheet);
   function save() {
     if (!dirty || saved.current.sheet===sheet) return true;
-    try {
-      if (!validation.valid) throw new Error(validation.errors[0]);
-      const next=saveCharacterEdits(charId,record,sheet);
-      saved.current=next;
-      setRecord(next);
-      setError('');
-      return true;
-    } catch (e) { setError(e.message); return false; }
+    try { return commit(sheet); }
+    catch (e) { setError(e.message); return false; }
+  }
+  // XP and its new rating must be written together against the original record.
+  function commit(updated) {
+    const check=validate(updated);
+    if (!check.valid) throw new Error(check.errors[0]);
+    const next=saveCharacterEdits(charId,record,updated);
+    saved.current=next;
+    setRecord(next);
+    setSheet(next.sheet);
+    setError('');
+    return true;
   }
   useEffect(()=>{
     if (!dirty) return;
@@ -56,13 +62,14 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
         <button onClick={async()=>{try { await exportToPDF({...record,sheet}); } catch(e) {setError(e.message);} }}>PDF</button>
       </div>
       <div className="row"><small role="status">{dirty?'Unsaved changes':'Saved'}</small>
+        <button aria-pressed={tab===4} onClick={e=>{e.currentTarget.closest(".second").scrollTop=0;select(4);}}>XP</button>
         <button onClick={()=>save() && onEditionSettings()}>Character edition</button></div>
       <nav>{['Sheet I','Sheet II','Sheet III','Sheet IV'].map((label,i)=>
         <button key={label} aria-current={i===tab} onClick={()=>select(i)}>{label}</button>)}</nav>
       {error && <div role="alert">{error} <button onClick={save}>Retry</button>
         <button onClick={()=>window.confirm('Discard unsaved changes?') && onBack()}>Discard</button></div>}
     </header>
-    {!validation.valid?<p role="alert">This sheet needs review. {validation.errors[0]}</p>:tab===0?<>
+    {!validation.valid?<p role="alert">This sheet needs review. {validation.errors[0]}</p>:tab===4?<Experience sheet={sheet} commit={commit}/>:tab===0?<>
       <Identity {...props}/><Traits {...props} section="attributes"/><Traits {...props} section="abilities"/>
       <Traits {...props} section="spheres"/><Advantages {...props}/>
     </>:tab===1?<Details {...props}/>:tab===2?<InventoryPage charId={charId} sheet={sheet} setSheet={setSheet} card={card} hideVehicles/>:

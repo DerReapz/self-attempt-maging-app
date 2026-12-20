@@ -1,3 +1,4 @@
+import { award, advance } from './experience.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { blank, ID, validate, attributes, abilities } from './schema.js';
@@ -14,7 +15,7 @@ function mage() {
     essence:'Dynamic',tradition:'Order of Hermes'});
   Object.values(attributes).flat().forEach((name,i)=>s.attributes[name]=[4,3,3,3,3,2,2,2,2][i]);
   Object.values(abilities).forEach((names,i)=>{
-    [ [3,3,3,3,1],[3,3,3],[3,2] ][i].forEach((v,j)=>s.abilities[names[j]]=v);
+    [ [3,3,3,3,1],[2,3,3,1],[3,2] ][i].forEach((v,j)=>s.abilities[names[j]]=v);
   });
   s.backgrounds[0]={name:'Avatar',value:3};
   s.backgrounds[1]={name:'Allies',value:4};
@@ -77,11 +78,35 @@ test('2E backup round trip includes the four pages, profile and character ID',as
   sheet.gearCarried[0]='2 × Scroll';
   sheet.page4.seekings.push({id:'a',date:'1995-01-01',text:'Awake'});
   sheet.weapons[0].Weapon='Staff';
-  const record=createCharacterRecord(sheet,{editionId:ID,schemaVersion:1});
+  const record=createCharacterRecord(advance(award(sheet,4,'Test award'),'Do',{trained:true}),{editionId:ID,schemaVersion:1});
   const json=parseCharacterBackup(createCharacterBackup({[record.id]:record}));
   const pdf=await importFromPDF(new Blob([buildPDFBytes(record)]));
   for(const [type,source] of [['app-json-backup-record',json[record.id]],['mage-data-pdf-payload',pdf]]){
     assert.deepEqual(mapImportedCharacterPayload(ID,type,source).character,record);
     assert.equal(mapImportedCharacterPayload(ID,type,{...source,schemaVersion:2}).ok,false);
   }
+});
+
+test('creation enforces Do caps, weighted Backgrounds and Prime after revisiting steps',()=>{
+  const s=mage();
+  s.abilities.Do=3;
+  s.abilities.Firearms=0;
+  assert.ok(evaluate(s,extras).errors.Abilities);
+  const base=mage();
+  assert.ok(evaluate(base,{...extras,willpower:0,'abilities.Do':1}).errors.Freebies);
+  base.backgrounds[1]={name:'Talisman',value:2};
+  const purchase={...extras,willpower:0,'backgrounds.1':1};
+  const r=evaluate(base,purchase);
+  assert.equal(r.valid,true);
+  assert.equal(r.spent,15);
+  assert.equal(r.sheet.backgrounds[1].value,3);
+  base.backgrounds[1].name='Allies';
+  assert.ok(evaluate(base,purchase).errors.Backgrounds);
+  const q=mage();
+  const buys={...extras,willpower:1,quintessence:1};
+  assert.equal(evaluate(q,buys).valid,true);
+  q.spheres.Prime=0;
+  q.spheres.Mind=2;
+  assert.ok(evaluate(q,buys).errors.Freebies);
+  assert.equal(evaluate(q,extras).valid,true);
 });

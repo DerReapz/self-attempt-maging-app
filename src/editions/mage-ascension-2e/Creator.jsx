@@ -3,7 +3,7 @@ import { createCharacterRecord } from '../../utils/storage.js';
 import { insertCharacter } from '../../utils/rosterEdits.js';
 import { prepareEditionSheet } from '../registry.js';
 import { blank, ID } from './schema.js';
-import { evaluate } from './creation.js';
+import { evaluate, backgroundSpend } from './creation.js';
 import { Frame, Identity, Traits, RatedRows, Freebies } from './Fields.jsx';
 import { withField } from './Sheet.jsx';
 
@@ -29,7 +29,7 @@ export default function Creator({onDone,onCancel}) {
     </header>
     {step===0 && <Identity {...props}/>}
     {[1,2,4].includes(step) && <Traits {...props} section={steps[step].toLowerCase()}/>}
-    {step===3 && <><p>Allocate seven dots. Avatar determines starting Quintessence.</p><RatedRows {...props}/></>}
+    {step===3 && <><p>{backgroundSpend(base.backgrounds)} / 7 Background points. A Talisman costs two per dot. Start a named item with “Talisman”. Avatar sets starting Quintessence.</p><RatedRows {...props}/></>}
     {step===5 && <Freebies base={base} result={result} extras={extras}
       setExtra={(key,delta)=>setExtras(e=>({...e,[key]:(e[key]||0)+delta}))}/>}
     {step===6 && <section>

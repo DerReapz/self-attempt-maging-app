@@ -87,6 +87,14 @@ export function validate(sheet) {
     const {cabal,seekings,quiets} = sheet.page4;
     const strings = (item,keys)=>keys.every(k=>typeof item?.[k]==='string');
     const unique = list=>new Set(list.map(row=>row?.id)).size===list.length;
+    if (sheet.xpLog !== undefined) {
+      let balance = 0;
+      if (!Array.isArray(sheet.xpLog) || sheet.xpLog.some(entry => {
+        if (!strings(entry,['date','description','note']) || !Number.isSafeInteger(entry.change) || !entry.change) return true;
+        balance += entry.change;
+        return balance < 0 || !Number.isSafeInteger(balance);
+      })) errors.push('Invalid XP history');
+    }
     for (const list of [seekings,quiets]) {
       if (!unique(list) || list.some(row=>!strings(row,['id','date','text']))) errors.push('Invalid journal entry');
     }
