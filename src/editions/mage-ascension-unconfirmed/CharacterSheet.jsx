@@ -82,10 +82,7 @@ export default function CharacterSheet({ charId, onBack, onEditionSettings }) {
     if (!ch) return;
     try {
       toast2('Generating PDF…');
-      const res = await exportToPDF({ ...ch, sheet });
-      if (res?.method === 'native-pdf')        toast2('Saved to Documents ✓');
-      else if (res?.method === 'print-dialog') toast2('Use “Save as PDF” in print dialog');
-      else                                     toast2('PDF exported ✓');
+      toast2(await exportToPDF({ ...ch, sheet }));
     } catch (e) {
       console.error('PDF export failed:', e);
       toast2('PDF export failed: ' + (e?.message || 'unknown error'));

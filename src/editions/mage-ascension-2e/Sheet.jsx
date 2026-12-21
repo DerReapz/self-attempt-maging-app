@@ -18,6 +18,8 @@ export function withField(sheet,[key,...rest],value) {
 }
 
 export default function Sheet({charId,onBack,onEditionSettings}) {
+  const [exportStatus, setExportStatus] = useState('');
+  const [exporting, setExporting] = useState(false);
   const [record,setRecord]=useState(()=>readRosterForUpdate()[charId]);
   const [sheet,setSheet]=useState(record.sheet);
   const [tab,select]=useState(0);
@@ -62,7 +64,13 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
       <div className="row">
         <button onClick={()=>save() && onBack()}>Back</button>
         <strong>{sheet.identity?.name || 'Unnamed Mage'} · 2nd Edition</strong>
-        <button onClick={async()=>{try { await exportToPDF({...record,sheet}); } catch(e) {setError(e.message);} }}>PDF</button>
+        <button disabled={exporting} onClick={async () => {
+          setExporting(true);
+          setExportStatus('Preparing PDF…');
+          try { setExportStatus(await exportToPDF({ ...record, sheet })); }
+          catch (e) { setExportStatus('PDF export failed: ' + e.message); }
+          finally { setExporting(false); }
+        }}>{exporting ? 'Exporting…' : 'PDF'}</button>
       </div>
       <div className="row"><small role="status">{dirty?'Unsaved changes':'Saved'}</small>
         <button aria-pressed={tab===5} onClick={e=>{e.currentTarget.closest(".second").scrollTop=0;select(5);}}>Combat</button>
@@ -70,6 +78,7 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
         <button onClick={()=>save() && onEditionSettings()}>Character edition</button></div>
       <nav>{['Sheet I','Sheet II','Sheet III','Sheet IV'].map((label,i)=>
         <button key={label} aria-current={i===tab} onClick={()=>select(i)}>{label}</button>)}</nav>
+      {exportStatus && <div role="status">{exportStatus}</div>}
       {error && <div role="alert">{error} <button onClick={save}>Retry</button>
         <button onClick={()=>window.confirm('Discard unsaved changes?') && onBack()}>Discard</button></div>}
     </header>

@@ -175,8 +175,7 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
           .map(([id, record]) => [id, normalizeCharacterRecord(record, id)])
           .filter(([, record]) => record !== null),
       );
-      await exportAllAsPDFZip(exportable);
-      toast2('Backup ZIP downloaded ✓', 4000);
+      toast2(await exportAllAsPDFZip(exportable), 4000);
     } catch (e) {
       toast2('Backup failed: ' + e.message);
     } finally {
@@ -208,8 +207,7 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
 
   const handleExportSingle = async (ch) => {
     try {
-      await exportCharAsPDF(ch);
-      toast2('PDF downloaded ✓');
+      toast2(await exportCharAsPDF(ch), 4000);
     } catch (e) {
       toast2('PDF export failed: ' + e.message);
     }

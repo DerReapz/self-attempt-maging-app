@@ -1,3 +1,5 @@
+import { pdfSections } from './pdfSections.js';
+import { registerPlugin } from '@capacitor/core';
 import { M20_ID } from '../editions/mage-ascension-m20/schema.js';
 import { jsPDF } from 'jspdf';
 import { normalizeCharacterRecord } from './storage.js';
@@ -191,29 +193,20 @@ function buildPDFDoc(ch) {
 
   if (ch.editionId === M20_ID || ch.editionId === 'mage-ascension-2e') {
     title(ch.editionId === M20_ID ? '20th Anniversary Edition' : '2nd Edition');
-    const write = (value, path) => {
-      if (path.at(-1) === 'sketch' && typeof value === 'string' && value.startsWith('data:image')) return;
-      if (value && typeof value === 'object') {
-        for (const [k, child] of Object.entries(value)) write(child, [...path, k]);
-        return;
-      }
-      if (value === '' || value == null) return;
+    for (const [heading, rows] of pdfSections(s, ch.editionId === M20_ID)) {
+      ensure(36);
+      title(heading);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
       doc.setTextColor(40, 32, 16);
-      const lines = doc.splitTextToSize(path.join(' / ') + ': ' + String(value), PAGE_W - 2*M - 4);
-      for (const line of lines) {
-        ensure(14);
-        doc.text(line, M, y + 9);
-        y += 13;
+      for (const row of rows) {
+        for (const line of doc.splitTextToSize(row, PAGE_W - 2*M - 4)) {
+          ensure(14);
+          doc.text(line, M, y + 9);
+          y += 13;
+        }
       }
-    };
-    for (const [key, value] of Object.entries(s)) {
-      if (value && typeof value === 'object') {
-        ensure(34);
-        title(key);
-        for (const [part, child] of Object.entries(value)) write(child, [part]);
-      } else write(value, [key]);
+      y += 5;
     }
     return doc;
   }
@@ -388,73 +381,44 @@ export function buildPDFBytes(character) {
   return new Uint8Array(buildPDFDoc(ch).output('arraybuffer'));
 }
 
-// Download a single character as a PDF file in the browser.
-export async function exportCharAsPDF(character) {
-  const ch = normalizeCharacterRecord(character, character?.id);
-  if (!ch?.sheet) throw new Error('Cannot export a character without valid sheet data.');
-  const safeName = (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_ -]/gi, '_');
-  const isNative = await detectNative();
+const mageExport = registerPlugin('MageExport');
 
-  if (isNative) {
-    return exportToPDF(ch);
+// Interactive exports use Android's system document picker. Automatic
+// backups continue to use the configured backup location.
+export async function saveExport(name, bytes, type) {
+  if (await detectNative()) {
+    const { Capacitor } = await import('@capacitor/core');
+    if (Capacitor.isPluginAvailable('MageExport')) {
+      const result = await mageExport.save({ name, data: arrayBufferToBase64(bytes) });
+      return result?.cancelled ? 'Export cancelled' : 'Saved ' + name;
+    }
+    // Older shells can only share files exposed by the cache provider.
+    const { Filesystem, Directory } = await import('@capacitor/filesystem');
+    const { Share } = await import('@capacitor/share');
+    const path = 'exports/' + crypto.randomUUID() + '/' + name;
+    const { uri } = await Filesystem.writeFile({ path, data: arrayBufferToBase64(bytes), directory: Directory.Cache, recursive: true });
+    await Share.share({ title: name, files: [uri], dialogTitle: 'Save or share ' + name });
+    return 'Export shared';
   }
 
-  // Use the same metadata-bearing PDF generator in the browser and on Android.
-  // The print-dialog route cannot reliably preserve the MAGE_DATA restore payload.
-  const blob = new Blob([buildPDFDoc(ch).output('arraybuffer')], { type: 'application/pdf' });
-  const filename = `${safeName}.pdf`;
-
+  const blob = new Blob([bytes], { type });
   try {
     const { saveToDirHandle } = await import('./backupLocation.js');
-    if (await saveToDirHandle(filename, blob)) return { method: 'pdf-dir-write' };
-  } catch { /* fall through to download */ }
-
+    if (await saveToDirHandle(name, blob)) return 'Saved ' + name;
+  } catch { /* Fall back to a browser download. */ }
   const url = URL.createObjectURL(blob);
-  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-  return { method: 'pdf-download' };
+  try { a.click(); }
+  finally { a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
+  return 'Download started: ' + name;
 }
 
-// ── Public entry point ─────────────────────────────────────────────────────
 export async function exportToPDF(character) {
   const ch = normalizeCharacterRecord(character, character?.id);
   if (!ch?.sheet) throw new Error('Cannot export a character without valid sheet data.');
-  const safeName = (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_\- ]/gi, '_');
-  const isNative = await detectNative();
-
-  if (isNative) {
-    // Native (Android): generate real PDF, save to configured directory, share
-    const { getNativeDir } = await import('./backupLocation.js');
-    const dirId = getNativeDir();
-    const doc    = buildPDFDoc(ch);
-    const base64 = arrayBufferToBase64(doc.output('arraybuffer'));
-    const { Filesystem, Directory } = await import('@capacitor/filesystem');
-    const fileName = `${safeName}.pdf`;
-    const dir      = Directory[dirId] || Directory.Documents;
-    const path     = dirId === 'ExternalStorage' ? `MageBackups/${fileName}` : fileName;
-    if (dirId === 'ExternalStorage') {
-      try { await Filesystem.mkdir({ path: 'MageBackups', directory: dir, recursive: true }); } catch {}
-    }
-    const writeResult = await Filesystem.writeFile({ path, data: base64, directory: dir });
-    const uri = writeResult?.uri
-      || (await Filesystem.getUri({ path, directory: dir })).uri;
-    try {
-      const { Share } = await import('@capacitor/share');
-      await Share.share({
-        title: `${ch.sheet?.identity?.name || 'Mage'} — Character Sheet`,
-        url: uri,
-        dialogTitle: 'Open or share PDF',
-      });
-    } catch {
-      // User dismissed share dialog; file is already saved
-    }
-    return { method: 'native-pdf', uri };
-  }
-
-  // Browser/PWA exports must use the metadata-bearing PDF path as well,
-  // otherwise the app cannot restore its own exported PDF.
-  return exportCharAsPDF(ch);
+  const name = String(ch.sheet.identity?.name || '').replace(/[^a-z0-9_ -]/gi, '_').trim().slice(0, 100) || 'mage_character';
+  return saveExport(name + '.pdf', buildPDFBytes(ch), 'application/pdf');
 }
+
+export const exportCharAsPDF = exportToPDF;

@@ -1,3 +1,4 @@
+import { exportToPDF } from '../../utils/pdfExport.js';
 import { useState } from 'react';
 import { readRosterForUpdate, saveAll } from '../../utils/storage.js';
 import { prepareEditionSheet } from '../registry.js';
@@ -6,6 +7,8 @@ import { experienceQuotes } from './experience.js';
 import { Fields, Frame, title } from './Fields.jsx';
 
 export default function Sheet({ charId, onBack, onEditionSettings }) {
+  const [exportStatus, setExportStatus] = useState('');
+  const [exporting, setExporting] = useState(false);
   const [original, setOriginal] = useState(() => readRosterForUpdate()[charId]);
   const [sheet, setSheet] = useState(() => normalizeM20(original.sheet));
   const [section, setSection] = useState('identity');
@@ -36,8 +39,16 @@ export default function Sheet({ charId, onBack, onEditionSettings }) {
   return <Frame name={sheet.identity.name || 'Unnamed mage'} actions={<>
     <button onClick={() => save() && onBack()}>Back to roster</button>
     <button onClick={() => save() && onEditionSettings()}>Character edition</button>
+    <button disabled={exporting} onClick={async () => {
+          setExporting(true);
+          setExportStatus('Preparing PDF…');
+          try { setExportStatus(await exportToPDF({ ...original, sheet })); }
+          catch (e) { setExportStatus('PDF export failed: ' + e.message); }
+          finally { setExporting(false); }
+        }}>{exporting ? 'Exporting…' : 'PDF'}</button>
     <button className="primary" disabled={!dirty || !!errors.length} onClick={save}>Save</button>
   </>}>
+    {exportStatus && <p role="status">{exportStatus}</p>}
     <nav>{['identity','attributes','abilities','backgrounds','focus','spheres','resources','notes'].map(key =>
       <button key={key} aria-current={section === key} onClick={() => setSection(key)}>{title(key)}</button>)}</nav>
     <p role="status">{status || (dirty ? 'Unsaved edits · Save before closing the app.' : 'Arete ' + sheet.arete + ' · Willpower ' + sheet.willpower.current + '/' + sheet.willpower.permanent)}</p>
