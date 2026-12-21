@@ -46,6 +46,9 @@ export default function PlayerUpdates() {
   return <section aria-label="Player updates" style={{marginBottom:24,color:theme.text}}>
     <h3 style={{color:theme.gold}}>{current.channel==='mage-player-public-v1'?'Mage Player':'Player Staging'} updates</h3>
     <p style={{margin:'8px 0'}}>Installed build {current.version}</p>
+    {current.version!==current.bundled && <p style={{marginBottom:8,color:theme.textDim}}>
+      Web update installed · {current.channel==='mage-player-public-v1'?'Public':'Experimental'} channel
+    </p>}
     <p role="status" style={{marginBottom:12}}>{message}</p>
     <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
       <button style={style} disabled={busy} onClick={()=>check()}>Check for updates</button>
