@@ -149,7 +149,7 @@ try {
     await button('Open roster').tap();
     const notice=page.getByRole('complementary',{name:'Player update'});
     await notice.waitFor();
-    assert.match(await notice.innerText(),track==='public'?/Public channel/:/Experimental channel/);
+    assert.match(await notice.innerText(),track==='public'?/Mage Player \[full\]/:/Mage Player \[test\]/);
     assert.ok(await notice.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await button('Later').tap();
     await button('Check for updates').tap();

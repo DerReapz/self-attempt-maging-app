@@ -17,8 +17,10 @@ jobs:
     env:
       VITE_SUPABASE_URL: https://ivyhhqtonrakxuttmhed.supabase.co
       PLAYER_ID: ${{ github.ref_name == 'gpt-fork' && 'com.magesheet.ascension.gptfork' || 'com.magesheet.ascension.staging' }}
-      PLAYER_NAME: ${{ github.ref_name == 'gpt-fork' && 'Mage Player' || 'Mage Player Staging' }}
+      PLAYER_NAME: ${{ github.ref_name == 'gpt-fork' && 'Mage Player [full]' || 'Mage Player [test]' }}
       TRACK: ${{ github.ref_name == 'gpt-fork' && 'public' || 'staging' }}
+      # Release label shown in file names: [full] public, [test] staging.
+      LABEL: ${{ github.ref_name == 'gpt-fork' && 'full' || 'test' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -133,11 +135,11 @@ jobs:
             throw Error('Unexpected APK backend configuration');
           JS
           test "$(unzip -p "$apk" assets/public/mage-version.txt)" = "$GITHUB_RUN_ID"
-          cp "$apk" Mage-Player-${{ env.TRACK }}.apk
-          sha256sum Mage-Player-${{ env.TRACK }}.apk
+          cp "$apk" Mage-Player-${{ env.LABEL }}.apk
+          sha256sum Mage-Player-${{ env.LABEL }}.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: mage-player-${{ env.TRACK }}-debug
-          path: Mage-Player-${{ env.TRACK }}.apk
+          name: mage-player-${{ env.LABEL }}-debug
+          path: Mage-Player-${{ env.LABEL }}.apk
           if-no-files-found: error
           retention-days: 30

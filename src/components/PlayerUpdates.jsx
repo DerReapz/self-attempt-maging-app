@@ -3,7 +3,8 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { useTheme } from '../context/ThemeContext.jsx';
 
 const native=registerPlugin('PlayerUpdates');
-const channelName=info=>info.channel==='mage-player-public-v1'?'Public':'Experimental';
+// Releases are labelled [full] (public, gpt-fork) and [test] (staging).
+const channelName=info=>'Mage Player '+(info.channel==='mage-player-public-v1'?'[full]':'[test]');
 const interval=6*60*60*1000;
 
 // Keep a single check alive while switching between sheets and Settings.
@@ -98,7 +99,7 @@ export function UpdateNotice({updates,home}) {
     <div role="status" style={{flex:'1 1 200px'}}>
       <strong style={{fontFamily:'Cinzel,serif',color:t.gold}}>Update available</strong>
       <p style={{font:'14px/1.45 system-ui',marginTop:4}}>{failed?message:
-        channelName(current)+' channel · Mage will restart after installation.'}</p>
+        channelName(current)+' · Mage will restart after installation.'}</p>
     </div>
     <div style={{display:'flex',gap:8}}>
       <button style={controls(t)} onClick={hide}>Later</button>
@@ -114,7 +115,7 @@ export default function PlayerUpdates({updates}) {
   const {current,available,message,busy,check,install,restore}=updates;
   return <section aria-label="Player updates" style={{marginBottom:24,color:t.text}}>
     <h3 style={{color:t.gold}}>Mage Player updates</h3>
-    <p style={{margin:'8px 0'}}>{channelName(current)} channel · Build {current.version}</p>
+    <p style={{margin:'8px 0'}}>{channelName(current)} · Build {current.version}</p>
     <p role="status" style={{marginBottom:12}}>{message}</p>
     <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
       <button style={controls(t)} disabled={!!busy} onClick={()=>check()}>Check for updates</button>
