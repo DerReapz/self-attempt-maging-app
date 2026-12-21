@@ -1,11 +1,14 @@
-name: Player staging web update
+name: Player web update
 on:
   push:
-    branches: [mage-player-staging-release]
+    branches: [gpt-fork, staging]
+    paths: ['.github/player-web-release']
+env:
+  TRACK: ${{ github.ref_name == 'gpt-fork' && 'public' || 'staging' }}
 permissions:
   contents: read
 concurrency:
-  group: player-staging-web
+  group: player-web-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   package:
@@ -14,8 +17,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Only ship the current gpt-fork revision
-        run: test "$(git ls-remote origin refs/heads/gpt-fork | cut -f1)" = "$GITHUB_SHA"
+      - name: Only ship the current channel revision
+        run: test "$(git ls-remote origin refs/heads/$GITHUB_REF_NAME | cut -f1)" = "$GITHUB_SHA"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -53,8 +56,8 @@ jobs:
       - name: Publish only the manifest and web archive
         run: |
           set -euo pipefail
-          ref=refs/heads/mage-player-staging-updates
-          test "$(git ls-remote origin refs/heads/mage-player-staging-release | cut -f1)" = "$GITHUB_SHA"
+          ref=refs/heads/mage-player-${TRACK}-updates
+          test "$(git ls-remote origin refs/heads/$GITHUB_REF_NAME | cut -f1)" = "$GITHUB_SHA"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           parent=()
@@ -68,5 +71,5 @@ jobs:
             blob=$(git hash-object -w "release-web/$file")
             git update-index --add --cacheinfo "100644,$blob,$file"
           done
-          commit=$(git commit-tree "$(git write-tree)" "${parent[@]}" -m "Player staging $GITHUB_RUN_ID from $GITHUB_SHA")
+          commit=$(git commit-tree "$(git write-tree)" "${parent[@]}" -m "Player $TRACK $GITHUB_RUN_ID from $GITHUB_SHA")
           git push origin "$commit:$ref"

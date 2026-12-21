@@ -2,18 +2,23 @@ name: Build APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [gpt-fork, staging]
+    paths: ['.github/player-shell']
 
 permissions:
   contents: read
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/gpt-fork'
+    if: (github.ref == 'refs/heads/gpt-fork' || github.ref == 'refs/heads/staging') && !github.event.deleted
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       VITE_SUPABASE_URL: https://ivyhhqtonrakxuttmhed.supabase.co
-      STAGING_ID: com.magesheet.ascension.staging
+      PLAYER_ID: ${{ github.ref_name == 'gpt-fork' && 'com.magesheet.ascension.gptfork' || 'com.magesheet.ascension.staging' }}
+      PLAYER_NAME: ${{ github.ref_name == 'gpt-fork' && 'Mage Player' || 'Mage Player Staging' }}
+      TRACK: ${{ github.ref_name == 'gpt-fork' && 'public' || 'staging' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,6 +28,8 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
+          cache: gradle
+          cache-dependency-path: package-lock.json
           java-version: 17
       - run: npm ci
 
@@ -32,7 +39,7 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           import fs from 'node:fs';
-          const { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: apikey, STAGING_ID } = process.env;
+          const { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: apikey, PLAYER_ID } = process.env;
           if (url !== 'https://ivyhhqtonrakxuttmhed.supabase.co' || !/^sb_publishable_[\w-]+$/.test(apikey))
             throw Error('Expected the mage-staging URL and publishable key');
           const res = await fetch(url + '/auth/v1/settings', {
@@ -44,8 +51,8 @@ jobs:
             throw Error('Check staging email confirmation settings');
           const file = 'capacitor.config.json';
           const config = JSON.parse(fs.readFileSync(file));
-          config.appId = STAGING_ID;
-          config.appName = 'Mage Player Staging';
+          config.appId = PLAYER_ID;
+          config.appName = process.env.PLAYER_NAME;
           fs.writeFileSync(file, JSON.stringify(config, null, 2));
           JS
           npm run build
@@ -115,8 +122,8 @@ jobs:
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           "$tools/apksigner" verify "$apk"
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='$STAGING_ID'" "$RUNNER_TEMP/badging.txt"
-          grep -F "application-label:'Mage Player Staging'" "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='$PLAYER_ID'" "$RUNNER_TEMP/badging.txt"
+          grep -F "application-label:'$PLAYER_NAME'" "$RUNNER_TEMP/badging.txt"
           unzip -p "$apk" 'assets/public/assets/*.js' > "$RUNNER_TEMP/bundle.js"
           node <<'JS'
           const js = require('fs').readFileSync(process.env.RUNNER_TEMP + '/bundle.js', 'utf8');
@@ -125,11 +132,12 @@ jobs:
               !js.includes(process.env.STAGING_KEY) || js.includes('idobbgtazfokwojgawmj'))
             throw Error('Unexpected APK backend configuration');
           JS
-          cp "$apk" Mage-Player-Staging.apk
-          sha256sum Mage-Player-Staging.apk
+          test "$(unzip -p "$apk" assets/public/mage-version.txt)" = "$GITHUB_RUN_ID"
+          cp "$apk" Mage-Player-${{ env.TRACK }}.apk
+          sha256sum Mage-Player-${{ env.TRACK }}.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: mage-player-staging-debug
-          path: Mage-Player-Staging.apk
+          name: mage-player-${{ env.TRACK }}-debug
+          path: Mage-Player-${{ env.TRACK }}.apk
           if-no-files-found: error
           retention-days: 30

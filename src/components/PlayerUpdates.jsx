@@ -44,7 +44,7 @@ export default function PlayerUpdates() {
   const style={color:theme.gold,background:theme.card,border:'1px solid '+theme.border,
     borderRadius:6,minHeight:44,padding:'8px 14px',fontSize:15};
   return <section aria-label="Player updates" style={{marginBottom:24,color:theme.text}}>
-    <h3 style={{color:theme.gold}}>Player Staging updates</h3>
+    <h3 style={{color:theme.gold}}>{current.channel==='mage-player-public-v1'?'Mage Player':'Player Staging'} updates</h3>
     <p style={{margin:'8px 0'}}>Installed build {current.version}</p>
     <p role="status" style={{marginBottom:12}}>{message}</p>
     <div style={{display:'flex',flexWrap:'wrap',gap:8}}>

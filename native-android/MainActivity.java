@@ -22,7 +22,8 @@ public class MainActivity extends BridgeActivity {
   @Override
   public void onCreate(android.os.Bundle state) {
     registerPlugin(MageExport.class);
-    if ("com.magesheet.ascension.staging".equals(getPackageName())) prepareUpdates();
+    if ("com.magesheet.ascension.staging".equals(getPackageName())) prepareUpdates("staging");
+    if ("com.magesheet.ascension.gptfork".equals(getPackageName())) prepareUpdates("public");
     super.onCreate(state);
   }
 
@@ -95,10 +96,9 @@ public class MainActivity extends BridgeActivity {
       }
     });
   }
-  // Only the staging ID loads the web update channel. Never change the
+  // Each package can only access its own web update channel. Never change the
   // WebView origin: local vaults and account storage stay on https://localhost.
-  private static final String CHANNEL = "mage-player-staging-v1";
-  private static final String FEED = "https://raw.githubusercontent.com/DerReapz/self-attempt-maging-app/mage-player-staging-updates/";
+  private String channel, feed;
   private static final int LIMIT = 32 * 1024 * 1024;
   private final android.os.Handler timer = new android.os.Handler(android.os.Looper.getMainLooper());
   private android.content.SharedPreferences updates;
@@ -109,8 +109,10 @@ public class MainActivity extends BridgeActivity {
     return new java.io.File(getNoBackupFilesDir(), "web-" + number);
   }
 
-  private void prepareUpdates() {
-    updates = getSharedPreferences(CHANNEL, MODE_PRIVATE);
+  private void prepareUpdates(String track) {
+    channel = "mage-player-" + track + "-v1";
+    feed = "https://raw.githubusercontent.com/DerReapz/self-attempt-maging-app/mage-player-" + track + "-updates/";
+    updates = getSharedPreferences(channel, MODE_PRIVATE);
     try (java.io.InputStream file = getAssets().open("public/mage-version.txt")) {
       bundled = Long.parseLong(new String(readLimited(file, 32), "UTF-8").trim());
     } catch (Exception missing) { return; }
@@ -123,6 +125,12 @@ public class MainActivity extends BridgeActivity {
     // before React mounts, the next launch uses the last confirmed version.
     if (trial && !updates.edit().remove("pending").commit()) trial = false;
     long version = trial ? next : active;
+    java.io.File[] previous=getNoBackupFilesDir().listFiles();
+    if (previous!=null) for (java.io.File dir:previous) {
+      if (dir.getName().matches("web-[0-9]+") && !dir.equals(versionDir(version)) && !dir.equals(versionDir(active))) {
+        try { clear(dir); } catch (java.io.IOException ignored) { /* retry next launch */ }
+      }
+    }
     if (version <= bundled || !new java.io.File(versionDir(version), "index.html").isFile()) {
       trial = false;
       return;
@@ -148,8 +156,8 @@ public class MainActivity extends BridgeActivity {
     return out.toByteArray();
   }
 
-  private static byte[] download(String file, int max) throws Exception {
-    javax.net.ssl.HttpsURLConnection conn = (javax.net.ssl.HttpsURLConnection)new java.net.URL(FEED + file).openConnection();
+  private byte[] download(String file, int max) throws Exception {
+    javax.net.ssl.HttpsURLConnection conn = (javax.net.ssl.HttpsURLConnection)new java.net.URL(feed + file).openConnection();
     conn.setInstanceFollowRedirects(false);
     conn.setConnectTimeout(12000);
     conn.setReadTimeout(30000);
@@ -207,7 +215,7 @@ public class MainActivity extends BridgeActivity {
       MainActivity a = app();
       a.runOnUiThread(() -> {
         if (a.trial && !a.isDestroyed() && a.updates.edit().putLong("active",a.running).commit()) a.trial=false;
-        call.resolve(new com.getcapacitor.JSObject().put("version",a.running).put("bundled",a.bundled));
+        call.resolve(new com.getcapacitor.JSObject().put("version",a.running).put("bundled",a.bundled).put("channel",a.channel));
       });
     }
 
@@ -222,10 +230,10 @@ public class MainActivity extends BridgeActivity {
       MainActivity a=app();
       getBridge().execute(() -> {
         try {
-          byte[] data=download("latest.json",4096);
+          byte[] data=a.download("latest.json",4096);
           if (data==null) { call.resolve(new com.getcapacitor.JSObject().put("empty",true)); return; }
           org.json.JSONObject release = new org.json.JSONObject(new String(data,"UTF-8"));
-          if (!CHANNEL.equals(release.getString("channel"))) throw new java.io.IOException("Wrong channel");
+          if (!a.channel.equals(release.getString("channel"))) throw new java.io.IOException("Wrong channel");
           long version=release.getLong("version");
           if (version<=a.running) { call.resolve(); return; }
           String requested=call.getString("install");

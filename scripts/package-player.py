@@ -6,7 +6,9 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 
-def package(root, out, version, key):
+def package(root, out, version, key, track):
+    if track not in ("public", "staging"):
+        raise ValueError("Unknown release channel")
     if not key.startswith('sb_publishable_') or len(key) < 25:
         raise ValueError('Expected a staging publishable key')
     if not (root / 'index.html').is_file() or (root / 'mage-version.txt').read_text().strip() != str(version):
@@ -29,11 +31,11 @@ def package(root, out, version, key):
     if bundle.stat().st_size > 32 * 1024**2:
         raise ValueError('Bundle exceeds Android limit')
     (out / 'latest.json').write_text(json.dumps({
-        'version': version, 'channel': 'mage-player-staging-v1',
+        'version': version, 'channel': f'mage-player-{track}-v1',
         'sha256': hashlib.sha256(bundle.read_bytes()).hexdigest(),
     }) + '\n')
 
 
 if __name__ == '__main__':
     package(Path('dist'), Path('release-web'), int(os.environ['GITHUB_RUN_ID']),
-            os.environ['VITE_SUPABASE_ANON_KEY'])
+            os.environ['VITE_SUPABASE_ANON_KEY'], os.environ['TRACK'])
