@@ -49,7 +49,8 @@ try {
     assert.ok((await page.locator('.arete .dots button').first().boundingBox()).width>=44);
     await page.getByRole('button',{name:'Back to sheet'}).tap();
     await map.waitFor();
-    assert.ok(Math.abs(await view.evaluate(el=>el.scrollTop)-offset)<3,'Restore overview position');
+    const restored=await view.evaluate(el=>el.scrollTop);
+    assert.ok(Math.abs(restored-offset)<3,'Restore overview position at '+width+'px from '+offset+' to '+restored);
     await page.getByRole('button',{name:'Sheet II',exact:true}).tap();
     await map.getByRole('button',{name:'Zoom into Weapons & armour'}).tap();
     await page.getByLabel('Weapons 1 Damage').waitFor();

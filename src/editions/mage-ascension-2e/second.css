@@ -71,6 +71,7 @@
 .second.player-sheet :is(.arete,.willpower,.quintessence,.paradox) { padding:6px 0; border-bottom:1px solid var(--line); }
 .second.player-sheet :is(.quintessence,.paradox) .dots button[aria-pressed=true] span { background:currentColor; }
 @media(max-width:720px) {
+  .second.player-sheet { overflow-anchor:none; }
   .second.player-sheet main { padding:0 10px 80px; }
   .second.player-sheet header { padding:4px 0 8px; margin-bottom:10px; }
   .second.player-sheet header .sheet-top { flex-wrap:nowrap; margin:0; }
@@ -167,7 +168,7 @@
   .second.player-sheet main > .three .will[aria-pressed=true] span { background:transparent; font-size:18px; }
   .second.player-sheet .will-label { font:15px/1.5 system-ui,sans-serif; color:var(--gold); margin-top:16px; }
   @media(prefers-reduced-motion:no-preference) {
-    .second.player-sheet main > :is(section,.three,.two,.sheet-map) {
+    .second.player-sheet main > :is(section,.three,.two) {
       animation:sheet-focus .18s ease-out; transform-origin:top;
     }
     @keyframes sheet-focus { from { opacity:.55; transform:scale(.96); } }

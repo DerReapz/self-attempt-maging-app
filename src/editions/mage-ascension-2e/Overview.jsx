@@ -8,6 +8,7 @@ export default function Overview({sheet,page,open,initialWidth}) {
   const [scale,setScale]=useState((initialWidth || 324)/1080);
   useLayoutEffect(()=>{
 
+    setScale(root.current.clientWidth/1080);
     const observer=new ResizeObserver(([entry])=>setScale(entry.contentRect.width/1080));
     observer.observe(root.current);
     return ()=>observer.disconnect();
