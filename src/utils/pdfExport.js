@@ -379,7 +379,7 @@ async function detectNative() {
 export function buildPDFBytes(character) {
   const ch = normalizeCharacterRecord(character, character?.id);
   if (!ch?.sheet) throw new Error('Cannot export a character without valid sheet data.');
-  if (ch.editionId === 'mage-ascension-2e') return paperPDF(ch.sheet);
+  if (ch.editionId === 'mage-ascension-2e') return paperPDF(ch.sheet,chToBase64(ch));
   return new Uint8Array(buildPDFDoc(ch).output('arraybuffer'));
 }
 

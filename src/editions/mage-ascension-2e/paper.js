@@ -1,7 +1,3 @@
-import first from './page0.png?sheet';
-import second from './page1.png?sheet';
-import third from './page2.png?sheet';
-import fourth from './page3.png?sheet';
 import { attributes, abilities, spheres, identity, tables } from './schema.js';
 import { willpowerBoxes } from './willpower.js';
 import { balance } from './experience.js';
@@ -10,7 +6,7 @@ import { balance } from './experience.js';
 // 180 dpi, without annotations. All coordinates below are 612 x 792 points,
 // measured from the top left. The source's numbered dot fields are NOT
 // sequential, so dots follow the printed rows rather than the PDF tab order.
-export const paper=[first,second,third,fourth];
+export { paper } from "./artwork.js";
 const label=k=>k.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase());
 const starts=[
   [94,98,92,272,292,283,453,456,422],
@@ -40,8 +36,10 @@ export function wrap(ctx,value,width) {
 
 export function paint(canvas,s,page,extra=[],pdf=null) {
   const c=canvas.getContext('2d');
-  c.setTransform(canvas.width/612,0,0,canvas.height/792,0,0);
-  c.clearRect(0,0,612,792);
+  if (canvas.toDataURL) {
+    c.setTransform(canvas.width/612,0,0,canvas.height/792,0,0);
+    c.clearRect(0,0,612,792);
+  }
   c.fillStyle=c.strokeStyle='#101d35';
   c.lineWidth=1.35;
   const font=size=>{c.font=size+'px Arial, sans-serif';};

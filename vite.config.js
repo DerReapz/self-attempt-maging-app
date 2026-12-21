@@ -13,9 +13,13 @@ const sheetPages = {
     });
   },
   async load(id) {
-    if (!/\/mage-ascension-2e\/page[0-3]\.png\?sheet$/.test(id)) return;
-    const png = await readFile(id.split('?')[0], 'base64');
-    return 'export default "data:image/png;base64,' + png + '"';
+    if (!id.endsWith('/mage-ascension-2e/artwork.js')) return;
+    const pages = await Promise.all([0,1,2,3].map(async i => {
+      const file = id.replace(/artwork.js$/, 'page'+i+'.png');
+      this.addWatchFile(file);
+      return 'data:image/png;base64,' + await readFile(file, 'base64');
+    }));
+    return 'export const paper = ' + JSON.stringify(pages);
   },
 };
 export default defineConfig({
