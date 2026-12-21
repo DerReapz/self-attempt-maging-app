@@ -1,4 +1,4 @@
-import { confirmPlayerBoot } from './components/PlayerUpdates.jsx';
+import { usePlayerUpdates, UpdateNotice } from './components/PlayerUpdates.jsx';
 import { currentScope, subscribeScope } from './utils/accountScope.js';
 import InventoryOffers from './editions/InventoryOffers.jsx';
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
@@ -101,7 +101,7 @@ function AccountApp(props) {
 }
 
 function AppContent({activeTab, setActiveTab}) {
-  useEffect(confirmPlayerBoot,[]);
+  const updates=usePlayerUpdates();
   const G = useTheme();
 
   useEffect(() => {
@@ -180,6 +180,7 @@ function AppContent({activeTab, setActiveTab}) {
 
   return (
     <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: G.bg, overflow: 'hidden' }}>
+      <UpdateNotice updates={updates} home={activeTab==="chars" && !showCreator && !pdf}/>
       <div style={{ flex: 1, overflow: 'hidden', position: 'relative', minHeight: 0 }}>
         <div style={{ position: 'absolute', inset: 0, display: activeTab === 'chars'     ? 'flex' : 'none', flexDirection: 'column', overflowY: 'auto' }}>
           <CharacterList onOpen={handleOpenChar} onStartCreate={handleStartCreate} importActionRef={importActionRef} onPreviewPdf={handlePdf} />
@@ -203,7 +204,7 @@ function AppContent({activeTab, setActiveTab}) {
           <BattlemapScreen />
         </div>
         <div style={{ position: 'absolute', inset: 0, display: activeTab === 'settings'  ? 'flex' : 'none', flexDirection: 'column' }}>
-          <SettingsScreen />
+          <SettingsScreen updates={updates} />
         </div>
       </div>
 

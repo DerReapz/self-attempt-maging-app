@@ -53,6 +53,18 @@ jobs:
         with:
           name: player-web
           path: release-web
+      - name: Require the exact tested staging revision and web assets for public delivery
+        if: github.ref_name == 'gpt-fork'
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin refs/heads/mage-player-staging-updates
+          git show FETCH_HEAD:latest.json > "$RUNNER_TEMP/staging.json"
+          jq -e --arg sha "$GITHUB_SHA" --slurpfile stage "$RUNNER_TEMP/staging.json" '
+            .channel == "mage-player-public-v1" and
+            $stage[0].channel == "mage-player-staging-v1" and
+            .source == $sha and $stage[0].source == $sha and
+            (.payload | test("^[a-f0-9]{64}$")) and .payload == $stage[0].payload
+          ' release-web/latest.json
       - name: Publish only the manifest and web archive
         run: |
           set -euo pipefail

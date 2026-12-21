@@ -406,7 +406,7 @@ function CloudBackupSection() {
   );
 }
 
-export default function SettingsScreen() {
+export default function SettingsScreen({updates}) {
   const G = useTheme();
   const [provider, setProvider] = useState(() => getStoredProvider());
   const [aiMode,    setAiMode]    = useState(() => getStoredMode());
@@ -587,7 +587,7 @@ export default function SettingsScreen() {
           </div>
         </Section>
 
-        <PlayerUpdates/>
+        <PlayerUpdates updates={updates}/>
         <Section title="About">
           <div style={{ fontSize: 13, color: G.textDim, lineHeight: 1.9 }}>
             <div style={{ fontFamily: 'Cinzel,serif', fontSize: 12, color: G.gold, marginBottom: 2 }}>

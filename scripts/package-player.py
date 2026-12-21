@@ -1,4 +1,4 @@
-"""Package only the verified Player Staging web distribution for Android."""
+"""Package only the verified Mage Player web distribution for Android."""
 import hashlib
 import json
 import os
@@ -22,15 +22,20 @@ def package(root, out, version, key, track):
         raise ValueError('Unexpected backend or secret')
     out.mkdir(exist_ok=True)
     bundle = out / 'bundle.zip'
+    payload = hashlib.sha256()
     with ZipFile(bundle, 'w', ZIP_DEFLATED) as archive:
         for path in files:
             name = path.relative_to(root).as_posix()
             if path.is_symlink() or '..' in name or name.startswith('.') or name.endswith('.map'):
                 raise ValueError('Unexpected build path')
-            archive.write(path, name)
+            data = path.read_bytes()
+            archive.writestr(name, data)
+            if name != 'mage-version.txt':
+                payload.update(name.encode() + b'\0' + hashlib.sha256(data).digest())
     if bundle.stat().st_size > 32 * 1024**2:
         raise ValueError('Bundle exceeds Android limit')
     (out / 'latest.json').write_text(json.dumps({
+        'source': os.environ['GITHUB_SHA'], 'payload': payload.hexdigest(),
         'version': version, 'channel': f'mage-player-{track}-v1',
         'sha256': hashlib.sha256(bundle.read_bytes()).hexdigest(),
     }) + '\n')

@@ -9,11 +9,11 @@ Both packages use the shared Mage staging Supabase project. Local vaults are sep
 
 ## Publishing
 
-1. Commit changes to the intended source branch. Ordinary pushes do not publish updates.
-2. To publish a compatible web change, increment the file .github/player-web-release on that branch. Review release markers when promoting a change between branches. The Player web update workflow runs on the push.
-3. The workflow runs tests, builds web assets with the shared publishable key, and commits only latest.json and bundle.zip to the matching update branch. Both files are public. A rerun retains its version number. Publish another commit for a new version.
+1. Develop on staging. Ordinary source edits do not publish updates. Increment .github/player-web-release there to publish an experimental candidate. Wait for the regression and Player web update workflows to pass.
+2. Verify the candidate on the experimental app. Check installation, restart, offline access and character persistence. Keep gpt-fork unchanged during testing. After verification, fast-forward gpt-fork to that exact staged commit. Do not create a merge commit or edit the release marker on gpt-fork.
+3. Public delivery reruns tests and requires the published staging commit and matching web file digest, excluding only the per-channel build number. Each channel publishes only latest.json and bundle.zip. Re-stage any changed candidate before promoting it.
 4. For shell changes, increment .github/player-shell or dispatch Build APK on the intended branch. New Android code requires an APK. Neither web update workflow runs Gradle.
-5. After the release job succeeds, open Settings and use Check for updates. GitHub may cache the manifest and archive separately for a few minutes. A checksum mismatch leaves the installed version untouched.
+5. After the release job succeeds, tap Update now on the roster. Later defers that version for this session. Settings retains manual checks and installation. Builds predating the banner need one manual update in Settings. GitHub may cache the manifest and archive separately for a few minutes. A checksum mismatch leaves the installed version untouched.
 
 ## Compatibility and recovery
 

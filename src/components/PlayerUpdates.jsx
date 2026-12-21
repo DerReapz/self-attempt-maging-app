@@ -1,64 +1,126 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { useTheme } from '../context/ThemeContext.jsx';
 
-const api=registerPlugin('PlayerUpdates');
-const supported=()=>Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('PlayerUpdates');
-let boot;
-export function confirmPlayerBoot() {
-  if (supported()) {
-    boot ??= api.ready();
-    boot.catch(()=>{});
-  }
-}
+const native=registerPlugin('PlayerUpdates');
+const channelName=info=>info.channel==='mage-player-public-v1'?'Public':'Experimental';
+const interval=6*60*60*1000;
 
-export default function PlayerUpdates() {
-  const theme=useTheme();
+// Keep a single check alive while switching between sheets and Settings.
+export function usePlayerUpdates(api=Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('PlayerUpdates') ? native : null) {
   const [current,setCurrent]=useState(null);
   const [available,setAvailable]=useState('');
   const [message,setMessage]=useState('');
-  const [busy,setBusy]=useState(false);
-  async function check(install) {
-    setBusy(true);
-    setMessage(install?'Verifying update…':'Checking for updates…');
+  const [dismissed,dismiss]=useState('');
+  const [busy,setBusy]=useState('');
+  const [failed,setFailed]=useState(false);
+  const locked=useRef(false);
+  const lastCheck=useRef(0);
+
+  const check=useCallback(async (install='')=>{
+    if (!api || locked.current) return;
+    locked.current=true;
+    lastCheck.current=Date.now();
+    setBusy(install?'install':'check');
+    setFailed(false);
+    setMessage(install?'Downloading and verifying update…':'Checking for updates…');
+    let restarting=false;
     try {
-      const result=await api.check({install}) || {};
+      const result=await api.check(install?{install}:{}) || {};
+      if (result.installed) {
+        restarting=true;
+        setMessage('Restarting Mage…');
+        return;
+      }
       setAvailable(result.available || '');
-      setMessage(result.installed?'Restarting…':result.empty?'No updates published yet.':
-        result.available?'A newer interface is available.':'You have the latest interface.');
-    } catch(e) { setMessage(e.message || 'Unable to check for updates.'); }
-    finally { setBusy(false); }
-  }
+      setMessage(result.empty?'No updates published yet.':
+        result.available?'A newer version is available.':'You have the latest version.');
+    } catch(e) {
+      setFailed(true);
+      setMessage(e.message || 'Could not reach the update service.');
+    } finally {
+      if (!restarting) { locked.current=false; setBusy(''); }
+    }
+  },[api]);
+
   useEffect(()=>{
-    if (!supported()) return;
-    let mounted=true;
-    confirmPlayerBoot();
-    boot.then(info=>{
-      if (!mounted) return;
-      setCurrent(info);
-      check();
+    if (!api) return;
+    let active=true;
+    api.ready().then(info=>{
+      if (active) { setCurrent(info); check(); }
     }).catch(()=>{});
-    return ()=>{mounted=false;};
-  },[]);
+    return ()=>{active=false;};
+  },[api,check]);
+
+  useEffect(()=>{
+    if (!current) return;
+    const resume=()=>{
+      if (!document.hidden && Date.now()-lastCheck.current>=60000) check();
+    };
+    document.addEventListener('visibilitychange',resume);
+    window.addEventListener('online',resume);
+    const timer=setInterval(resume,interval);
+    return ()=>{
+      document.removeEventListener('visibilitychange',resume);
+      window.removeEventListener('online',resume);
+      clearInterval(timer);
+    };
+  },[current,check]);
+
+  async function restore() {
+    if (locked.current || !window.confirm('Restart with the original interface bundled in this APK?')) return;
+    locked.current=true;
+    setBusy('install');
+    setMessage('Restoring bundled version…');
+    try { await api.restore(); }
+    catch(e) { setMessage(e.message); setBusy(''); locked.current=false; }
+  }
+  return {current,available,message,busy,failed,check,restore,
+    install:()=>available && check(available), hide:()=>dismiss(available), visible:!!available && available!==dismissed};
+}
+
+function controls(t) {
+  return {color:t.gold,background:t.card,border:'1px solid '+t.border,
+    borderRadius:7,minHeight:44,padding:'8px 14px',fontSize:15,cursor:'pointer'};
+}
+
+export function UpdateNotice({updates,home}) {
+  const t=useTheme();
+  const {current,visible,install,hide,busy,message,failed}=updates;
   if (!current) return null;
-  const style={color:theme.gold,background:theme.card,border:'1px solid '+theme.border,
-    borderRadius:6,minHeight:44,padding:'8px 14px',fontSize:15};
-  return <section aria-label="Player updates" style={{marginBottom:24,color:theme.text}}>
-    <h3 style={{color:theme.gold}}>{current.channel==='mage-player-public-v1'?'Mage Player':'Player Staging'} updates</h3>
-    <p style={{margin:'8px 0'}}>Installed build {current.version}</p>
-    {current.version!==current.bundled && <p style={{marginBottom:8,color:theme.textDim}}>
-      Web update installed · {current.channel==='mage-player-public-v1'?'Public':'Experimental'} channel
-    </p>}
+  if (busy==='install') return <div role="status" aria-live="polite" style={{
+    position:'fixed',inset:0,zIndex:10000,display:'grid',placeItems:'center',
+    background:t.bg,color:t.gold,padding:20,textAlign:'center'}}>{message}</div>;
+  if (!home || !visible) return null;
+  return <aside aria-label="Player update" style={{flex:'none',background:t.surface,color:t.text,
+    padding:'12px 16px',borderBottom:'1px solid '+t.goldDim,display:'flex',alignItems:'center',
+    justifyContent:'space-between',flexWrap:'wrap',gap:10}}>
+    <div role="status" style={{flex:'1 1 200px'}}>
+      <strong style={{fontFamily:'Cinzel,serif',color:t.gold}}>Update available</strong>
+      <p style={{font:'14px/1.45 system-ui',marginTop:4}}>{failed?message:
+        channelName(current)+' channel · Mage will restart after installation.'}</p>
+    </div>
+    <div style={{display:'flex',gap:8}}>
+      <button style={controls(t)} onClick={hide}>Later</button>
+      <button disabled={!!busy} style={{...controls(t),color:t.bg,background:t.gold,fontWeight:600}}
+        onClick={install}>{failed?'Retry update':'Update now'}</button>
+    </div>
+  </aside>;
+}
+
+export default function PlayerUpdates({updates}) {
+  const t=useTheme();
+  if (!updates?.current) return null;
+  const {current,available,message,busy,check,install,restore}=updates;
+  return <section aria-label="Player updates" style={{marginBottom:24,color:t.text}}>
+    <h3 style={{color:t.gold}}>Mage Player updates</h3>
+    <p style={{margin:'8px 0'}}>{channelName(current)} channel · Build {current.version}</p>
     <p role="status" style={{marginBottom:12}}>{message}</p>
     <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
-      <button style={style} disabled={busy} onClick={()=>check()}>Check for updates</button>
-      {available && <button style={style} disabled={busy} onClick={()=>{
-        if (window.confirm('Install build '+available+' and restart Mage? Save any open edits first.')) check(available);
-      }}>Install update</button>}
-      {current.version!==current.bundled && <button style={style} disabled={busy} onClick={()=>{
-        if (window.confirm('Restart with the interface originally installed in this APK?'))
-          api.restore().catch(e=>setMessage(e.message));
-      }}>Restore bundled version</button>}
+      <button style={controls(t)} disabled={!!busy} onClick={()=>check()}>Check for updates</button>
+      {available && <button style={controls(t)} disabled={!!busy} onClick={install}>Install and restart</button>}
+      {current.version!==current.bundled && <button style={controls(t)} disabled={!!busy}
+        onClick={restore}>Restore bundled version</button>}
     </div>
   </section>;
 }

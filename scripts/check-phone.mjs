@@ -110,6 +110,59 @@ try {
   }
   console.log('Verified original four-page PDF with field overlays');
   console.log('Willpower, Quintessence, persistence and PDF download passed');
+  // Exercise the real banner and Settings against a fake native bridge.
+  await writeFile(dir+'/updates.html', `<meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>*{box-sizing:border-box;margin:0;padding:0}</style>
+    <div id="root"></div><script type="module" src="./updates.jsx"></script>`);
+  await writeFile(dir+'/updates.jsx', `
+    import {createRoot} from 'react-dom/client';
+    import {useState} from 'react';
+    import {ThemeProvider} from '/src/context/ThemeContext.jsx';
+    import Settings,{usePlayerUpdates,UpdateNotice} from '/src/components/PlayerUpdates.jsx';
+    window.installs=[];
+    window.release='101';
+    const api={
+      ready:async()=>({channel:'mage-player-'+location.search.slice(1)+'-v1',version:100,bundled:100}),
+      check:async ({install})=>{
+        if (!install || install!==window.release) return {available:window.release};
+        window.installs.push(install);
+        if (window.installs.length===1) throw Error('Verification failed');
+        return {installed:true};
+      }
+    };
+    function Fixture(){
+      const u=usePlayerUpdates(api);
+      const [home,setHome]=useState(false);
+      return <>
+        <button onClick={()=>setHome(true)}>Open roster</button>
+        <UpdateNotice updates={u} home={home}/>
+        <Settings updates={u}/>
+      </>;
+    }
+    createRoot(document.querySelector('#root')).render(<ThemeProvider><Fixture/></ThemeProvider>);
+  `);
+  for (const track of ['public','staging']) {
+    await page.setViewportSize({width:320,height:680});
+    await page.goto(vite.resolvedUrls.local[0]+dir+'/updates.html?'+track);
+    await button('Install and restart').waitFor();
+    assert.equal(await button('Update now').count(),0);
+    await button('Open roster').tap();
+    const notice=page.getByRole('complementary',{name:'Player update'});
+    await notice.waitFor();
+    assert.match(await notice.innerText(),track==='public'?/Public channel/:/Experimental channel/);
+    assert.ok(await notice.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await button('Later').tap();
+    await button('Check for updates').tap();
+    assert.equal(await button('Update now').count(),0);
+    assert.deepEqual(await page.evaluate(()=>window.installs),[]);
+    await page.evaluate(()=>{window.release='102';});
+    await button('Check for updates').tap();
+    await button('Update now').tap();
+    await button('Retry update').tap();
+    await page.getByText('Restarting Mage…').first().waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.installs),['102','102']);
+    console.log(track+' notification, defer, newer version, one-tap install and retry passed');
+  }
 } finally {
   await browser?.close();
   await vite?.close();
