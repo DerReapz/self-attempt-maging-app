@@ -71,38 +71,53 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          icon='native-android/Icon 1024 (export)@2x.webp'
+          icon=native-android/player-icon.png
           if [[ ! -f "$icon" ]]; then
-            echo "::warning::Mage artwork missing, keeping the default launcher icons"
-            exit 0
+            echo "::error::Mage artwork missing at $icon"
+            exit 1
           fi
           if ! command -v convert >/dev/null; then
             sudo apt-get update
             sudo apt-get install -y imagemagick
           fi
           res=android/app/src/main/res
-          # Keep the lower title inside circular masks. Adaptive icons show
-          # the central 72 dp of a 108 dp layer, with a 66 dp safe circle.
+          # Adaptive icons: a 108 dp layer, of which launchers show the central
+          # 72 dp and always keep a 66 dp circle. The artwork reaches 48% of its
+          # width from the centre, so it is drawn at 63% of the layer to stay
+          # inside that circle. The background is the same artwork enlarged and
+          # blurred, and the foreground edges are feathered, so the purple
+          # vignette continues seamlessly to the mask edge on every launcher.
           for spec in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
             dir="$res/mipmap-${spec%:*}"
             size=${spec#*:}
-            side=$((size * 94 / 100))
             layer=$((size * 9 / 4))
-            art=$((layer * 60 / 100))
+            art=$((layer * 63 / 100))
+            edge=$((art / 10))
+            visible=$((layer * 72 / 108))
             mkdir -p "$dir"
-            convert "$icon" -resize "$side" -gravity center -background '#0b0717' \
-              -extent "${size}x${size}" "$dir/ic_launcher.png"
-            convert "$dir/ic_launcher.png" -alpha set \( +clone -alpha off -fill black -colorize 100 \
-              -fill white -draw "circle $((size/2)),$((size/2)) $((size/2)),0" \) \
-              -compose CopyOpacity -composite "$dir/ic_launcher_round.png"
-            convert "$icon" -resize "$art" -gravity center -background '#0b0717' \
-              -extent "${layer}x${layer}" "$dir/ic_launcher_foreground.png"
+            convert "$icon" -strip -resize "${layer}x${layer}!" -blur "0x$((layer / 8))" \
+              "PNG24:$dir/ic_launcher_background.png"
+            convert "$icon" -strip -resize "${art}x${art}" -alpha set \
+              \( -size "${art}x${art}" xc:black -fill white \
+                 -draw "rectangle $edge,$edge $((art - edge)),$((art - edge))" \
+                 -blur "0x$((edge / 2))" -alpha off \) \
+              -compose CopyOpacity -composite -compose over \
+              -background none -gravity center -extent "${layer}x${layer}" \
+              "PNG32:$dir/ic_launcher_foreground.png"
+            # Legacy launchers (Android 7 and older) use the flattened visible area.
+            convert "$dir/ic_launcher_background.png" "$dir/ic_launcher_foreground.png" \
+              -compose over -composite -gravity center -crop "${visible}x${visible}+0+0" +repage \
+              -resize "${size}x${size}" "PNG24:$dir/ic_launcher.png"
+            convert "$dir/ic_launcher.png" -alpha set \
+              \( -size "${size}x${size}" xc:black -fill white \
+                 -draw "circle $((size / 2)),$((size / 2)) $((size / 2)),0" -alpha off \) \
+              -compose CopyOpacity -composite "PNG32:$dir/ic_launcher_round.png"
           done
           adaptive="$res/mipmap-anydpi-v26"
           mkdir -p "$adaptive"
           cat > "$adaptive/ic_launcher.xml" <<'XML'
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-            <background android:drawable="@android:color/black" />
+            <background android:drawable="@mipmap/ic_launcher_background" />
             <foreground android:drawable="@mipmap/ic_launcher_foreground" />
           </adaptive-icon>
           XML
