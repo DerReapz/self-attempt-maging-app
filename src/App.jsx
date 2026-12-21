@@ -37,15 +37,29 @@ const TABS = [
   { id: 'settings',  label: 'Settings',   icon: '⚙' },
 ];
 
+// Each tab keeps a readable minimum width. Wide screens share the space
+// evenly; narrow screens scroll the bar sideways instead of squashing labels.
+const TAB_MIN_WIDTH = 68;
+
 function BottomNav({ active, onChange }) {
   const G = useTheme();
+  const barRef = useRef(null);
+  // Keep the selected tab visible when it sits off-screen in a scrolled bar.
+  useEffect(() => {
+    const tab = barRef.current?.querySelector('[aria-current="page"]');
+    tab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [active]);
   return (
-    <div id="mage-nav" style={{
+    <nav id="mage-nav" ref={barRef} aria-label="Main" style={{
       position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 100,
       background: 'rgba(8,8,8,0.97)',
       backdropFilter: 'blur(12px)',
       borderTop: `1px solid ${G.goldFaint}`,
       display: 'flex',
+      overflowX: 'auto', overflowY: 'hidden',
+      overscrollBehaviorX: 'contain',
+      scrollbarWidth: 'none',
+      touchAction: 'pan-x',
       paddingBottom: 'env(safe-area-inset-bottom)',
     }}>
       {TABS.map((tab) => {
@@ -54,31 +68,34 @@ function BottomNav({ active, onChange }) {
           <button
             key={tab.id}
             onClick={() => onChange(tab.id)}
+            aria-current={isActive ? 'page' : undefined}
             style={{
-              flex: 1, background: 'transparent', border: 'none',
-              padding: '8px 2px 10px',
-              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2,
+              flex: `1 0 ${TAB_MIN_WIDTH}px`, minWidth: TAB_MIN_WIDTH,
+              background: 'transparent', border: 'none',
+              padding: '8px 4px 10px',
+              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
               cursor: 'pointer',
               borderTop: `2px solid ${isActive ? G.gold : 'transparent'}`,
             }}
           >
             <span style={{
-              fontSize: 16, color: isActive ? G.gold : G.goldDim,
+              fontSize: 18, color: isActive ? G.gold : G.goldDim,
               filter: isActive ? `drop-shadow(0 0 6px ${G.gold}88)` : 'none',
               lineHeight: 1,
             }}>
               {tab.icon}
             </span>
             <span style={{
-              fontFamily: 'Cinzel,serif', fontSize: 6, letterSpacing: '.06em',
+              fontFamily: 'Cinzel,serif', fontSize: 9, letterSpacing: '.06em',
               color: isActive ? G.gold : G.muted, textTransform: 'uppercase',
+              whiteSpace: 'nowrap',
             }}>
               {tab.label}
             </span>
           </button>
         );
       })}
-    </div>
+    </nav>
   );
 }
 
