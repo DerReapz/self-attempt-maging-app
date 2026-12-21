@@ -5,6 +5,7 @@ on:
     paths: ['.github/player-web-release']
 env:
   TRACK: ${{ github.ref_name == 'gpt-fork' && 'public' || 'staging' }}
+  LABEL: ${{ github.ref_name == 'gpt-fork' && 'full' || 'test' }}
 permissions:
   contents: read
 concurrency:
@@ -83,5 +84,5 @@ jobs:
             blob=$(git hash-object -w "release-web/$file")
             git update-index --add --cacheinfo "100644,$blob,$file"
           done
-          commit=$(git commit-tree "$(git write-tree)" "${parent[@]}" -m "Player $TRACK $GITHUB_RUN_ID from $GITHUB_SHA")
+          commit=$(git commit-tree "$(git write-tree)" "${parent[@]}" -m "Player [$LABEL] $GITHUB_RUN_ID from $GITHUB_SHA")
           git push origin "$commit:$ref"

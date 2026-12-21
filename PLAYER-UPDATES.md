@@ -1,9 +1,11 @@
 # Mage Player updates
 
-| Source branch | Android package | Update branch |
-| --- | --- | --- |
-| gpt-fork | com.magesheet.ascension.gptfork | mage-player-public-updates |
-| staging | com.magesheet.ascension.staging | mage-player-staging-updates |
+| Release | App name | Source branch | Android package | Update branch |
+| --- | --- | --- | --- | --- |
+| [full] public | Mage Player [full] | gpt-fork | com.magesheet.ascension.gptfork | mage-player-public-updates |
+| [test] staging | Mage Player [test] | staging | com.magesheet.ascension.staging | mage-player-staging-updates |
+
+The labels are display names only. Package IDs, channel IDs and update branches are unchanged, so installed apps keep receiving their own updates.
 
 Both packages use the shared Mage staging Supabase project. Local vaults are separate. The main branch and the legacy APK are independent of these releases.
 
