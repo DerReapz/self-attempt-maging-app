@@ -34,6 +34,28 @@ try {
   const menu=page.getByLabel('Sheet section');
   for (const width of [320,360,390,430]) {
     await page.setViewportSize({width,height:760});
+    await menu.selectOption('map:0');
+    const map=page.locator('.sheet-map');
+    await map.waitFor();
+    assert.equal(await map.locator('.map-section').count(),6);
+    assert.equal(await map.getByRole('textbox').count(),0);
+    const view=page.locator('.player-sheet');
+    assert.ok(await view.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    const target=map.getByRole('button',{name:'Zoom into Advantages & health'});
+    await target.evaluate(el=>el.scrollIntoView({block:'center'}));
+    const offset=await view.evaluate(el=>el.scrollTop);
+    await target.tap();
+    await page.getByRole('button',{name:'Willpower 3',exact:true}).waitFor();
+    assert.ok((await page.locator('.arete .dots button').first().boundingBox()).width>=44);
+    await page.getByRole('button',{name:'Back to sheet'}).tap();
+    await map.waitFor();
+    assert.ok(Math.abs(await view.evaluate(el=>el.scrollTop)-offset)<3,'Restore overview position');
+    await page.getByRole('button',{name:'Sheet II',exact:true}).tap();
+    await map.getByRole('button',{name:'Zoom into Weapons & armour'}).tap();
+    await page.getByLabel('Weapons 1 Damage').waitFor();
+    await page.keyboard.press('Escape');
+    await map.getByRole('button',{name:'Zoom into Weapons & armour'}).waitFor();
+    assert.ok(await view.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     for (const value of ['0:identity','0:attributes','0:abilities','0:spheres','0:backgrounds','1:merits','1:effects','1:weapons','1:talismans','2','3','4','5','0:advantages']) {
       await menu.selectOption(value);
       await page.waitForFunction(v=>document.querySelector('.phone-nav select')?.value===v,value);

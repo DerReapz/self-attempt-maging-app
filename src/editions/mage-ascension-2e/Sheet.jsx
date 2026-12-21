@@ -1,7 +1,8 @@
 import { updateWillpower, willpowerBoxes } from './willpower.js';
 import Combat from './Combat.jsx';
 import { manualMark } from './combat.js';
-import { useEffect, useState, useRef } from 'react';
+import Overview from "./Overview.jsx";
+import { useLayoutEffect, useEffect, useState, useRef } from 'react';
 import { readRosterForUpdate, subscribe } from '../../utils/storage.js';
 import { saveCharacterEdits } from '../../utils/rosterEdits.js';
 import { exportToPDF } from '../../utils/pdfExport.js';
@@ -33,13 +34,39 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
     media.addEventListener('change',resize);
     return ()=>media.removeEventListener('change',resize);
   },[]);
-  function navigate(event) {
-    const [page,section]=event.target.value.split(':');
+  const [overview,setOverview]=useState(true);
+  const [mapPage,setMapPage]=useState(0);
+  const header=useRef(null);
+  const scroll=useRef([0,0]);
+  const pendingScroll=useRef(null);
+  const showingMap=phone && overview;
+  function open(value,trigger) {
+    if (showingMap) scroll.current[mapPage]=header.current.closest('.second').scrollTop;
+    const [page,section]=value.split(':');
+    const isMap=page==='map';
+    if (isMap) setMapPage(Number(section));
+    else if (+page<2) setMapPage(+page);
     if (page==='0') setPart(section);
     if (page==='1') setDetail(section);
-    select(Number(page));
-    event.target.closest('.second').scrollTop=0;
+    select(isMap?Number(section):Number(page));
+    setOverview(isMap);
+    pendingScroll.current=isMap?scroll.current[+section]:0;
+    if (trigger) header.current.querySelector('button').focus({preventScroll:true});
   }
+  useLayoutEffect(()=>{
+    if (pendingScroll.current!==null) {
+      header.current.closest('.second').scrollTop=pendingScroll.current;
+      pendingScroll.current=null;
+    }
+  });
+  function navigate(event) { open(event.target.value); }
+  function zoomOut() { open('map:'+mapPage); }
+  useEffect(()=>{
+    if (!phone || overview) return;
+    const escape=e=>{if(e.key==='Escape' && !e.defaultPrevented) zoomOut();};
+    window.addEventListener('keydown',escape);
+    return ()=>window.removeEventListener('keydown',escape);
+  },[phone,overview,mapPage]);
   const [error,setError]=useState('');
   useEffect(()=>{
     if (!exportStatus || exporting) return;
@@ -86,9 +113,10 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
     return path[0]==='health' ? manualMark(s,path[1]) : withField(s,path,v);
   })};
   return <Frame player>
-    <header>
+    <header ref={header}>
       <div className="row sheet-top">
-        <button onClick={()=>save() && onBack()}>Back</button>
+        {phone && !overview ? <button aria-label="Back to sheet" onClick={zoomOut}>‹ Sheet</button> :
+          <button onClick={()=>save() && onBack()}>Back</button>}
         <div className="sheet-name"><strong>{sheet.identity?.name || 'Unnamed Mage'}</strong>
         {phone ? <small role="status">2nd Edition · {dirty?'Unsaved':'Saved'}</small> : ' · 2nd Edition'}</div>
         <button disabled={exporting} onClick={async () => {
@@ -100,7 +128,9 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
         }}>{exporting ? 'Exporting…' : 'PDF'}</button>
       </div>
       {phone ? <div className="phone-nav">
-        <select aria-label="Sheet section" value={tab===0?'0:'+part:tab===1?'1:'+detail:String(tab)} onChange={navigate}>
+        <select aria-label="Sheet section" value={showingMap?'map:'+mapPage:tab===0?'0:'+part:tab===1?'1:'+detail:String(tab)} onChange={navigate}>
+          <option value="map:0">Sheet I · Character</option>
+          <option value="map:1">Sheet II · Details</option>
           <optgroup label="Character">
             <option value="0:identity">Identity</option>
             <option value="0:attributes">Attributes</option>
@@ -119,8 +149,8 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
           </optgroup>
           <option value="5">Combat</option><option value="4">Experience</option>
         </select>
-        <button aria-pressed={tab===5} onClick={e=>{e.currentTarget.closest('.second').scrollTop=0;select(5);}}>Combat</button>
-        <button aria-pressed={tab===4} onClick={e=>{e.currentTarget.closest('.second').scrollTop=0;select(4);}}>XP</button>
+        <button aria-pressed={tab===5} onClick={()=>open('5')}>Combat</button>
+        <button aria-pressed={tab===4} onClick={()=>open('4')}>XP</button>
       </div> : <><div className="row"><small role="status">{dirty?'Unsaved changes':'Saved'}</small>
         <button aria-pressed={tab===5} onClick={e=>{e.currentTarget.closest(".second").scrollTop=0;select(5);}}>Combat</button>
         <button aria-pressed={tab===4} onClick={e=>{e.currentTarget.closest(".second").scrollTop=0;select(4);}}>XP</button>
@@ -131,7 +161,11 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
       {error && <div role="alert">{error} <button onClick={save}>Retry</button>
         <button onClick={()=>window.confirm('Discard unsaved changes?') && onBack()}>Discard</button></div>}
     </header>
-    {!validation.valid?<p role="alert">This sheet needs review. {validation.errors[0]}</p>:tab===5?<Combat sheet={sheet} commit={commit}/>:tab===4?<Experience sheet={sheet} commit={commit}/>:tab===0 && phone ? (part==='identity' ? <>
+    {!validation.valid?<p role="alert">This sheet needs review. {validation.errors[0]}</p>:showingMap?<>
+      <nav aria-label="Sheet pages">{['I','II','III','IV'].map((label,i)=>
+        <button key={label} aria-current={mapPage===i} onClick={()=>open(i<2?'map:'+i:String(i))}>Sheet {label}</button>)}</nav>
+      <Overview initialWidth={header.current?.clientWidth} sheet={sheet} page={mapPage} open={open}/>
+    </>:tab===5?<Combat sheet={sheet} commit={commit}/>:tab===4?<Experience sheet={sheet} commit={commit}/>:tab===0 && phone ? (part==='identity' ? <>
       <Identity {...props}/><button className="edition-switch" onClick={()=>save() && onEditionSettings()}>Character edition</button>
     </> : ['advantages','backgrounds'].includes(part) ? <Advantages {...props} part={part}/> :
       <Traits phone key={part} {...props} section={part}/>) : tab===0?<>
