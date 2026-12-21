@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { Track, DamageTrack, Dots, Divider, Field, SkillRow, FreeRow, Lines, TArea, SphereBlock, Toast } from '../components/SharedUI.jsx';
-import { loadAll, saveAll } from '../utils/storage.js';
+import { loadAll, normalizeCharacterRecord } from '../utils/storage.js';
+import { saveCharacterEdits } from '../utils/rosterEdits.js';
 import { mergeSheet } from '../data/defaultSheet.js';
 import { exportToPDF } from '../utils/pdfExport.js';
 
@@ -14,60 +15,60 @@ export default function CharacterSheet({ charId, onBack }) {
   const [tab,         setTab]         = useState(0);
   const [saveSt,      setSaveSt]      = useState('');
   const [toast,       setToast]       = useState('');
-  const [showConfirm, setShowConfirm] = useState(false);
-  const charRef      = useRef(null);
-  const saveTimer    = useRef(null);
-  const isDirty      = useRef(false);
-  const isFirstLoad  = useRef(true);
+  const [saveError, setSaveError] = useState('');
+  const source = useRef(null);
+  const savedSheet = useRef(null);
+  const saveTimer = useRef(null);
+  const statusTimer = useRef(null);
 
   useEffect(() => {
-    const ch = loadAll()[charId] || null;
-    charRef.current = ch;
-    setSheet(mergeSheet(ch?.sheet ?? null));
+    source.current = loadAll()?.[charId];
+    const record = normalizeCharacterRecord(source.current, charId);
+    savedSheet.current = mergeSheet(record?.sheet);
+    setSheet(savedSheet.current);
+    return () => clearTimeout(statusTimer.current);
   }, [charId]);
 
-  useEffect(() => {
-    if (!sheet || !charRef.current) return;
-    if (isFirstLoad.current) { isFirstLoad.current = false; return; }
-    isDirty.current = true;
-    setSaveSt('saving');
+  const flushToStorage = useCallback(() => {
     clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      const all     = loadAll();
-      const updated = { ...charRef.current, sheet, updatedAt: Date.now() };
-      all[charId]   = updated;
-      charRef.current = updated;
-      saveAll(all);
+    // Merely viewing a sheet must not change its timestamp or trigger sync.
+    if (!sheet || sheet === savedSheet.current) return true;
+    clearTimeout(statusTimer.current);
+    try {
+      source.current = saveCharacterEdits(charId, source.current, sheet);
+      savedSheet.current = sheet;
+      setSaveError('');
       setSaveSt('saved');
-      setTimeout(() => setSaveSt(''), 1800);
-    }, 500);
+      statusTimer.current = setTimeout(() => setSaveSt(''), 1800);
+      return true;
+    } catch (error) {
+      setSaveSt('');
+      setSaveError('Edits not saved. ' + error.message);
+      return false;
+    }
+  }, [sheet, charId]);
+
+  useEffect(() => {
+    if (!sheet || sheet === savedSheet.current) return;
+    clearTimeout(statusTimer.current);
+    setSaveSt('saving');
+    saveTimer.current = setTimeout(flushToStorage, 500);
     return () => clearTimeout(saveTimer.current);
-  }, [sheet]);
+  }, [sheet, flushToStorage]);
 
   const toast2 = (msg) => { setToast(msg); setTimeout(() => setToast(''), 2500); };
 
-  const flushToStorage = useCallback(() => {
-    if (!sheet || !charRef.current) return;
-    clearTimeout(saveTimer.current);
-    const all     = loadAll();
-    const updated = { ...charRef.current, sheet, updatedAt: Date.now() };
-    all[charId]   = updated;
-    charRef.current = updated;
-    saveAll(all);
-  }, [sheet, charId]);
-
   const handleBack = useCallback(() => {
-    flushToStorage();
-    onBack();
+    if (flushToStorage()) onBack();
   }, [flushToStorage, onBack]);
 
   const handleExportPDF = useCallback(async () => {
-    flushToStorage();
-    const ch = loadAll()[charId];
+    // Export the visible draft even if a conflict or storage failure blocked autosave.
+    const ch = normalizeCharacterRecord(source.current, charId);
     if (!ch) return;
     try {
       toast2('Generating PDF…');
-      const res = await exportToPDF(ch);
+      const res = await exportToPDF({ ...ch, sheet });
       if (res?.method === 'native-pdf')        toast2('Saved to Documents ✓');
       else if (res?.method === 'print-dialog') toast2('Use “Save as PDF” in print dialog');
       else                                     toast2('PDF exported ✓');
@@ -75,7 +76,7 @@ export default function CharacterSheet({ charId, onBack }) {
       console.error('PDF export failed:', e);
       toast2('PDF export failed: ' + (e?.message || 'unknown error'));
     }
-  }, [charId, flushToStorage]);
+  }, [charId, sheet]);
 
   const upd      = useCallback((f, v)    => setSheet((p) => ({ ...p, [f]: v })), []);
   const updN     = useCallback((s, k, v) => setSheet((p) => ({ ...p, [s]: { ...p[s], [k]: v } })), []);
@@ -106,6 +107,15 @@ export default function CharacterSheet({ charId, onBack }) {
         </span>
         <button onClick={handleExportPDF} style={btnS({ color: G.gold, borderColor: `${G.gold}66`, flexShrink: 0 })}>↓ PDF</button>
       </div>
+      {saveError && (
+        <div role="alert" style={{ padding: '6px 10px', color: G.text }}>
+          {saveError} Use ↓ PDF to keep this draft.{' '}
+          <button style={btnS()} onClick={flushToStorage}>Retry save</button>{' '}
+          <button style={btnS()} onClick={() => {
+            if (window.confirm('Discard your unsaved edits and return to the roster?')) onBack();
+          }}>Discard edits</button>
+        </div>
+      )}
       <div style={{ display: 'flex', borderTop: `1px solid ${G.goldFaint}` }}>
         {['SHEET I', 'SHEET II', 'SHEET III'].map((t, i) => (
           <button key={i} onClick={() => setTab(i)}

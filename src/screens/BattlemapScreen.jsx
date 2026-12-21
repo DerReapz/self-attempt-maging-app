@@ -295,14 +295,21 @@ function BattlemapInner({ sessionId, me, isDM }) {
       const w = wrap.clientWidth;
       const aspect = (map.height || 768) / (map.width || 1024);
       const h = Math.max(180, Math.round(w * aspect));
+      if (!w || (canvas.width === w && canvas.height === h && canvas.style.width)) return;
       canvas.width = w; canvas.height = h;
       canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
       redraw();
     };
     fit();
-    const ro = new ResizeObserver(fit);
+    // The canvas changes the wrapper height. Run outside the observer
+    // delivery cycle and only resize the backing store when dimensions change.
+    let frame;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
     if (wrapperRef.current) ro.observe(wrapperRef.current);
-    return () => ro.disconnect();
+    return () => { ro.disconnect(); cancelAnimationFrame(frame); };
   }, [map?.width, map?.height]);
 
   useEffect(() => { redraw(); }, [strokes, map?.background_url]);

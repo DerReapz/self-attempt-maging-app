@@ -1,17 +1,23 @@
+import { restoreRecords as mergeBackup } from '../utils/restore.js';
+import { canEditLegacy } from '../utils/canEditLegacy.js';
 import { useEffect, useState, useRef } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { Toast } from '../components/SharedUI.jsx';
 import CloudVaultModal from '../components/CloudVaultModal.jsx';
-import { loadAll, saveAll, newId, exportCharsToJson, subscribe } from '../utils/storage.js';
+import { loadAll, saveAll, newId, parseCharacterBackup, normalizeCharacterRecord, exportCharsToJson, subscribe } from '../utils/storage.js';
 import { exportCharAsPDF } from '../utils/pdfExport.js';
 import { exportAllAsPDFZip, importFromPDF, importFromPDFZip } from '../utils/backup.js';
-import { pushAllVault, subscribeVaultStatus } from '../lib/vault.js';
-import { getUser } from '../lib/dmSync.js';
+import { getKnownVaultIds, pushAllVault, subscribeVaultStatus } from '../lib/vault.js';
+import { getUser, subscribeSyncIssue } from '../lib/dmSync.js';
+
+const restoreRecords = records => mergeBackup(records, undefined, getKnownVaultIds());
 
 export default function CharacterList({ onOpen, onStartCreate }) {
   const G = useTheme();
   const card = { background: G.card, border: `1px solid ${G.border}`, borderRadius: 3, padding: '12px 14px', marginBottom: 12 };
   const btnS = (extra = {}) => ({ fontFamily: 'Cinzel,serif', fontSize: 11, letterSpacing: '.15em', border: `1px solid ${G.gold}`, borderRadius: 3, background: 'transparent', color: G.gold, padding: '9px 18px', cursor: 'pointer', ...extra });
+  const [syncIssue, setSyncIssue] = useState('');
+  useEffect(() => subscribeSyncIssue(setSyncIssue), []);
   const [chars,       setChars]       = useState(loadAll);
   const [toast,       setToast]       = useState('');
   const [busy,        setBusy]        = useState(false);
@@ -26,7 +32,7 @@ export default function CharacterList({ onOpen, onStartCreate }) {
     // When the auto-pull on sign-in finishes, surface a toast so the user
     // knows the cloud round-trip happened (or failed visibly).
     if (lastStatusRef.current === 'pulling' && s === 'idle') {
-      toast2('Cloud sync up to date ✓', 2500);
+      toast2('Cloud check complete ✓', 2500);
     } else if (lastStatusRef.current === 'pulling' && s === 'error') {
       toast2('Cloud pull failed — open Settings → DM Sync for details', 5000);
     }
@@ -71,29 +77,18 @@ export default function CharacterList({ onOpen, onStartCreate }) {
       if (name.endsWith('.pdf')) {
         const ch      = await importFromPDF(file);
         const id      = ch.id || newId();
-        const updated = { ...loadAll(), [id]: { ...ch, id, updatedAt: Date.now() } };
-        saveAll(updated);
-        setChars(updated);
+        if (!restoreRecords([normalizeCharacterRecord(ch, id)])) return;
         toast2(`Restored "${ch.sheet?.identity?.name || 'Unnamed Mage'}" from PDF ✓`);
 
       } else if (name.endsWith('.zip')) {
         const { chars, skipped } = await importFromPDFZip(file);
-        const all = loadAll();
-        for (const ch of chars) {
-          const id = ch.id || newId();
-          all[id]  = { ...ch, id, updatedAt: Date.now() };
-        }
-        saveAll(all);
-        setChars(loadAll());
+        if (!restoreRecords(chars.map(ch => normalizeCharacterRecord(ch, ch.id || newId())))) return;
         const skipNote = skipped.length ? ` (${skipped.length} skipped)` : '';
         toast2(`Restored ${chars.length} character${chars.length !== 1 ? 's' : ''} from ZIP${skipNote} ✓`, 4000);
 
       } else {
         const data    = JSON.parse(await file.text());
-        const id      = data.id || newId();
-        const updated = { ...loadAll(), [id]: { ...data, id, updatedAt: Date.now() } };
-        saveAll(updated);
-        setChars(updated);
+        if (!restoreRecords(Object.values(parseCharacterBackup(data)))) return;
         toast2('Character imported ✓');
       }
     } catch (e) {
@@ -179,7 +174,7 @@ export default function CharacterList({ onOpen, onStartCreate }) {
     }
   };
 
-  const sorted = Object.values(chars).sort((a, b) => b.updatedAt - a.updatedAt);
+  const sorted = Object.entries(chars).map(([id, ch]) => normalizeCharacterRecord(ch, id)).filter(Boolean).sort((a, b) => b.updatedAt - a.updatedAt);
 
   return (
     <div style={{ minHeight: '100%', background: G.bg, backgroundImage: 'radial-gradient(ellipse at 20% 10%,#1a1208 0%,transparent 55%)', overflowY: 'auto' }}>
@@ -240,6 +235,7 @@ export default function CharacterList({ onOpen, onStartCreate }) {
       </div>
 
       <div style={{ padding: '0 16px 100px', maxWidth: 620, margin: '0 auto' }}>
+        {syncIssue && <p role="alert" style={{ color: G.red }}>{syncIssue}</p>}
         {sorted.length === 0 && (
           <div style={{ textAlign: 'center', color: G.goldDim, fontSize: 15, fontStyle: 'italic', marginTop: 40 }}>
             No characters yet. Create your first mage above.
@@ -249,6 +245,12 @@ export default function CharacterList({ onOpen, onStartCreate }) {
           const s    = ch.sheet;
           const name = s?.identity?.name || 'Unnamed Mage';
           const trad = s?.identity?.tradition || '—';
+          if (!canEditLegacy(ch)) return (
+            <div key={ch.id} style={card}>
+              <strong>{typeof name === 'string' ? name : 'Shared character'}</strong>
+              <p style={{ color: G.textDim, fontSize: 14 }}>Read-only data · Open the edition-aware Mage app to edit this sheet. JSON backups include it.</p>
+            </div>
+          );
           const arete = (s?.arete || []).filter(Boolean).length;
           const ts = new Date(ch.updatedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
           return (
