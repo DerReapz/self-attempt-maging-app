@@ -1,3 +1,4 @@
+import { willpowerBoxes } from '../editions/mage-ascension-2e/willpower.js';
 import { attributes, abilities, health } from '../editions/mage-ascension-2e/schema.js';
 import { attributes as m20Attributes, primaryAbilities } from '../editions/mage-ascension-m20/creation.js';
 
@@ -40,7 +41,7 @@ export function pdfSections(sheet, m20) {
     name + ': ' + rating + (sheet.foci?.[name] ? ' - ' + sheet.foci[name] : '')));
   const resources = ['arete','willpower','quintessence','paradox','permanentParadox','experience'];
   const tracks = resources.map(k => describe({[k]:sheet[k]})).filter(Boolean);
-  if (Array.isArray(sheet.willBoxes)) tracks.push('Willpower boxes: ' + sheet.willBoxes.map(v => ['-','Available','Spent'][v]).join(' / '));
+  if (!m20 && Array.isArray(sheet.willBoxes)) tracks.push('Willpower boxes: ' + willpowerBoxes(sheet).slice(0,sheet.willpower).map(v => ['-','Available','Spent'][v]).join(' / '));
   section('Resources and experience', tracks);
   section('Health', (sheet.health || []).map((v,i) => health[i].split(' ')[0] + ': ' +
     (m20 ? (v || 'Unmarked') : ['Unmarked','Temporary','Permanent'][v])));

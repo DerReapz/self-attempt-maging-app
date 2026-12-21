@@ -1,0 +1,75 @@
+// Run against a synthetic local roster, never a real vault or campaign.
+import { createServer } from 'vite';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright-core');
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+
+const dir = await mkdtemp('phone-fixture-');
+let vite, browser;
+try {
+  await writeFile(dir+'/index.html', `<meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>*{box-sizing:border-box;margin:0;padding:0}html,body,#root{height:100%}</style>
+    <div id="root"></div><script type="module" src="./entry.jsx"></script>`);
+  await writeFile(dir+'/entry.jsx', `
+    import {createRoot} from 'react-dom/client';
+    import {ThemeProvider} from '/src/context/ThemeContext.jsx';
+    import Sheet from '/src/editions/mage-ascension-2e/Sheet.jsx';
+    import {blank, ID} from '/src/editions/mage-ascension-2e/schema.js';
+    import {createCharacterRecord, loadAll, saveAll} from '/src/utils/storage.js';
+    const sheet=blank();
+    sheet.identity.name='Long Character Name For Mobile Layout Testing';
+    if(!loadAll().demo) saveAll({demo:createCharacterRecord(sheet,{id:'demo',editionId:ID,schemaVersion:1})});
+    createRoot(document.querySelector('#root')).render(<ThemeProvider><Sheet charId="demo"/></ThemeProvider>);
+  `);
+  vite=await createServer({server:{host:'127.0.0.1',port:5173}});
+  await vite.listen();
+  browser=await chromium.launch({channel:'chrome'});
+  const page=await browser.newPage({isMobile:true,hasTouch:true});
+  page.setDefaultTimeout(8000);
+  await page.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+  page.on('pageerror',error=>console.error(error.message));
+  await page.setViewportSize({width:360,height:760});
+  await page.goto(vite.resolvedUrls.local[0]+dir+'/index.html');
+  const menu=page.getByLabel('Sheet section');
+  for (const width of [320,360,390,430]) {
+    await page.setViewportSize({width,height:760});
+    for (const value of ['0:identity','0:attributes','0:abilities','0:spheres','0:backgrounds','1:merits','1:effects','1:weapons','1:talismans','2','3','4','5','0:advantages']) {
+      await menu.selectOption(value);
+      await page.waitForFunction(v=>document.querySelector('.phone-nav select')?.value===v,value);
+      const overflow=await page.locator('.player-sheet').evaluate(el=>el.scrollWidth-el.clientWidth);
+      assert.ok(overflow<=1, width+'px '+value+' overflows by '+overflow);
+      if (value==='1:weapons') assert.ok(await page.getByLabel('Weapons 1 Damage').isVisible());
+    }
+    console.log('Phone layout passed at '+width+'px');
+  }
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const active=()=>page.locator('.will:not(:disabled)').count();
+  await button('Willpower 3').tap();
+  assert.equal(await active(),3);
+  await button('Willpower box 2 available').tap();
+  await button('Willpower 7').tap();
+  assert.equal(await active(),7);
+  assert.ok(await button('Willpower box 2 spent').isVisible());
+  await button('Quintessence 6').tap();
+  await page.getByText('Quintessence · 6',{exact:true}).waitFor();
+  await page.getByText('2nd Edition · Saved',{exact:true}).waitFor();
+  await page.reload();
+  await menu.selectOption('0:advantages');
+  await button('Willpower box 2 spent').waitFor();
+  assert.equal(await active(),7);
+  assert.equal(await button('Quintessence 6').getAttribute('aria-pressed'),'true');
+  assert.equal(await button('Paradox 1').getAttribute('aria-pressed'),'false');
+  await button('Willpower box 2 spent').tap();
+  await button('Willpower box 2 available').waitFor();
+  await button('Quintessence 6').tap();
+  await page.getByText('Quintessence · 5',{exact:true}).waitFor();
+  const [download]=await Promise.all([page.waitForEvent('download'),button('PDF').tap()]);
+  assert.match(download.suggestedFilename(),/\.pdf$/);
+  assert.equal(await download.failure(),null);
+  console.log('Willpower, Quintessence, persistence and PDF download passed');
+} finally {
+  await browser?.close();
+  await vite?.close();
+  await rm(dir,{recursive:true,force:true});
+}

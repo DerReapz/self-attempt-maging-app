@@ -89,12 +89,12 @@ test('study uses one eligible source, bounded successes and at least one XP', ()
   }
 });
 
-test('Willpower advancement retains spent and manually available boxes', () => {
+test('Willpower advancement retains spent marks and locks boxes above the new rating', () => {
   const s=award(blank(),5);
   s.willBoxes[1]=2;
   s.willBoxes[7]=1;
   const next=advance(s,'Willpower');
-  assert.deepEqual(next.willBoxes,[1,2,1,1,1,1,0,1,0,0]);
+  assert.deepEqual(next.willBoxes,[1,2,1,1,1,1,0,0,0,0]);
   assert.equal(next.willpower,6);
   assert.equal(balance(next),0);
 });

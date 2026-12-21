@@ -51,6 +51,10 @@ jobs:
           npm run build
 
       - run: npm test
+      - name: Verify Second Edition touch controls and phone widths
+        run: |
+          npm install --prefix "$RUNNER_TEMP/phone" --ignore-scripts playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/phone/node_modules" node scripts/check-phone.mjs
       - run: npm install -g @capacitor/cli@6.2.1
       - run: cap add android
       - run: cap sync android

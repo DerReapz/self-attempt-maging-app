@@ -1,3 +1,4 @@
+import { willpowerBoxes } from './willpower.js';
 import { attributes, abilities, spheres, traditions, validate } from './schema.js';
 
 // WW4300 pp. 139, 227–228. Always price one dot from the current rating.
@@ -82,9 +83,7 @@ export function advance(sheet, name, options = {}) {
   if (group === 'Advantages') next[section] = to;
   else next[section] = { ...sheet[section], [name]:to };
   if (name === 'Willpower') {
-    next.willBoxes = sheet.willBoxes.slice();
-    // Retain manually available or spent boxes and unlock the new rank.
-    if (!next.willBoxes[from]) next.willBoxes[from] = 1;
+    next.willBoxes = willpowerBoxes(sheet, to);
   }
   const detail = name === 'Arete' ? ' · ' + options.seeking :
     options.source ? ' · ' + options.source + ' saved ' + saved + ' XP' : '';

@@ -1,12 +1,13 @@
-import { useRef, useEffect } from 'react';
+import { willpowerBoxes } from './willpower.js';
+import { useState } from 'react';
 import { attributes, abilities, spheres, traditions, choices, backgrounds, health, identity, tables } from './schema.js';
 import { used, freebieCost, quintessenceLimit } from './creation.js';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import './second.css';
 
-export function Frame({children}) {
+export function Frame({children,player=false}) {
   const g=useTheme();
-  return <div className="second" style={{'--gold':g.gold,'--paper':g.card,'--ink':g.text,'--dim':g.textDim,
+  return <div className={player?'second player-sheet':'second'} style={{'--gold':g.gold,'--paper':g.card,'--ink':g.text,'--dim':g.textDim,
     '--line':g.border,'--base':g.bg,'--blue':g.blue,'--red':g.red}}><main>{children}</main></div>;
 }
 const title = s => s[0].toUpperCase()+s.slice(1);
@@ -30,7 +31,9 @@ export function Identity({sheet,patch,guided}) {
     })}
   </div>{guided && <p>Choose a name, concept, Nature, Demeanor, Essence and Tradition. Your player name is separate from your login.</p>}</section>;
 }
-export function Traits({section,sheet,patch,guided=false}) {
+export function Traits({section,sheet,patch,guided=false,phone=false}) {
+  const [category,setCategory]=useState(0);
+  const [open,setOpen]=useState({});
   const isAttr=section==='attributes', magic=section==='spheres';
   const groups=magic?{First:spheres.slice(0,3),Second:spheres.slice(3,6),Third:spheres.slice(6)}:isAttr?attributes:abilities;
   const text=magic?'foci':'specialities';
@@ -38,13 +41,20 @@ export function Traits({section,sheet,patch,guided=false}) {
     {guided && <p>{magic?'Five dots plus one in '+(traditions[sheet.identity.tradition] || 'a Sphere of your choice')+'. Set each focus below. Raise Arete with freebies.':
       isAttr?'Add 7 / 5 / 3 dots in any priority order. Every Attribute begins at one.':
       'Allocate 13 / 9 / 5 dots in any priority order. Up to three per Ability before freebies. Do starts at two or less, even with freebies.'}</p>}
-    <div className="three">{Object.entries(groups).map(([group,names])=><div key={group}>
-      {!magic && <h3>{group}{guided?' · '+used(sheet,section,names):''}</h3>}
+    {phone && !magic && <p>Tap a name to edit its speciality.</p>}
+    {phone && !magic && <div className="category-switch">{Object.keys(groups).map((name,i)=>
+      <button key={name} aria-pressed={category===i} onClick={e=>{setCategory(i);e.currentTarget.closest('.second').scrollTop=0;}}>{name}</button>)}</div>}
+    <div className="three trait-groups">{Object.entries(groups).filter((_,i)=>!phone || magic || i===category).map(([group,names])=><div key={group}>
+      {!magic && !phone && <h3>{group}{guided?' · '+used(sheet,section,names):''}</h3>}
       {names.map(name=><div className="trait" key={name}>
-        <div className="row"><span>{name}</span><Dots label={name} min={isAttr?1:0}
+        <div className="row">{phone && !magic ? <button className="trait-name"
+          aria-label={name+' speciality editor'} aria-expanded={!!(open[name] ?? sheet[text][name])}
+          onClick={()=>setOpen(o=>({...o,[name]:!(o[name] ?? sheet[text][name])}))}>
+          {name} <span aria-hidden="true">{(open[name] ?? sheet[text][name])?'−':'+'}</span>
+        </button> : <span>{name}</span>}<Dots label={name} min={isAttr?1:0}
           max={guided&&!isAttr?(name==='Do'?2:3):5} value={sheet[section][name]} set={v=>patch([section,name],v)} /></div>
-        <input aria-label={name+(magic?' focus':' speciality')} placeholder={magic?'Focus':'Speciality'} value={sheet[text][name]}
-          onChange={e=>patch([text,name],e.target.value)}/>
+        {(!phone || magic || (open[name] ?? sheet[text][name])) && <input aria-label={name+(magic?' focus':' speciality')} placeholder={magic?'Focus':'Speciality'} value={sheet[text][name]}
+          onChange={e=>{if(phone) setOpen(o=>({...o,[name]:true}));patch([text,name],e.target.value);}}/>}
       </div>)}
     </div>)}</div>
   </section>;
@@ -63,32 +73,25 @@ export function RatedRows({sheet,patch,other=false}) {
   </section>;
 }
 function WillBox({i,value,update}) {
-  const timer=useRef(),held=useRef(false);
-  const clear=()=>clearTimeout(timer.current);
-  useEffect(()=>()=>clearTimeout(timer.current),[]);
-  const toggle=()=>update(value?0:1);
-  return <button type="button" className={'will w'+value} aria-label={'Willpower box '+(i+1)+' '+['unavailable','available','spent'][value]}
-    onPointerDown={e=>{
-      if (!e.isPrimary || e.button!==0) return;
-      clear(); held.current=false; e.currentTarget.setPointerCapture(e.pointerId);
-      timer.current=setTimeout(()=>{held.current=true;toggle();},550);
-    }} onPointerUp={clear} onPointerCancel={clear} onBlur={clear}
-    onContextMenu={e=>e.preventDefault()}
-    onKeyDown={e=>{if(e.key.toLowerCase()==='a'&&!e.repeat){e.preventDefault();toggle();}}}
-    onClick={e=>{if(e.detail && held.current){held.current=false;return;} if(value)update(value===1?2:1);}}>
+  return <button type="button" className={'will w'+value} disabled={!value}
+    aria-label={'Willpower box '+(i+1)+' '+['unavailable','available','spent'][value]}
+    aria-pressed={value===2} onClick={()=>update(value===1?2:1)}>
     <span>{value===2?'×':''}</span></button>;
 }
-export function Advantages({sheet,patch}) {
+export function Advantages({sheet,patch,part}) {
   const limit=quintessenceLimit(sheet);
-  return <div className="three"><div><RatedRows sheet={sheet} patch={patch}/><RatedRows sheet={sheet} patch={patch} other/></div>
+  const boxes=willpowerBoxes(sheet);
+  const backgroundRows=<div><RatedRows sheet={sheet} patch={patch}/><RatedRows sheet={sheet} patch={patch} other/></div>;
+  return <div className="three">{part!=='advantages' && backgroundRows}
+    {part!=='backgrounds' && <>
     <section><h2>Advantages</h2>
       {['arete','willpower','quintessence','paradox'].map((k,i)=><div key={k} className={k}>
         <h3>{title(k)} · {sheet[k]}</h3>
-        <Dots label={title(k)} min={i<2?1:0} max={10} limit={k==='quintessence'?limit:10} square={i>1} value={sheet[k]} set={v=>patch([k],v)}/>
-        {k==='quintessence' && limit<10 && <p>Prime 1 required above Avatar ({limit}).{sheet.quintessence>limit?' Existing excess retained. You can reduce it.':''}</p>}
+        <Dots label={title(k)} min={i<2?1:0} max={10} square={i>1} value={sheet[k]} set={v=>patch([k],v)}/>
+        {k==='quintessence' && limit<10 && <p>Avatar {limit} · Prime 1 is required to start above this amount. Track current points here.</p>}
         {k==='willpower' && <>
-          <div className="dots">{sheet.willBoxes.map((v,j)=><WillBox key={j} i={j} value={v} update={n=>patch(['willBoxes',j],n)}/>)}</div>
-          <p>Tap to spend or restore. Hold or press A to toggle availability.</p>
+          <small className="will-label">Willpower remaining · {boxes.filter(v=>v===1).length}/{sheet.willpower}</small><div className="dots" role="group" aria-label="Willpower spending">{boxes.map((v,j)=><WillBox key={j} i={j} value={v} update={n=>patch(['willBoxes',j],n)}/>)}</div>
+          <p>Tap an unlocked box to spend or restore one point.</p>
         </>}
       </div>)}
     </section>
@@ -99,31 +102,33 @@ export function Advantages({sheet,patch}) {
       <p>Single line · temporary. Cross · permanent.</p>
       <label>Experience<textarea rows={3} value={sheet.experience} onChange={e=>patch(['experience'],e.target.value)}/></label>
       {sheet.conversionNotes!==undefined && <label>Conversion notes<textarea rows={8} value={sheet.conversionNotes} onChange={e=>patch(["conversionNotes"],e.target.value)}/></label>}
-    </section>
+    </section></>}
   </div>;
 }
-export function Details({sheet,patch}) {
+export function Details({sheet,patch,part}) {
   function table(k) {
     const cols=tables[k][1];
-    return <section><h2>{title(k)}</h2><div style={{overflowX:'auto'}}><table>
+    return <section><h2>{title(k)}</h2><div style={{overflowX:'auto'}}><table className="entry-table">
       <thead><tr>{cols.map(c=><th key={c}>{c}</th>)}</tr></thead>
-      <tbody>{sheet[k].map((r,i)=><tr key={i}>{cols.map((c,j)=><td key={c}>
+      <tbody>{sheet[k].map((r,i)=><tr key={i}>{cols.map((c,j)=><td key={c} data-label={c}>
         <input style={{minWidth:j===0||c==='Appearance'?125:68}} aria-label={title(k)+' '+(i+1)+' '+c}
           value={r[c]} onChange={e=>patch([k,i,c],e.target.value)}/>
       </td>)}</tr>)}</tbody>
     </table></div></section>;
   }
   return <>
-    <div className="two">{table('merits')}{table('flaws')}</div>
-    <div className="two">{['effects','rotes'].map(k=><section key={k}><h2>{k==='effects'?'Preferred Effects':'Rotes'}</h2>
+    {(!part || part==='merits') && <div className="two">{table('merits')}{table('flaws')}</div>}
+    {(!part || part==='effects') && <div className="two">{['effects','rotes'].map(k=><section key={k}><h2>{k==='effects'?'Preferred Effects':'Rotes'}</h2>
       {sheet[k].map((v,i)=><input key={i} aria-label={title(k)+' '+(i+1)} value={v} onChange={e=>patch([k,i],e.target.value)}/>)}
     </section>)}</div>
-    {table('talismans')}{table('weapons')}
+    }
+    {(!part || part==='talismans') && table('talismans')}
+    {(!part || part==='weapons') && <>{table('weapons')}
     <section><h2>Brawling</h2><table><thead><tr><th>Maneuver</th><th>Difficulty</th><th>Damage</th></tr></thead>
       <tbody>{[['Punch',6,'Strength'],['Grapple',6,'Strength'],['Kick',7,'Strength + 1'],['Body Slam',7,'Special']].map(row=>
         <tr key={row[0]}>{row.map(v=><td key={v}>{v}</td>)}</tr>)}</tbody></table>
       <label>Armour<input value={sheet.armor} onChange={e=>patch(['armor'],e.target.value)}/></label>
-    </section>
+    </section></>}
   </>;
 }
 
