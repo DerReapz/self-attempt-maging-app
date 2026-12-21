@@ -1,3 +1,4 @@
+import PlayerUpdates from '../components/PlayerUpdates.jsx';
 import { useState, useEffect } from 'react';
 import { useTheme, useSetTheme, THEMES, buildCustomTheme } from '../context/ThemeContext.jsx';
 import { PROVIDERS, WEB_PROVIDERS, getStoredProvider, getStoredKey, getStoredMode, storeMode, getStoredWebProvider, storeWebProvider } from '../utils/aiProvider.js';
@@ -586,6 +587,7 @@ export default function SettingsScreen() {
           </div>
         </Section>
 
+        <PlayerUpdates/>
         <Section title="About">
           <div style={{ fontSize: 13, color: G.textDim, lineHeight: 1.9 }}>
             <div style={{ fontFamily: 'Cinzel,serif', fontSize: 12, color: G.gold, marginBottom: 2 }}>

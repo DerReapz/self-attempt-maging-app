@@ -101,7 +101,7 @@ function Sketch({ value, save }) {
   </>;
 }
 
-export default function HistoryPage({ sheet, setSheet, card }) {
+export default function HistoryPage({ sheet, setSheet, panel, card }) {
   const G = useTheme();
   const page = sheet.page4 || {};
   function update(key, fn) {
@@ -117,7 +117,7 @@ export default function HistoryPage({ sheet, setSheet, card }) {
   }
   return <div className="history-iv" style={{ '--accent': G.gold, '--ink': G.text, '--base': G.surface,
     '--line': G.border, '--dim': G.textDim, color: G.text }}>
-    <section style={card}>
+    {(!panel || panel==='history') && <section style={card}>
       <h2>History</h2>
       {field('Awakening', 'awakeningStory', 6)}
       {field('Goals / Destiny', 'goals', 4)}
@@ -127,21 +127,21 @@ export default function HistoryPage({ sheet, setSheet, card }) {
           <Journal key={key} title={title} singular={singular} entries={page[key] || []}
             change={fn => update(key, list => fn(list || []))} />)}
       </div>
-    </section>
-    <section style={card}>
+    </section>}
+    {(!panel || panel==='description') && <section style={card}>
       <h2>Description</h2>
       <div className="iv-grid">
         <div>{bio.map(([title,key]) => field(title,key))}</div>
         <div>{field('Physical description','appearance',8)}{field('Appearance / Nature of Avatar','avatarDescription',5)}</div>
       </div>
-    </section>
-    <section style={card}>
+    </section>}
+    {(!panel || panel==='cabal') && <section style={card}>
       <h2>Cabal chart</h2>
       <Cabal chart={page.cabal || emptyChart} change={fn => update('cabal', chart => fn(chart || emptyChart))} />
-    </section>
-    <section style={card}>
+    </section>}
+    {(!panel || panel==='sketch') && <section style={card}>
       <h2>Character sketch</h2>
       <Sketch value={page.sketch} save={value => update('sketch', () => value)} />
-    </section>
+    </section>}
   </div>;
 }

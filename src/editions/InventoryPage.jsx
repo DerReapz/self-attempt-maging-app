@@ -13,7 +13,7 @@ const backgrounds = [
 ];
 const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: 16 };
 
-export default function InventoryPage({ charId, sheet, setSheet, card, hideVehicles = false }) {
+export default function InventoryPage({ charId, sheet, setSheet, panel, card, hideVehicles = false }) {
   const G = useTheme();
   const [selection, setSelection] = useState(null);
   const [notice, setNotice] = useState('');
@@ -72,11 +72,11 @@ export default function InventoryPage({ charId, sheet, setSheet, card, hideVehic
   }
 
   return <>
-    <div style={card}>
+    {(!panel || panel==='expanded') && <div style={card}>
       <Divider>Expanded Backgrounds</Divider>
       <div style={grid}>{backgrounds.map(note)}</div>
-    </div>
-    <div style={card}>
+    </div>}
+    {(!panel || panel==='possessions') && <div style={card}>
       <Divider>Possessions</Divider>
       <PendingSent charId={charId} />
       {selection && <SendOffer selection={selection} charId={charId} close={() => setSelection(null)}
@@ -88,11 +88,11 @@ export default function InventoryPage({ charId, sheet, setSheet, card, hideVehic
       </div>
       <div role="status" style={{ color: G.goldDim, fontSize: 13, margin: '10px 0', overflowWrap: 'anywhere' }}>{notice}</div>
       <div style={grid}>{note(['foci', 'Foci'])}{note(['style', 'Style'])}</div>
-    </div>
-    <div style={card}>
+    </div>}
+    {(!panel || panel==='chantry') && <div style={card}>
       <Divider>Chantry</Divider>
       <div style={grid}>{note(['chantryLocation', 'Location'])}{note(['chantryDescription', 'Description'])}</div>
-    </div>
+    </div>}
     {!hideVehicles && <div style={card}>
       {/* Existing vehicle entries stay on the legacy sheet. */}
       <Divider>Vehicles</Divider>

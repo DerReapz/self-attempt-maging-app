@@ -36,8 +36,9 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
   },[]);
   const [overview,setOverview]=useState(true);
   const [mapPage,setMapPage]=useState(0);
+  const [panel,setPanel]=useState('');
   const header=useRef(null);
-  const scroll=useRef([0,0]);
+  const scroll=useRef([0,0,0,0]);
   const pendingScroll=useRef(null);
   const showingMap=phone && overview;
   function open(value,trigger) {
@@ -45,7 +46,8 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
     const [page,section]=value.split(':');
     const isMap=page==='map';
     if (isMap) setMapPage(Number(section));
-    else if (+page<2) setMapPage(+page);
+    else if (+page<4) setMapPage(+page);
+    setPanel(section || '');
     if (page==='0') setPart(section);
     if (page==='1') setDetail(section);
     select(isMap?Number(section):Number(page));
@@ -128,9 +130,11 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
         }}>{exporting ? 'Exporting…' : 'PDF'}</button>
       </div>
       {phone ? <div className="phone-nav">
-        <select aria-label="Sheet section" value={showingMap?'map:'+mapPage:tab===0?'0:'+part:tab===1?'1:'+detail:String(tab)} onChange={navigate}>
+        <select aria-label="Sheet section" value={showingMap?'map:'+mapPage:tab===0?'0:'+part:tab===1?'1:'+detail:tab<4 && panel?tab+':'+panel:String(tab)} onChange={navigate}>
           <option value="map:0">Sheet I · Character</option>
           <option value="map:1">Sheet II · Details</option>
+          <option value="map:2">Sheet III · Inventory</option>
+          <option value="map:3">Sheet IV · History</option>
           <optgroup label="Character">
             <option value="0:identity">Identity</option>
             <option value="0:attributes">Attributes</option>
@@ -146,6 +150,17 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
             <option value="1:weapons">Weapons &amp; armour</option>
             <option value="2">Inventory &amp; contacts</option>
             <option value="3">History &amp; cabal</option>
+          </optgroup>
+          <optgroup label="Inventory">
+            <option value="2:expanded">Expanded backgrounds</option>
+            <option value="2:possessions">Possessions</option>
+            <option value="2:chantry">Chantry</option>
+          </optgroup>
+          <optgroup label="History">
+            <option value="3:history">History</option>
+            <option value="3:description">Description</option>
+            <option value="3:cabal">Cabal chart</option>
+            <option value="3:sketch">Character sketch</option>
           </optgroup>
           <option value="5">Combat</option><option value="4">Experience</option>
         </select>
@@ -163,15 +178,15 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
     </header>
     {!validation.valid?<p role="alert">This sheet needs review. {validation.errors[0]}</p>:showingMap?<>
       <nav aria-label="Sheet pages">{['I','II','III','IV'].map((label,i)=>
-        <button key={label} aria-current={mapPage===i} onClick={()=>open(i<2?'map:'+i:String(i))}>Sheet {label}</button>)}</nav>
-      <Overview initialWidth={header.current?.clientWidth} sheet={sheet} page={mapPage} open={open}/>
+        <button key={label} aria-current={mapPage===i} onClick={()=>open('map:'+i)}>Sheet {label}</button>)}</nav>
+      <Overview sheet={sheet} page={mapPage} open={open}/>
     </>:tab===5?<Combat sheet={sheet} commit={commit}/>:tab===4?<Experience sheet={sheet} commit={commit}/>:tab===0 && phone ? (part==='identity' ? <>
       <Identity {...props}/><button className="edition-switch" onClick={()=>save() && onEditionSettings()}>Character edition</button>
     </> : ['advantages','backgrounds'].includes(part) ? <Advantages {...props} part={part}/> :
       <Traits phone key={part} {...props} section={part}/>) : tab===0?<>
       <Identity {...props}/><Traits {...props} section="attributes"/><Traits {...props} section="abilities"/>
       <Traits {...props} section="spheres"/><Advantages {...props}/>
-    </>:tab===1?<Details {...props} part={phone?detail:null}/>:tab===2?<InventoryPage charId={charId} sheet={sheet} setSheet={setSheet} card={card} hideVehicles/>:
-      <HistoryPage sheet={sheet} setSheet={setSheet} card={card}/>}
+    </>:tab===1?<Details {...props} part={phone?detail:null}/>:tab===2?<InventoryPage panel={phone?panel:null} charId={charId} sheet={sheet} setSheet={setSheet} card={card} hideVehicles/>:
+      <HistoryPage panel={phone?panel:null} sheet={sheet} setSheet={setSheet} card={card}/>}
   </Frame>;
 }

@@ -1,40 +1,47 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { Identity, Traits, Advantages, Details } from './Fields.jsx';
+import { useLayoutEffect, useRef } from 'react';
+import { paint, paper } from './paper.js';
 
-// Keep the original desktop fields as the live miniature. Only the full-size
-// section buttons can receive taps, focus or screen-reader navigation.
-export default function Overview({sheet,page,open,initialWidth}) {
-  const root=useRef(null);
-  const [scale,setScale]=useState((initialWidth || 324)/1080);
-  useLayoutEffect(()=>{
-
-    setScale(root.current.clientWidth/1080);
-    const observer=new ResizeObserver(([entry])=>setScale(entry.contentRect.width/1080));
-    observer.observe(root.current);
-    return ()=>observer.disconnect();
-  },[]);
-  const preview={sheet,patch:()=>{}};
-  function section(key,label,content) {
-    return <div className="map-section" key={key}>
-      <button type="button" aria-label={'Zoom into '+label} onClick={e=>open(key,e.currentTarget)}>
-        {label}
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-          <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M6 10h8M10 6v8"/>
-        </svg>
-      </button>
-      <div className="miniature" inert="" aria-hidden="true" style={{zoom:scale}}>{content}</div>
-    </div>;
-  }
-  return <div ref={root} className="sheet-map">
+// Hit regions use the original page coordinates. The Back button returns
+// to the same leaf even when a user jumps via the section menu.
+const regions=[
+  [
+    ['0:identity','Identity',0,0,612,139],
+    ['0:attributes','Attributes',0,139,612,88],
+    ['0:abilities','Abilities',0,227,612,193],
+    ['0:spheres','Spheres & foci',0,420,612,81],
+    ['0:backgrounds','Backgrounds & traits',0,501,224,291],
+    ['0:advantages','Advantages & health',224,501,388,291],
+  ],
+  [
+    ['1:merits','Merits & flaws',0,0,612,225],
+    ['1:effects','Effects & rotes',0,225,612,247],
+    ['1:talismans','Talismans',0,472,612,120],
+    ['1:weapons','Weapons & armour',0,592,612,200],
+  ],
+  [
+    ['2:expanded','Expanded backgrounds',0,0,612,460],
+    ['2:possessions','Possessions',0,460,612,195],
+    ['2:chantry','Chantry',0,655,612,137],
+  ],
+  [
+    ['3:history','History',0,0,612,369],
+    ['3:description','Description',0,369,612,181],
+    ['3:cabal','Cabal chart',0,550,306,242],
+    ['3:sketch','Character sketch',306,550,306,242],
+  ],
+];
+export default function Overview({sheet,page,open}) {
+  const layer=useRef(null);
+  useLayoutEffect(()=>{paint(layer.current,sheet,page);},[sheet,page]);
+  return <div className="sheet-map">
     <p>Tap a section to zoom in and edit.</p>
-    {page===0 ? <>
-      {section('0:identity','Identity',<Identity {...preview}/>)}
-      {section('0:attributes','Attributes',<Traits {...preview} section="attributes"/>)}
-      {section('0:abilities','Abilities',<Traits {...preview} section="abilities"/>)}
-      {section('0:spheres','Spheres & foci',<Traits {...preview} section="spheres"/>)}
-      {section('0:backgrounds','Backgrounds & traits',<Advantages {...preview} part="backgrounds"/>)}
-      {section('0:advantages','Advantages & health',<Advantages {...preview} part="advantages"/>)}
-    </> : ['merits','effects','talismans','weapons'].map((part,i)=>
-      section('1:'+part,['Merits & flaws','Effects & rotes','Talismans','Weapons & armour'][i],<Details {...preview} part={part}/>))}
+    <div className="original-page" style={{backgroundImage:'url('+paper[page]+')'}}>
+      <canvas ref={layer} width="1224" height="1584" aria-hidden="true"/>
+      {page===3 && sheet.page4?.sketch && <img src={sheet.page4.sketch} alt="" />}
+      {regions[page].map(([key,label,x,y,w,h])=>
+        <button className="map-section" key={key} type="button" aria-label={'Zoom into '+label}
+          style={{left:x/612*100+'%',top:y/792*100+'%',width:w/612*100+'%',height:h/792*100+'%'}}
+          onClick={e=>open(key,e.currentTarget)}/>)}
+    </div>
   </div>;
 }

@@ -19,6 +19,9 @@ try {
     import {createCharacterRecord, loadAll, saveAll} from '/src/utils/storage.js';
     const sheet=blank();
     sheet.identity.name='Long Character Name For Mobile Layout Testing';
+    sheet.weapons[0].Weapon='Test blade';
+    sheet.gearCarried[0]='Brass lantern';
+    sheet.page4.hair='Auburn';
     if(!loadAll().demo) saveAll({demo:createCharacterRecord(sheet,{id:'demo',editionId:ID,schemaVersion:1})});
     createRoot(document.querySelector('#root')).render(<ThemeProvider><Sheet charId="demo"/></ThemeProvider>);
   `);
@@ -57,6 +60,13 @@ try {
     await page.keyboard.press('Escape');
     await map.getByRole('button',{name:'Zoom into Weapons & armour'}).waitFor();
     assert.ok(await view.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    for (const [leaf,zone,section] of [['III','Possessions','2:possessions'],['IV','Description','3:description']]) {
+      await page.getByRole('button',{name:'Sheet '+leaf,exact:true}).tap();
+      await map.getByRole('button',{name:'Zoom into '+zone}).tap();
+      await page.waitForFunction(v=>document.querySelector('.phone-nav select')?.value===v,section);
+      await page.getByRole('button',{name:'Back to sheet'}).tap();
+      await map.getByRole('button',{name:'Zoom into '+zone}).waitFor();
+    }
     for (const value of ['0:identity','0:attributes','0:abilities','0:spheres','0:backgrounds','1:merits','1:effects','1:weapons','1:talismans','2','3','4','5','0:advantages']) {
       await menu.selectOption(value);
       await page.waitForFunction(v=>document.querySelector('.phone-nav select')?.value===v,value);
@@ -90,6 +100,15 @@ try {
   const [download]=await Promise.all([page.waitForEvent('download'),button('PDF').tap()]);
   assert.match(download.suggestedFilename(),/\.pdf$/);
   assert.equal(await download.failure(),null);
+  const {PDFDocument,PDFName}=await import('pdf-lib');
+  const {readFile}=await import('node:fs/promises');
+  const pdf=await PDFDocument.load(await readFile(await download.path()));
+  assert.ok(pdf.getPageCount()>=4);
+  for (const leaf of pdf.getPages().slice(0,4)) {
+    assert.deepEqual(leaf.getSize(),{width:612,height:792});
+    assert.ok(leaf.node.Resources().lookup(PDFName.of('XObject')).keys().length>=2);
+  }
+  console.log('Verified original four-page PDF with field overlays');
   console.log('Willpower, Quintessence, persistence and PDF download passed');
 } finally {
   await browser?.close();

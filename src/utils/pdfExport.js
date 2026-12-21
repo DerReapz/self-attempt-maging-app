@@ -1,3 +1,4 @@
+import { paperPDF } from '../editions/mage-ascension-2e/paperPDF.js';
 import { pdfSections } from './pdfSections.js';
 import { registerPlugin } from '@capacitor/core';
 import { M20_ID } from '../editions/mage-ascension-m20/schema.js';
@@ -191,8 +192,8 @@ function buildPDFDoc(ch) {
   doc.line(M, y, PAGE_W - M, y);
   y += 10;
 
-  if (ch.editionId === M20_ID || ch.editionId === 'mage-ascension-2e') {
-    title(ch.editionId === M20_ID ? '20th Anniversary Edition' : '2nd Edition');
+  if (ch.editionId === M20_ID) {
+    title('20th Anniversary Edition');
     for (const [heading, rows] of pdfSections(s, ch.editionId === M20_ID)) {
       ensure(36);
       title(heading);
@@ -378,6 +379,7 @@ async function detectNative() {
 export function buildPDFBytes(character) {
   const ch = normalizeCharacterRecord(character, character?.id);
   if (!ch?.sheet) throw new Error('Cannot export a character without valid sheet data.');
+  if (ch.editionId === 'mage-ascension-2e') return paperPDF(ch.sheet);
   return new Uint8Array(buildPDFDoc(ch).output('arraybuffer'));
 }
 
