@@ -6,7 +6,7 @@ import { useLayoutEffect, useEffect, useState, useRef } from 'react';
 import { readRosterForUpdate, subscribe } from '../../utils/storage.js';
 import { saveCharacterEdits } from '../../utils/rosterEdits.js';
 import { exportToPDF } from '../../utils/pdfExport.js';
-import { validate } from './schema.js';
+import { validate, tables, talismanRows } from './schema.js';
 import { Frame, Identity, Traits, Advantages, Details } from './Fields.jsx';
 import Experience from './Experience.jsx';
 import InventoryPage from '../InventoryPage.jsx';
@@ -153,6 +153,7 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
           </optgroup>
           <optgroup label="Inventory">
             <option value="2:expanded">Expanded backgrounds</option>
+            <option value="2:talismans">Talismans (inventory)</option>
             <option value="2:possessions">Possessions</option>
             <option value="2:chantry">Chantry</option>
           </optgroup>
@@ -186,7 +187,8 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
       <Traits phone key={part} {...props} section={part}/>) : tab===0?<>
       <Identity {...props}/><Traits {...props} section="attributes"/><Traits {...props} section="abilities"/>
       <Traits {...props} section="spheres"/><Advantages {...props}/>
-    </>:tab===1?<Details {...props} part={phone?detail:null}/>:tab===2?<InventoryPage panel={phone?panel:null} charId={charId} sheet={sheet} setSheet={setSheet} card={card} hideVehicles/>:
+    </>:tab===1?<Details {...props} part={phone?detail:null}/>:tab===2?<InventoryPage panel={phone?panel:null} charId={charId} sheet={sheet} setSheet={setSheet} card={card} hideVehicles
+      talismans={{columns:tables.talismans[1],rows:talismanRows(sheet)}}/>:
       <HistoryPage panel={phone?panel:null} sheet={sheet} setSheet={setSheet} card={card}/>}
   </Frame>;
 }

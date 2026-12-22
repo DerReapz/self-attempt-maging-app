@@ -54,6 +54,13 @@ export function blank() {
   };
 }
 
+// Sheet III's own list. It is absent from older characters, so it stays out of
+// blank() and is only saved once a row is edited.
+export function talismanRows(sheet) {
+  const [size,cols]=tables.talismans, saved=sheet.inventoryTalismans || [];
+  return [...saved,...Array.from({length:Math.max(0,size-saved.length)},()=>fields(cols))];
+}
+
 export function range(path) {
   switch (path[0]) {
     case 'attributes': return [1,5];
@@ -87,6 +94,8 @@ export function validate(sheet) {
   if (!errors.length) {
     const {cabal,seekings,quiets} = sheet.page4;
     if (sheet.conversionNotes!==undefined && typeof sheet.conversionNotes!=="string") errors.push("Invalid conversion notes");
+    if (sheet.inventoryTalismans!==undefined && !(Array.isArray(sheet.inventoryTalismans) &&
+      sheet.inventoryTalismans.every(row=>tables.talismans[1].every(k=>typeof row?.[k]==='string')))) errors.push('Invalid inventory talismans');
     if (sheet.combat!==undefined && !validCombat(sheet)) errors.push("Invalid combat track");
     const strings = (item,keys)=>keys.every(k=>typeof item?.[k]==='string');
     const unique = list=>new Set(list.map(row=>row?.id)).size===list.length;

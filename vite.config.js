@@ -14,12 +14,13 @@ const sheetPages = {
   },
   async load(id) {
     if (!id.endsWith('/mage-ascension-2e/artwork.js')) return;
-    const pages = await Promise.all([0,1,2,3].map(async i => {
-      const file = id.replace(/artwork.js$/, 'page'+i+'.png');
+    const pages = await Promise.all(['page0','page1','page2','page3','page2-screen'].map(async name => {
+      const file = id.replace(/artwork.js$/, name+'.png');
       this.addWatchFile(file);
       return 'data:image/png;base64,' + await readFile(file, 'base64');
     }));
-    return 'export const paper = ' + JSON.stringify(pages);
+    return 'export const paper = ' + JSON.stringify(pages.slice(0,4)) +
+      ';export const inventoryPaper = ' + JSON.stringify(pages[4]);
   },
 };
 export default defineConfig({
