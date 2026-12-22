@@ -41,7 +41,7 @@ export default function CharacterEditionSettings({ record, onBack, onConverted }
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: G.bg, color: G.text, padding: 16, boxSizing: 'border-box' }}>
       <div style={{ overflowWrap: 'anywhere', maxWidth: 650, margin: '0 auto' }}>
-        <button style={button} onClick={onBack}>← Back</button>
+        <button data-back style={button} onClick={onBack}>← Back</button>
         <h2 style={{ color: G.gold, fontFamily: 'Cinzel,serif' }}>Character edition</h2>
         <p>{record?.sheet?.identity?.name || 'Unnamed character'}</p>
         <section style={{ padding: 16, border: `1px solid ${G.border}`, background: G.card, borderRadius: 4 }}>
@@ -76,7 +76,7 @@ export default function CharacterEditionSettings({ record, onBack, onConverted }
                 {' '}I accept the listed losses in the new copy.
               </label>}
               <button style={button} disabled={preview.losses.length > 0 && !accepted} onClick={save}>Confirm and create copy</button>
-              <button style={button} onClick={() => { setPreview(null); setError(''); }}>Cancel preview</button>
+              <button data-back style={button} onClick={() => { setPreview(null); setError(''); }}>Cancel preview</button>
             </div>}
           </section>
         ))}

@@ -790,7 +790,7 @@ function AddTokenModal({ G, options, defaultPlayerId, defaultColor, onCancel, on
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button onClick={onCancel} style={{
+          <button data-back onClick={onCancel} style={{
             fontFamily: 'Cinzel,serif', fontSize: 10, letterSpacing: '.12em',
             border: `1px solid ${G.border}`, borderRadius: 3, background: 'transparent',
             color: G.muted, padding: '8px 14px', cursor: 'pointer',

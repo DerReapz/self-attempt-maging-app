@@ -55,7 +55,7 @@ export default function Creator({ editionId, onDone, onCancel }) {
       onDone(record.id);
     } catch (e) { setError(e.message); }
   }
-  return <Frame name="Create a mage" actions={<button onClick={onCancel}>Cancel</button>}>
+  return <Frame name="Create a mage" actions={<button data-back data-back-confirm="Stop creating this character? Your choices so far will be lost." onClick={onCancel}>Cancel</button>}>
     <nav>{order.map(key => <button key={key} aria-current={key === step} onClick={() => move(key)}>{title(key)}</button>)}</nav>
     <div key={step}>
       <div className="totals"><span>Backgrounds {result.backgroundCost}/7</span>
@@ -85,7 +85,7 @@ export default function Creator({ editionId, onDone, onCancel }) {
       </>}
       {error && <p role="alert">{error}</p>}
       <footer>
-        <button disabled={!index} onClick={() => move(order[index - 1])}>Previous</button>
+        <button data-back={!!index || undefined} disabled={!index} onClick={() => move(order[index - 1])}>Previous</button>
         {step === 'review' ? <button className="primary" disabled={!result.valid} onClick={create}>Create character</button>
           : <button className="primary" onClick={() => move(order[index + 1])}>Next · {title(order[index+1])}</button>}
       </footer>

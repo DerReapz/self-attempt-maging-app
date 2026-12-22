@@ -1,7 +1,7 @@
 import { useTheme } from '../context/ThemeContext.jsx';
 import { getEdition, listEditions } from './registry.js';
 
-export default function EditionSelectionScreen({ onSelect, onCancel, forPdf = false }) {
+export default function EditionSelectionScreen({ onSelect, onBack, onCancel, forPdf = false }) {
   const G = useTheme();
   const editions = listEditions().filter(({ id, creationId }) => forPdf ? getEdition(id).mapPdfDraft && getEdition(id).validatePdfAssignments : creationId);
 
@@ -90,9 +90,23 @@ export default function EditionSelectionScreen({ onSelect, onCancel, forPdf = fa
           </div>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 22 }}>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 22 }}>
+          {onBack && <button
+            type="button"
+            data-back
+            onClick={onBack}
+            style={{
+              padding: '9px 18px', border: `1px solid ${G.border}`,
+              borderRadius: 3, background: 'transparent', color: G.muted,
+              cursor: 'pointer', fontFamily: 'Cinzel,serif',
+              fontSize: 11, letterSpacing: '.1em',
+            }}
+          >
+            BACK
+          </button>}
           <button
             type="button"
+            data-back={onBack ? undefined : true}
             onClick={onCancel}
             style={{
               padding: '9px 18px', border: `1px solid ${G.border}`,

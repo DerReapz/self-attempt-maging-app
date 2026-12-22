@@ -117,8 +117,8 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
   return <Frame player>
     <header ref={header}>
       <div className="row sheet-top">
-        {phone && !overview ? <button aria-label="Back to sheet" onClick={zoomOut}>‹ Sheet</button> :
-          <button onClick={()=>save() && onBack()}>Back</button>}
+        {phone && !overview ? <button data-back aria-label="Back to sheet" onClick={zoomOut}>‹ Sheet</button> :
+          <button data-back onClick={()=>save() && onBack()}>Back</button>}
         <div className="sheet-name"><strong>{sheet.identity?.name || 'Unnamed Mage'}</strong>
         {phone ? <small role="status">2nd Edition · {dirty?'Unsaved':'Saved'}</small> : ' · 2nd Edition'}</div>
         <button disabled={exporting} onClick={async () => {

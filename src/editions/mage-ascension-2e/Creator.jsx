@@ -24,7 +24,7 @@ export default function Creator({onDone,onCancel}) {
   }
   const s=result.sheet;
   return <Frame>
-    <header><div className="row"><strong>2nd Edition · {15-result.spent} freebies left</strong><button onClick={onCancel}>Cancel</button></div>
+    <header><div className="row"><strong>2nd Edition · {15-result.spent} freebies left</strong><button data-back data-back-confirm="Stop creating this character? Your choices so far will be lost." onClick={onCancel}>Cancel</button></div>
       <nav>{steps.map((name,i)=><button key={name} aria-current={step===i} onClick={()=>go(i)}>{name}</button>)}</nav>
     </header>
     {step===0 && <Identity {...props}/>}
@@ -44,7 +44,7 @@ export default function Creator({onDone,onCancel}) {
       {error && <p role="alert">{error}</p>}
     </section>}
     {step!==6 && <p role="status">{result.errors[steps[step]]?.join(' ') || 'Allocation complete.'}</p>}
-    <div className="row"><button disabled={!step} onClick={()=>go(step-1)}>Previous</button>
+    <div className="row"><button data-back={!!step || undefined} disabled={!step} onClick={()=>go(step-1)}>Previous</button>
       {step<6?<button onClick={()=>go(step+1)}>Next</button>:
         <button disabled={!result.valid} onClick={create}>Create character</button>}</div>
   </Frame>;
