@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { isConfigured, supabase } from '../lib/supabase.js';
 import { Toast } from '../components/SharedUI.jsx';
-import { getUser, listMySessions } from '../lib/dmSync.js';
+import { getUser, listMySessions, subscribeSessions } from '../lib/dmSync.js';
 
 const LAST_SESSION_KEY = 'mage_battlemap_last_session';
 
@@ -37,7 +37,13 @@ export default function BattlemapScreen() {
   useEffect(() => { (async () => setUser(await getUser().catch(() => null)))(); }, []);
   useEffect(() => {
     if (!user) { setSessions([]); return; }
-    (async () => { try { setSessions(await listMySessions()); } catch { /* ignore */ } })();
+    let cancelled = false;
+    const refresh = async () => {
+      try { const list = await listMySessions(); if (!cancelled) setSessions(list); } catch { /* ignore */ }
+    };
+    refresh();
+    const unsub = subscribeSessions(refresh);
+    return () => { cancelled = true; unsub(); };
   }, [user?.id]);
   useEffect(() => {
     if (!sessions.length) return;
@@ -232,7 +238,6 @@ function BattlemapInner({ sessionId, me, isDM }) {
         { event: '*', schema: 'public', table: 'battlemap_strokes', filter: `battlemap_id=eq.${map.id}` },
         (payload) => {
           if (payload.eventType === 'INSERT') setStrokes((p) => p.some((s) => s.id === payload.new.id) ? p : [...p, payload.new]);
-          else if (payload.eventType === 'DELETE') setStrokes((p) => p.filter((s) => s.id !== payload.old.id));
         })
       .on('postgres_changes',
         { event: '*', schema: 'public', table: 'battlemap_tokens', filter: `battlemap_id=eq.${map.id}` },
@@ -241,9 +246,13 @@ function BattlemapInner({ sessionId, me, isDM }) {
             setTokens((p) => p.some((t) => t.id === payload.new.id) ? p : [...p, payload.new]);
           else if (payload.eventType === 'UPDATE')
             setTokens((p) => p.map((t) => (t.id === payload.new.id ? { ...t, ...payload.new } : t)));
-          else if (payload.eventType === 'DELETE')
-            setTokens((p) => p.filter((t) => t.id !== payload.old.id));
         })
+      // DELETE events carry only the primary key, so the map filters above never
+      // match them. Without these, erased ink and removed tokens stay visible.
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'battlemap_strokes' },
+        ({ old }) => setStrokes((p) => p.filter((s) => s.id !== old.id)))
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'battlemap_tokens' },
+        ({ old }) => setTokens((p) => p.filter((t) => t.id !== old.id)))
       .on('postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'battlemaps', filter: `id=eq.${map.id}` },
         (payload) => setMap((p) => ({ ...p, ...payload.new })))

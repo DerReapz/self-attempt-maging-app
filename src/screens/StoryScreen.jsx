@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { isConfigured } from '../lib/supabase.js';
 import {
-  getUser, listMySessions,
+  getUser, listMySessions, subscribeSessions,
   fetchStoryPages, createStoryPage, updateStoryPageContent,
   updateStoryPageTitle, deleteStoryPage, subscribeStoryPages,
 } from '../lib/dmSync.js';
@@ -51,10 +51,18 @@ export default function StoryScreen() {
 
   useEffect(() => {
     if (!user) { setSessions([]); return; }
-    (async () => {
-      try { setSessions(await listMySessions()); }
-      catch (e) { setErr(e.message); }
-    })();
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const list = await listMySessions();
+        if (cancelled) return;
+        setSessions(list);
+        if (!list.length) setSessionId('');
+      } catch (e) { if (!cancelled) setErr(e.message); }
+    };
+    refresh();
+    const unsub = subscribeSessions(refresh);
+    return () => { cancelled = true; unsub(); };
   }, [user?.id]);
 
   useEffect(() => {
@@ -81,10 +89,9 @@ export default function StoryScreen() {
       setStatus('saving');
       await updateStoryPageContent(job.pageId, job.content);
       setSavedAt(new Date());
-      if (pendingRef.current && pendingRef.current.pageId === job.pageId &&
-          pendingRef.current.content === job.content) {
-        dirtyRef.current = false;
-      }
+      // The job is taken out of pendingRef before saving, so anything there now
+      // is a newer edit. Otherwise accept remote changes to this chapter again.
+      if (!pendingRef.current) dirtyRef.current = false;
       setStatus('idle');
     } catch (e) {
       setErr(e.message); setStatus('error');
@@ -166,9 +173,10 @@ export default function StoryScreen() {
     return () => { cancelled = true; unsub(); flushSave(); };
   }, [sessionId]);
 
-  // When the active page no longer exists, fall back to the first chapter.
+  // Fall back to the first chapter when the active page no longer exists, or
+  // when the first chapter arrives live in an empty chronicle.
   useEffect(() => {
-    if (activeId && !pages.find((p) => p.id === activeId)) {
+    if (!pages.some((p) => p.id === activeId)) {
       setActiveId(pages[0]?.id || null);
     }
   }, [pages, activeId]);

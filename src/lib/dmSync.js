@@ -64,6 +64,17 @@ export async function listMySessions() {
   return data || [];
 }
 
+// The Chronicle and Map tabs stay mounted, so they need to hear when the
+// player joins or leaves a chronicle in Settings.
+const sessionListeners = new Set();
+export function subscribeSessions(listener) {
+  sessionListeners.add(listener);
+  return () => sessionListeners.delete(listener);
+}
+function notifySessions() {
+  for (const listener of sessionListeners) listener();
+}
+
 // Join by invite code. Calls a SECURITY DEFINER RPC so the player can look up
 // the session by code without needing to SELECT it first (RLS blocks that
 // pre-membership). The RPC inserts the membership and returns the session.
@@ -73,6 +84,7 @@ export async function joinSession(code) {
   const { data, error } = await supabase.rpc('join_session_by_code', { p_code: normalized });
   if (error) throw error;
   if (!data) throw new Error('Invite code not found');
+  notifySessions();
   return data;
 }
 
@@ -97,6 +109,7 @@ export async function leaveSession(sessionId) {
   if (membershipError) throw membershipError;
   checkScope(owner);
   clearLink(sessionId);
+  notifySessions();
 }
 
 // ── Pushing a character ───────────────────────────────────────────────────
