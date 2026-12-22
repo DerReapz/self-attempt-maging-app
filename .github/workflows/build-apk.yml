@@ -129,7 +129,13 @@ jobs:
           sed "s/__PACKAGE__/$PKG/" native-android/MainActivity.java > "$MAIN"
           echo "Installed crash-recovery MainActivity at $MAIN (package $PKG)"
           cat "$MAIN"
+          TESTS="android/app/src/test/java/${PKG//.//}"
+          mkdir -p "$TESTS"
+          sed "s/__PACKAGE__/$PKG/" native-android/MageExportTest.java > "$TESTS/MageExportTest.java"
+          cat native-android/test.gradle >> android/app/build.gradle
       - run: chmod +x android/gradlew
+      - name: Test Android file exports
+        run: cd android && ./gradlew :app:testDebugUnitTest --tests '*MageExportTest' --no-daemon
       - run: cd android && ./gradlew assembleDebug --no-daemon
       - name: Verify APK signature, package and bundled staging configuration
         env:
