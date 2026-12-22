@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
   @Override
   public void onCreate(android.os.Bundle state) {
     registerPlugin(MageExport.class);
+    registerPlugin(AppUpdates.class);
     if ("com.magesheet.ascension.staging".equals(getPackageName())) prepareUpdates("staging");
     if ("com.magesheet.ascension.gptfork".equals(getPackageName())) prepareUpdates("public");
     super.onCreate(state);
@@ -201,6 +202,14 @@ public class MainActivity extends BridgeActivity {
     return out.toByteArray();
   }
 
+  // An APK and an interface update built from the same commit are the same
+  // release, so do not offer the interface again after installing the APK.
+  private boolean alreadyInstalled(org.json.JSONObject release) {
+    try {
+      return running == bundled && AppUpdates.settings(this).getString("source").equals(release.optString("source"));
+    } catch (Exception missing) { return false; }
+  }
+
   private byte[] download(String file, int max) throws Exception {
     javax.net.ssl.HttpsURLConnection conn = (javax.net.ssl.HttpsURLConnection)new java.net.URL(feed + file).openConnection();
     conn.setInstanceFollowRedirects(false);
@@ -280,7 +289,7 @@ public class MainActivity extends BridgeActivity {
           org.json.JSONObject release = new org.json.JSONObject(new String(data,"UTF-8"));
           if (!a.channel.equals(release.getString("channel"))) throw new java.io.IOException("Wrong channel");
           long version=release.getLong("version");
-          if (version<=a.running) { call.resolve(); return; }
+          if (version<=a.running || a.alreadyInstalled(release)) { call.resolve(); return; }
           String requested=call.getString("install");
           if (requested==null || !requested.equals(String.valueOf(version))) {
             call.resolve(new com.getcapacitor.JSObject().put("available",String.valueOf(version)));

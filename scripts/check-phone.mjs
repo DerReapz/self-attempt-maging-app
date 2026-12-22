@@ -118,20 +118,21 @@ try {
     import {createRoot} from 'react-dom/client';
     import {useState} from 'react';
     import {ThemeProvider} from '/src/context/ThemeContext.jsx';
-    import Settings,{usePlayerUpdates,UpdateNotice} from '/src/components/PlayerUpdates.jsx';
+    import Settings,{useAppUpdates,UpdateNotice} from '/src/components/AppUpdates.jsx';
     window.installs=[];
     window.release='101';
     const api={
       ready:async()=>({channel:'mage-player-'+location.search.slice(1)+'-v1',version:100,bundled:100}),
       check:async ({install})=>{
-        if (!install || install!==window.release) return {available:window.release};
+        if (!install || install!==window.release) return {available:window.release,name:window.release.startsWith('apk-')?'9.0.0':undefined};
         window.installs.push(install);
         if (window.installs.length===1) throw Error('Verification failed');
+        if (install.startsWith('apk-')) return {available:install,opened:true};
         return {installed:true};
       }
     };
     function Fixture(){
-      const u=usePlayerUpdates(api);
+      const u=useAppUpdates(api);
       const [home,setHome]=useState(false);
       return <>
         <button onClick={()=>setHome(true)}>Open roster</button>
@@ -147,7 +148,7 @@ try {
     await button('Install and restart').waitFor();
     assert.equal(await button('Update now').count(),0);
     await button('Open roster').tap();
-    const notice=page.getByRole('complementary',{name:'Player update'});
+    const notice=page.getByRole('complementary',{name:'App update'});
     await notice.waitFor();
     assert.match(await notice.innerText(),track==='public'?/Mage Player \[full\]/:/Mage Player \[test\]/);
     assert.ok(await notice.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
@@ -155,13 +156,25 @@ try {
     await button('Check for updates').tap();
     assert.equal(await button('Update now').count(),0);
     assert.deepEqual(await page.evaluate(()=>window.installs),[]);
+    // A new APK: Android takes over, and closing its prompt leaves the button usable.
+    await page.evaluate(()=>{window.release='apk-103';window.installs=['earlier'];});
+    await button('Check for updates').tap();
+    assert.match(await notice.innerText(),/9\.0\.0 · Android will ask you to confirm/);
+    for (let tries=1; tries<=2; tries++) {
+      await notice.getByRole('button',{name:'Update now'}).tap();
+      await notice.getByText('Tap Install when Android asks').waitFor();
+      assert.equal(await page.evaluate(()=>window.installs.length),tries+1);
+    }
+    assert.ok(await notice.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await page.screenshot({path:process.env.SHOT||'/dev/null',type:'png'});
+    await page.evaluate(()=>{window.installs=[];});
     await page.evaluate(()=>{window.release='102';});
     await button('Check for updates').tap();
     await button('Update now').tap();
     await button('Retry update').tap();
     await page.getByText('Restarting Mage…').first().waitFor();
     assert.deepEqual(await page.evaluate(()=>window.installs),['102','102']);
-    console.log(track+' notification, defer, newer version, one-tap install and retry passed');
+    console.log(track+' notification, defer, newer version, one-tap install, APK handover and retry passed');
   }
 } finally {
   await browser?.close();
