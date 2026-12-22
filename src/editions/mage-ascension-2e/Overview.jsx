@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { paint, paper } from './paper.js';
+import { paint, paper, inventoryPaper, pageHeight } from './paper.js';
 
 // Hit regions use the original page coordinates. The Back button returns
 // to the same leaf even when a user jumps via the section menu.
@@ -20,8 +20,9 @@ const regions=[
   ],
   [
     ['2:expanded','Expanded backgrounds',0,0,612,460],
-    ['2:possessions','Possessions',0,460,612,195],
-    ['2:chantry','Chantry',0,655,612,137],
+    ['2:talismans','Talismans',0,460,612,120],
+    ['2:possessions','Possessions',0,580,612,195],
+    ['2:chantry','Chantry',0,775,612,137],
   ],
   [
     ['3:history','History',0,0,612,369],
@@ -32,15 +33,16 @@ const regions=[
 ];
 export default function Overview({sheet,page,open}) {
   const layer=useRef(null);
+  const height=pageHeight(page);
   useLayoutEffect(()=>{paint(layer.current,sheet,page);},[sheet,page]);
   return <div className="sheet-map">
     <p>Tap a section to zoom in and edit.</p>
-    <div className="original-page" style={{backgroundImage:'url('+paper[page]+')'}}>
-      <canvas ref={layer} width="1224" height="1584" aria-hidden="true"/>
+    <div className="original-page" style={{aspectRatio:'612/'+height,backgroundImage:'url('+(page===2?inventoryPaper:paper[page])+')'}}>
+      <canvas ref={layer} width="1224" height={height*2} aria-hidden="true"/>
       {page===3 && sheet.page4?.sketch && <img src={sheet.page4.sketch} alt="" />}
       {regions[page].map(([key,label,x,y,w,h])=>
         <button className="map-section" key={key} type="button" aria-label={'Zoom into '+label}
-          style={{left:x/612*100+'%',top:y/792*100+'%',width:w/612*100+'%',height:h/792*100+'%'}}
+          style={{left:x/612*100+'%',top:y/height*100+'%',width:w/612*100+'%',height:h/height*100+'%'}}
           onClick={e=>open(key,e.currentTarget)}/>)}
     </div>
   </div>;

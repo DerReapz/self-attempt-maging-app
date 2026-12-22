@@ -1,4 +1,4 @@
-import { attributes, abilities, spheres, identity, tables } from './schema.js';
+import { attributes, abilities, spheres, identity, tables, talismanRows } from './schema.js';
 import { willpowerBoxes } from './willpower.js';
 import { balance } from './experience.js';
 
@@ -6,7 +6,12 @@ import { balance } from './experience.js';
 // 180 dpi, without annotations. All coordinates below are 612 x 792 points,
 // measured from the top left. The source's numbered dot fields are NOT
 // sequential, so dots follow the printed rows rather than the PDF tab order.
-export { paper } from "./artwork.js";
+export { paper, inventoryPaper } from "./artwork.js";
+// On screen, Sheet III is 120 points taller. page2-screen.png splits page2.png
+// above Possessions and inserts the Talismans table printed on Sheet II.
+const band=120;
+export const pageHeight=page=>page===2?792+band:792;
+const talismanColumns=[[52,173],[179,212],[218,252],[258,326],[332,560]];
 const label=k=>k.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase());
 const starts=[
   [94,98,92,272,292,283,453,456,422],
@@ -37,8 +42,8 @@ export function wrap(ctx,value,width) {
 export function paint(canvas,s,page,extra=[],pdf=null) {
   const c=canvas.getContext('2d');
   if (canvas.toDataURL) {
-    c.setTransform(canvas.width/612,0,0,canvas.height/792,0,0);
-    c.clearRect(0,0,612,792);
+    c.setTransform(canvas.width/612,0,0,canvas.height/(pdf?792:pageHeight(page)),0,0);
+    c.clearRect(0,0,612,pageHeight(page));
   }
   c.fillStyle=c.strokeStyle='#101d35';
   c.lineWidth=1.35;
@@ -123,7 +128,7 @@ export function paint(canvas,s,page,extra=[],pdf=null) {
     table('flaws',[[317,452],[458,520],[526,560]],134);
     ['effects','rotes'].forEach((key,j)=>s[key].forEach((v,i)=>
       field(label(key)+' '+(i+1),v,j?317:52,277+13*i,j?560:294)));
-    table('talismans',[[52,173],[179,212],[218,252],[258,326],[332,560]],524);
+    table('talismans',talismanColumns,524);
     table('weapons',[[54,162],[164,214],[215,259],[260,293],[294,322],[323,350],[351,396]],648,15.9);
     field('Armour',s.armor,456,745,560);
   }
@@ -132,14 +137,22 @@ export function paint(canvas,s,page,extra=[],pdf=null) {
     const keys=['acolytes','awakenedAllies','sleeperAllies','awakenedContacts','sleeperContacts',
       'familiar','influence','mentor','nodes','resources'];
     keys.forEach((k,i)=>field(label(k),notes[k],i<5?52:317,134+69*(i%5),i<5?294:560,4));
+    const down=pdf?0:band, cols=tables.talismans[1];
+    talismanRows(s).forEach((row,i)=>{
+      // The original PDF page has no Talismans table, so list these after it.
+      if (pdf) {
+        const text=cols.filter(k=>row[k].trim()).map(k=>['Level','Arete','Quintessence'].includes(k)?k+' '+row[k]:row[k]).join(' · ');
+        if (text) extra.push(['Inventory talisman '+(i+1),text]);
+      } else if (i<5) cols.forEach((k,j)=>field(k,row[k],talismanColumns[j][0],511+i*13,talismanColumns[j][1],1,9));
+    });
     ['gearCarried','equipmentOwned'].forEach((k,j)=>s[k].forEach((v,i)=>{
-      if (i<6) field(label(k)+' '+(i+1),v,j?317:52,511+i*13,j?560:294);
+      if (i<6) field(label(k)+' '+(i+1),v,j?317:52,511+down+i*13,j?560:294);
       else if (v) extra.push([label(k)+' '+(i+1),v]);
     }));
-    field('Foci',notes.foci,52,606,294,4);
-    field('Style',notes.style,317,606,560,4);
-    field('Chantry location',notes.chantryLocation,52,706,212,4);
-    field('Chantry description',notes.chantryDescription,225,706,560,4);
+    field('Foci',notes.foci,52,606+down,294,4);
+    field('Style',notes.style,317,606+down,560,4);
+    field('Chantry location',notes.chantryLocation,52,706+down,212,4);
+    field('Chantry description',notes.chantryDescription,225,706+down,560,4);
   }
   if (page===3) {
     const h=s.page4||{};

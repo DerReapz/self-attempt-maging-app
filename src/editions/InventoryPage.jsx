@@ -13,7 +13,7 @@ const backgrounds = [
 ];
 const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: 16 };
 
-export default function InventoryPage({ charId, sheet, setSheet, panel, card, hideVehicles = false }) {
+export default function InventoryPage({ charId, sheet, setSheet, panel, card, hideVehicles = false, talismans }) {
   const G = useTheme();
   const [selection, setSelection] = useState(null);
   const [notice, setNotice] = useState('');
@@ -31,6 +31,23 @@ export default function InventoryPage({ charId, sheet, setSheet, panel, card, hi
           setSheet(s => ({ ...s, page3Notes: { ...s.page3Notes, [key]: value } }));
         }} />
     </label>;
+  }
+
+  // Only the 2nd Edition sheet passes talismans. Rows are saved on first edit.
+  function talismanTable({ columns, rows }) {
+    const save = next => setSheet(s => ({ ...s, inventoryTalismans: next }));
+    return <>
+      <div style={{ overflowX: 'auto' }}><table className="entry-table">
+        <thead><tr>{columns.map(c => <th key={c} style={{ ...heading, display: 'table-cell' }}>{c}</th>)}</tr></thead>
+        <tbody>{rows.map((row, i) => <tr key={i}>{columns.map(c => <td key={c} data-label={c}>
+          <input aria-label={'Inventory talisman ' + (i + 1) + ' ' + c} value={row[c]}
+            style={{ ...field, minWidth: c === 'Name' || c === 'Appearance' ? 125 : 68 }}
+            onChange={e => save(rows.map((old, j) => i === j ? { ...old, [c]: e.target.value } : old))} />
+        </td>)}</tr>)}</tbody>
+      </table></div>
+      {rows.every(row => row.Name.trim()) && <button type="button" style={{ ...button, marginTop: 8 }}
+        onClick={() => save([...rows, Object.fromEntries(columns.map(c => [c, '']))])}>+ Add talisman</button>}
+    </>;
   }
 
   function list(key, title, action, destination) {
@@ -75,6 +92,10 @@ export default function InventoryPage({ charId, sheet, setSheet, panel, card, hi
     {(!panel || panel==='expanded') && <div style={card}>
       <Divider>Expanded Backgrounds</Divider>
       <div style={grid}>{backgrounds.map(note)}</div>
+    </div>}
+    {talismans && (!panel || panel==='talismans') && <div style={card}>
+      <Divider>Talismans</Divider>
+      {talismanTable(talismans)}
     </div>}
     {(!panel || panel==='possessions') && <div style={card}>
       <Divider>Possessions</Divider>
