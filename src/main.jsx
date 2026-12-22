@@ -1,6 +1,10 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
+import VersionSync from './components/VersionSync.jsx';
+import { canRepair, keepBeforeInstall, openRepair } from './lib/appUpdates.js';
+import { everyCharacter, saveSafetyCopy } from './utils/safetyCopy.js';
+import { version } from '../package.json';
 import { startBackButton } from './lib/backButton.js';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
@@ -27,6 +31,14 @@ function showBootError(label, msg) {
         <pre style="white-space:pre-wrap;word-break:break-word;background:rgba(192,48,48,0.08);border:1px solid #c0303088;border-radius:4px;padding:12px 14px;font-size:13px;color:#c03030;font-family:ui-monospace,monospace;"></pre>
         <button id="mage-boot-reload" style="margin-top:16px;font-family:Cinzel,serif;font-size:11px;letter-spacing:.18em;border:1px solid #c8a84b;border-radius:3px;background:transparent;color:#c8a84b;padding:10px 18px;cursor:pointer;">↻ RELOAD</button>
       </div>`;
+    if (canRepair()) {
+      const repair = w.querySelector('#mage-boot-reload').cloneNode();
+      repair.id = 'mage-boot-repair';
+      repair.style.marginLeft = '10px';
+      repair.textContent = 'REPAIR MAGE';
+      repair.addEventListener('click', openRepair);
+      w.firstElementChild.append(repair);
+    }
     w.querySelector('pre').textContent = msg || 'Unknown error';
     w.querySelector('#mage-boot-reload').addEventListener('click', () => window.location.reload());
     document.body.appendChild(w);
@@ -66,11 +78,16 @@ document.head.appendChild(style);
 
 startBackButton();
 
+const keep = () => saveSafetyCopy(version);
+keepBeforeInstall(keep);
+// Loaded on demand: the exporter is large and this is rarely needed.
+const backup = async () => (await import('./utils/backup.js')).exportAllAsPDFZip(everyCharacter());
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>
       <ThemeProvider>
-        <App />
+        <VersionSync keep={keep} backup={backup}><App /></VersionSync>
       </ThemeProvider>
     </ErrorBoundary>
   </React.StrictMode>
