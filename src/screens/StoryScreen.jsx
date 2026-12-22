@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { isConfigured } from '../lib/supabase.js';
 import {
-  getUser, listMySessions,
+  getUser, listMySessions, subscribeSessions,
   fetchStoryPages, createStoryPage, updateStoryPageContent,
   updateStoryPageTitle, deleteStoryPage, subscribeStoryPages,
 } from '../lib/dmSync.js';
+import { TypingStatus, useTypingLock } from '../components/TypingStatus.jsx';
 import TrashedChaptersModal from '../components/TrashedChaptersModal.jsx';
 import { Toast } from '../components/SharedUI.jsx';
 
@@ -33,7 +34,6 @@ export default function StoryScreen() {
   const [toast,     setToast]     = useState('');
 
   // Active-page edit tracking so remote events don't clobber what's being typed.
-  const editingRef    = useRef(false);
   const dirtyRef      = useRef(false);
   const lastEditRef   = useRef(0);
   const saveTimerRef  = useRef(null);
@@ -51,10 +51,18 @@ export default function StoryScreen() {
 
   useEffect(() => {
     if (!user) { setSessions([]); return; }
-    (async () => {
-      try { setSessions(await listMySessions()); }
-      catch (e) { setErr(e.message); }
-    })();
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const list = await listMySessions();
+        if (cancelled) return;
+        setSessions(list);
+        if (!list.length) setSessionId('');
+      } catch (e) { if (!cancelled) setErr(e.message); }
+    };
+    refresh();
+    const unsub = subscribeSessions(refresh);
+    return () => { cancelled = true; unsub(); };
   }, [user?.id]);
 
   useEffect(() => {
@@ -81,10 +89,9 @@ export default function StoryScreen() {
       setStatus('saving');
       await updateStoryPageContent(job.pageId, job.content);
       setSavedAt(new Date());
-      if (pendingRef.current && pendingRef.current.pageId === job.pageId &&
-          pendingRef.current.content === job.content) {
-        dirtyRef.current = false;
-      }
+      // The job is taken out of pendingRef before saving, so anything there now
+      // is a newer edit. Otherwise accept remote changes to this chapter again.
+      if (!pendingRef.current) dirtyRef.current = false;
       setStatus('idle');
     } catch (e) {
       setErr(e.message); setStatus('error');
@@ -110,6 +117,15 @@ export default function StoryScreen() {
       if (job) doSave(job);
     }, 700);
   };
+
+  // Two people started at once and this device gave way. Drop its unsaved
+  // keystrokes so they cannot overwrite the other person's text.
+  const typing = useTypingLock(sessionId, user, (pageId) => {
+    if (pageId !== activeIdRef.current) return;
+    clearTimeout(saveTimerRef.current);
+    pendingRef.current = null; dirtyRef.current = false; lastEditRef.current = 0;
+  });
+  const typist = activeId ? typing.holder(activeId) : null;
 
   // ── Load + subscribe per session ─────────────────────────────────────
   useEffect(() => {
@@ -152,7 +168,9 @@ export default function StoryScreen() {
       }
       // For the active page, don't trample an in-progress edit.
       if (row.id === activeIdRef.current) {
-        const idle = !editingRef.current && Date.now() - lastEditRef.current > 1500;
+        // A focused box still takes updates: while barred, it must show what the
+        // other person wrote before typing is allowed again.
+        const idle = Date.now() - lastEditRef.current > 1500;
         if (!idle || dirtyRef.current) {
           // Apply title/position changes but keep the local content buffer.
           setPages((prev) => prev.map((p) =>
@@ -166,9 +184,10 @@ export default function StoryScreen() {
     return () => { cancelled = true; unsub(); flushSave(); };
   }, [sessionId]);
 
-  // When the active page no longer exists, fall back to the first chapter.
+  // Fall back to the first chapter when the active page no longer exists, or
+  // when the first chapter arrives live in an empty chronicle.
   useEffect(() => {
-    if (activeId && !pages.find((p) => p.id === activeId)) {
+    if (!pages.some((p) => p.id === activeId)) {
       setActiveId(pages[0]?.id || null);
     }
   }, [pages, activeId]);
@@ -177,12 +196,13 @@ export default function StoryScreen() {
   const selectPage = (id) => {
     if (id === activeId) return;
     flushSave();
-    editingRef.current = false; dirtyRef.current = false; lastEditRef.current = 0;
+    dirtyRef.current = false; lastEditRef.current = 0;
     setRenaming(false);
     setActiveId(id);
   };
 
   const onContentChange = (e) => {
+    if (activeId && !typing.typed(activeId)) return;
     const v = e.target.value;
     patchActiveContent(v);
     if (activeId) scheduleSave(activeId, v);
@@ -349,14 +369,16 @@ export default function StoryScreen() {
         {err || savedLabel}
       </div>
 
+      {active && <div style={{ padding: '2px 14px 4px' }}><TypingStatus online={typing.online} holder={typist} /></div>}
+
       {/* Editor / empty state */}
       {active ? (
         <textarea
           key={active.id}
           value={active.content || ''}
           onChange={onContentChange}
-          onFocus={() => { editingRef.current = true; }}
-          onBlur={()  => { editingRef.current = false; }}
+          readOnly={!!typist}
+          aria-busy={!!typist}
           placeholder="The tale unwritten…"
           style={{
             flex: 1, minHeight: 160, background: 'transparent', border: 'none', outline: 'none',
