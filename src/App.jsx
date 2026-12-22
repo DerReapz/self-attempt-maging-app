@@ -1,4 +1,4 @@
-import { usePlayerUpdates, UpdateNotice } from './components/PlayerUpdates.jsx';
+import { useAppUpdates, UpdateNotice } from './components/AppUpdates.jsx';
 import { currentScope, subscribeScope } from './utils/accountScope.js';
 import InventoryOffers from './editions/InventoryOffers.jsx';
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
@@ -120,7 +120,7 @@ function AccountApp(props) {
 }
 
 function AppContent({activeTab, setActiveTab, previousTab}) {
-  const updates=usePlayerUpdates();
+  const updates=useAppUpdates();
   const G = useTheme();
 
   useEffect(() => {

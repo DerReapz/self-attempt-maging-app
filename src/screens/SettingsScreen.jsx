@@ -1,4 +1,4 @@
-import PlayerUpdates from '../components/PlayerUpdates.jsx';
+import AppUpdates from '../components/AppUpdates.jsx';
 import PairedVersion from '../components/PairedVersion.jsx';
 import { useState, useEffect } from 'react';
 import { useTheme, useSetTheme, THEMES, buildCustomTheme } from '../context/ThemeContext.jsx';
@@ -588,7 +588,7 @@ export default function SettingsScreen({updates}) {
           </div>
         </Section>
 
-        <PlayerUpdates updates={updates}/>
+        <AppUpdates updates={updates}/>
         <Section title="About">
           <div style={{ fontSize: 13, color: G.textDim, lineHeight: 1.9 }}>
             <div style={{ fontFamily: 'Cinzel,serif', fontSize: 12, color: G.gold, marginBottom: 2 }}>
