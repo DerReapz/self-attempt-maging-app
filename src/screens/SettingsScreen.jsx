@@ -1,4 +1,5 @@
 import PlayerUpdates from '../components/PlayerUpdates.jsx';
+import PairedVersion from '../components/PairedVersion.jsx';
 import { useState, useEffect } from 'react';
 import { useTheme, useSetTheme, THEMES, buildCustomTheme } from '../context/ThemeContext.jsx';
 import { PROVIDERS, WEB_PROVIDERS, getStoredProvider, getStoredKey, getStoredMode, storeMode, getStoredWebProvider, storeWebProvider } from '../utils/aiProvider.js';
@@ -595,6 +596,9 @@ export default function SettingsScreen({updates}) {
             </div>
             <div style={{ fontSize: 11, color: G.muted, marginBottom: 12 }}>
               2nd Edition · Character Manager & Reference
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <PairedVersion app="Mage Player" partner="Mage DM" />
             </div>
             <div style={{ fontSize: 11, color: G.muted, lineHeight: 1.7 }}>
               Mage: The Ascension is a trademark of Paradox Interactive AB. This is an unofficial fan companion app, not affiliated with or endorsed by Paradox Interactive or White Wolf Publishing.
