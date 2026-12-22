@@ -1,3 +1,4 @@
+import OldAppNotice from './components/OldAppNotice.jsx';
 import { useAppUpdates, UpdateNotice } from './components/AppUpdates.jsx';
 import { currentScope, subscribeScope } from './utils/accountScope.js';
 import InventoryOffers from './editions/InventoryOffers.jsx';
@@ -200,6 +201,8 @@ function AppContent({activeTab, setActiveTab, previousTab}) {
   return (
     <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: G.bg, overflow: 'hidden' }}>
       <UpdateNotice updates={updates} home={activeTab==="chars" && !showCreator && !pdf}/>
+      {(activeTab === 'chars' || activeTab === 'settings') && !showCreator && !pdf &&
+        <OldAppNotice channel={updates.current?.channel} />}
       <div style={{ flex: 1, overflow: 'hidden', position: 'relative', minHeight: 0 }}>
         <div style={{ position: 'absolute', inset: 0, display: activeTab === 'chars'     ? 'flex' : 'none', flexDirection: 'column', overflowY: 'auto' }}>
           <CharacterList onOpen={handleOpenChar} onStartCreate={handleStartCreate} importActionRef={importActionRef} onPreviewPdf={handlePdf} />
