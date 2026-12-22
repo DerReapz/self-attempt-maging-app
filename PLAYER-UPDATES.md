@@ -23,7 +23,29 @@ From 2.2.0, Update now also installs new APKs. Build APK publishes the APK and a
 
 Every APK is signed with one permanent key, held in the MAGE_SIGNING_KEY secret of both repositories: a base64 PKCS12 file whose password and alias are Android's debug defaults, so the file itself must stay private. The build fails if the certificate differs from native-android/signing-cert.sha256. Android refuses updates signed with any other key, so losing the key means everyone has to reinstall. Apps older than 2.2.0 were signed with throwaway keys and need that one reinstall.
 
-Keep native-android/AppUpdates.java, its test, scripts/apk-release.mjs, src/lib/appUpdates.js and src/components/AppUpdates.jsx identical in both repositories.
+Keep native-android/ApkFeed.java, AppUpdates.java, RecoveryActivity.java and their test, scripts/apk-release.mjs, scripts/release-plan.mjs and its test, src/lib/appUpdates.js, src/lib/versionSync.js, src/components/AppUpdates.jsx and src/components/VersionSync.jsx identical in both repositories.
+
+## Going back to an earlier version
+
+Android never installs a lower version code over a higher one, and uninstalling deletes local characters. So going back means building the older version's code again with a higher code and the same key. It installs like any update and keeps the app's data.
+
+**Every release** is published with the version before it, rebuilt with the next code up. A phone gets it in one of these ways:
+
+- Two starts in a row that never reach the interface open a repair screen made only of Android's own views. A start that hangs opens it after 45 seconds. The app's own crash screens have a **Repair Mage** button for it.
+- **Restore previous version** in Settings, under App updates. In the DM app it is below the list of chronicles.
+- `Mage-Recovery.apk` on the APK update branch always holds the recovery version, for an app that cannot open at all.
+
+A phone that went back is not offered the faulty APK again, only the next release. To skip a faulty version as the recovery version, add a line such as `recovery 2.2.2` to the release marker file, or `recovery none` to publish without one. Remove the line for the release after.
+
+**Mass rollback** moves everyone, in both apps:
+
+1. In each repository open **Actions**, then the Build APK workflow, then **Run workflow**. Choose the release branch: `staging` for the [test] player app, `gpt-fork` for the [full] player app and the DM app.
+2. Enter the same version, such as `2.2.3`, in both. A version that was never released stops with a list of those available, which is also in the summary of every run.
+3. Each app builds and tests that version, then waits up to 45 minutes for the other. If one fails, neither changes.
+
+Once both are published, an app being opened stays locked until it is updated. An app already open shows a warning, saves its work and locks after five minutes. An offline phone keeps working until it reconnects. Android still asks each person to confirm. The requirement stays in later releases, which are otherwise optional. Apps older than 2.2.3 are offered the update but not locked. The rollback does not change the source branch, so fix the fault there before the next release.
+
+**Data.** A build stops if the older version cannot open, keep and back up characters saved by the newer one (scripts/check-rollback.mjs). When a version starts to save a new optional field, add a character that uses it to scripts/rollback-characters.mjs. The player app copies every roster on the phone before each update and lists the newest five under **Safety copies** in Settings. Rollbacks never touch the online database, so database changes must keep working with the previous version. The Recovery drill workflow breaks and repairs the app on an Android emulator whenever the Android code changes.
 
 ## Compatibility and recovery
 

@@ -1,3 +1,4 @@
+import SafetyCopies from '../components/SafetyCopies.jsx';
 import AppUpdates from '../components/AppUpdates.jsx';
 import PairedVersion from '../components/PairedVersion.jsx';
 import { useState, useEffect } from 'react';
@@ -589,6 +590,7 @@ export default function SettingsScreen({updates}) {
         </Section>
 
         <AppUpdates updates={updates}/>
+        <SafetyCopies/>
         <Section title="About">
           <div style={{ fontSize: 13, color: G.textDim, lineHeight: 1.9 }}>
             <div style={{ fontFamily: 'Cinzel,serif', fontSize: 12, color: G.gold, marginBottom: 2 }}>

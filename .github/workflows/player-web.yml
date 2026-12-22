@@ -30,6 +30,7 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/phone" --ignore-scripts playwright-core@1.56.1
           NODE_PATH="$RUNNER_TEMP/phone/node_modules" node scripts/check-phone.mjs
+          [ ! -f scripts/check-sync.mjs ] || NODE_PATH="$RUNNER_TEMP/phone/node_modules" node scripts/check-sync.mjs
       - name: Build and verify the staged web files
         env:
           VITE_SUPABASE_URL: https://ivyhhqtonrakxuttmhed.supabase.co

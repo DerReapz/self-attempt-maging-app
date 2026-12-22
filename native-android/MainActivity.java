@@ -19,14 +19,26 @@ import com.getcapacitor.BridgeWebViewClient;
 // Capacitor rebuild the WebView and reload the app automatically instead.
 public class MainActivity extends BridgeActivity {
 
+  private boolean repairing;
+
   @Override
   public void onCreate(android.os.Bundle state) {
+    repairing = RecoveryActivity.needed(this);
+    if (repairing) {
+      super.onCreate(null);
+      startActivity(new android.content.Intent(this, RecoveryActivity.class));
+      finish();
+      return;
+    }
+    RecoveryActivity.watch(this, timer);
     registerPlugin(MageExport.class);
     registerPlugin(AppUpdates.class);
     if ("com.magesheet.ascension.staging".equals(getPackageName())) prepareUpdates("staging");
     if ("com.magesheet.ascension.gptfork".equals(getPackageName())) prepareUpdates("public");
     super.onCreate(state);
   }
+
+  @Override protected void load() { if (!repairing) super.load(); }
 
   // The bytes wait in a private file while the picker is open. Capacitor copies
   // the plugin call into the Activity's saved state, and Android kills an app
@@ -206,7 +218,7 @@ public class MainActivity extends BridgeActivity {
   // release, so do not offer the interface again after installing the APK.
   private boolean alreadyInstalled(org.json.JSONObject release) {
     try {
-      return running == bundled && AppUpdates.settings(this).getString("source").equals(release.optString("source"));
+      return running == bundled && ApkFeed.settings(this).getString("source").equals(release.optString("source"));
     } catch (Exception missing) { return false; }
   }
 
