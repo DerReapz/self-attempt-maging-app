@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { useTheme } from '../context/ThemeContext.jsx';
+import { version } from '../../package.json';
 
 const native=registerPlugin('PlayerUpdates');
 // Releases are labelled [full] (public, gpt-fork) and [test] (staging).
@@ -115,7 +116,7 @@ export default function PlayerUpdates({updates}) {
   const {current,available,message,busy,check,install,restore}=updates;
   return <section aria-label="Player updates" style={{marginBottom:24,color:t.text}}>
     <h3 style={{color:t.gold}}>Mage Player updates</h3>
-    <p style={{margin:'8px 0'}}>{channelName(current)} · Build {current.version}</p>
+    <p style={{margin:'8px 0'}}>{channelName(current)} · Version {version} · Build {current.version}</p>
     <p role="status" style={{marginBottom:12}}>{message}</p>
     <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
       <button style={controls(t)} disabled={!!busy} onClick={()=>check()}>Check for updates</button>

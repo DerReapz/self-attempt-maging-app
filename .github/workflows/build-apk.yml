@@ -67,6 +67,11 @@ jobs:
       - run: npm install -g @capacitor/cli@6.2.1
       - run: cap add android
       - run: cap sync android
+      - name: Give the APK the version shared with the DM app
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          sed -i "s/versionName \"1.0\"/versionName \"$VERSION\"/" android/app/build.gradle
+          grep -F "versionName \"$VERSION\"" android/app/build.gradle
       - name: Install Mage launcher icons
         shell: bash
         run: |
@@ -147,6 +152,7 @@ jobs:
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='$PLAYER_ID'" "$RUNNER_TEMP/badging.txt"
           grep -F "application-label:'$PLAYER_NAME'" "$RUNNER_TEMP/badging.txt"
+          grep -F "versionName='$(node -p "require('./package.json').version")'" "$RUNNER_TEMP/badging.txt"
           unzip -p "$apk" 'assets/public/assets/*.js' > "$RUNNER_TEMP/bundle.js"
           node <<'JS'
           const js = require('fs').readFileSync(process.env.RUNNER_TEMP + '/bundle.js', 'utf8');
