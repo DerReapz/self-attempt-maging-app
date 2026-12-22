@@ -6,8 +6,12 @@ import { paint, paper, inventoryPaper, pageHeight } from './paper.js';
 const regions=[
   [
     ['0:identity','Identity',0,0,612,139],
-    ['0:attributes','Attributes',0,139,612,88],
-    ['0:abilities','Abilities',0,227,612,193],
+    ['0:physical','Physical',0,139,219,88],
+    ['0:social','Social',219,139,174,88],
+    ['0:mental','Mental',393,139,219,88],
+    ['0:talents','Talents',0,227,219,193],
+    ['0:skills','Skills',219,227,174,193],
+    ['0:knowledges','Knowledges',393,227,219,193],
     ['0:spheres','Spheres & foci',0,420,612,81],
     ['0:backgrounds','Backgrounds & traits',0,501,224,291],
     ['0:advantages','Advantages & health',224,501,388,291],
@@ -41,7 +45,7 @@ export default function Overview({sheet,page,open}) {
       <canvas ref={layer} width="1224" height={height*2} aria-hidden="true"/>
       {page===3 && sheet.page4?.sketch && <img src={sheet.page4.sketch} alt="" />}
       {regions[page].map(([key,label,x,y,w,h])=>
-        <button className="map-section" key={key} type="button" aria-label={'Zoom into '+label}
+        <button className="map-section" key={key} data-section={key} type="button" aria-label={'Zoom into '+label}
           style={{left:x/612*100+'%',top:y/height*100+'%',width:w/612*100+'%',height:h/height*100+'%'}}
           onClick={e=>open(key,e.currentTarget)}/>)}
     </div>
