@@ -1,4 +1,5 @@
-import { publishEdit } from './sessionWrites.js';
+import { accountKey, currentScope, checkScope } from '../utils/accountScope.js';
+import { publishEdit, publishConfirmed } from './sessionWrites.js';
 // DM sync — opt-in cloud push of character sheets to a Supabase backend.
 //
 // Storage layout (all in localStorage):
@@ -9,17 +10,17 @@ import { publishEdit } from './sessionWrites.js';
 
 import { supabase, isConfigured } from './supabase.js';
 import { loadAll, subscribe } from '../utils/storage.js';
-import { upsertCharacter, buildSessionCharacterRow } from './characterSyncPayloads.js';
+import { buildSessionCharacterRow } from './characterSyncPayloads.js';
 
 const LINKS_KEY = 'mage_session_links';
 
 export function getLinks() {
-  try { return JSON.parse(localStorage.getItem(LINKS_KEY) || '{}'); }
+  try { return JSON.parse(localStorage.getItem(accountKey(LINKS_KEY)) || '{}'); }
   catch { return {}; }
 }
 
 function saveLinks(links) {
-  localStorage.setItem(LINKS_KEY, JSON.stringify(links));
+  localStorage.setItem(accountKey(LINKS_KEY), JSON.stringify(links));
 }
 
 export function getLink(sessionId) {
@@ -63,6 +64,17 @@ export async function listMySessions() {
   return data || [];
 }
 
+// The Chronicle and Map tabs stay mounted, so they need to hear when the
+// player joins or leaves a chronicle in Settings.
+const sessionListeners = new Set();
+export function subscribeSessions(listener) {
+  sessionListeners.add(listener);
+  return () => sessionListeners.delete(listener);
+}
+function notifySessions() {
+  for (const listener of sessionListeners) listener();
+}
+
 // Join by invite code. Calls a SECURITY DEFINER RPC so the player can look up
 // the session by code without needing to SELECT it first (RLS blocks that
 // pre-membership). The RPC inserts the membership and returns the session.
@@ -72,39 +84,79 @@ export async function joinSession(code) {
   const { data, error } = await supabase.rpc('join_session_by_code', { p_code: normalized });
   if (error) throw error;
   if (!data) throw new Error('Invite code not found');
+  notifySessions();
   return data;
 }
 
 export async function leaveSession(sessionId) {
+  const owner = currentScope();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not signed in');
-  // Remove the shared DM-visible copy before leaving the session. The
-  // player's local character and private vault backup remain untouched.
+  // Stop sharing first. A sync still under way would find the shared copy gone
+  // and create it again after the player had left.
+  const localId = getLink(sessionId);
+  clearLink(sessionId);
+  try {
+    await sending.get(sessionId);
+    await removeFromSession(sessionId, user.id);
+  } catch (error) {
+    if (localId && owner === currentScope() && !getLink(sessionId)) setLink(sessionId, localId);
+    throw error;
+  }
+  checkScope(owner);
+  notifySessions();
+}
+
+// Removes the shared DM-visible copy, then the membership. The player's local
+// character and private vault backup remain untouched.
+async function removeFromSession(sessionId, playerId) {
   const { error: characterError } = await supabase
     .from('characters')
     .delete()
     .eq('session_id', sessionId)
-    .eq('player_id', user.id);
+    .eq('player_id', playerId);
   if (characterError) throw characterError;
 
   const { error: membershipError } = await supabase
     .from('session_members')
     .delete()
     .eq('session_id', sessionId)
-    .eq('player_id', user.id);
+    .eq('player_id', playerId);
   if (membershipError) throw membershipError;
-  clearLink(sessionId);
+}
+
+async function isMember(sessionId, playerId) {
+  const { data, error } = await supabase
+    .from('session_members')
+    .select('player_id')
+    .eq('session_id', sessionId)
+    .eq('player_id', playerId)
+    .maybeSingle();
+  if (error) throw error;
+  return !!data;
 }
 
 // ── Pushing a character ───────────────────────────────────────────────────
 
 async function pushOne(sessionId, ch, localId) {
+  const owner = currentScope();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not signed in');
+  checkScope(owner);
+  if (owner.uid !== user.id) throw new Error('Account changed before sharing.');
   const payload = buildSessionCharacterRow(sessionId, user.id, ch, localId);
   if (!payload) throw new Error('Character has no valid sheet data');
-  const { error } = await upsertCharacter(supabase.from('characters'), payload, 'session_id,player_id');
-  if (error) throw error;
+  if (!await isMember(sessionId, user.id)) throw new Error('You are no longer in this chronicle.');
+  const current = () => owner === currentScope() && getLink(sessionId) === localId &&
+    JSON.stringify(loadAll()[localId]) === JSON.stringify(ch);
+  const sent = await publishConfirmed(supabase, payload, current, row => {
+    const target = row ? (row.name || 'Unnamed Mage') + ' (' + (row.edition_id || 'unconfirmed') + ')' : null;
+    return window.confirm(target
+      ? 'Replace ' + target + ' with ' + payload.name + ' (' + payload.edition_id + ')? This replaces the shared sheet, including changes from other devices.'
+      : 'Share ' + payload.name + ' with this chronicle?');
+  });
+  checkScope(owner);
+  if (sent && current()) reportSyncIssue('');
 }
 
 export async function pushBoundCharacter(sessionId) {
@@ -112,9 +164,7 @@ export async function pushBoundCharacter(sessionId) {
   if (!localId) throw new Error('No character bound to this session');
   const ch = loadAll()[localId];
   if (!ch) throw new Error('Bound character no longer exists');
-  if (!window.confirm('Replace your shared character for this chronicle with ' + (ch.sheet?.identity?.name || 'this character') + '? This can replace changes from another device.')) return;
   await pushOne(sessionId, ch, localId);
-  reportSyncIssue('');
 }
 
 // ── Shared story log ──────────────────────────────────────────────────────
@@ -161,19 +211,6 @@ export function subscribeStoryLog(sessionId, onChange) {
 // Multiple named pages per session. Editing different chapters never
 // collides; each row syncs independently via realtime.
 
-export async function fetchStoryPages(sessionId) {
-  if (!isConfigured()) return [];
-  const { data, error } = await supabase
-    .from('story_pages')
-    .select('id, title, content, position, created_by, created_at, updated_at, deleted_at')
-    .eq('session_id', sessionId)
-    .is('deleted_at', null)
-    .order('position', { ascending: true })
-    .order('created_at', { ascending: true });
-  if (error) throw error;
-  return data || [];
-}
-
 // Trash listing: soft-deleted chapters for this session, newest deletion first.
 export async function fetchDeletedStoryPages(sessionId) {
   if (!isConfigured()) return [];
@@ -204,16 +241,6 @@ export async function createStoryPage(sessionId, title, position = 0) {
     .single();
   if (error) throw error;
   return data;
-}
-
-export async function updateStoryPageContent(pageId, content) {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error('Not signed in');
-  const { error } = await supabase
-    .from('story_pages')
-    .update({ content, updated_by: user.id })
-    .eq('id', pageId);
-  if (error) throw error;
 }
 
 export async function updateStoryPageTitle(pageId, title) {
@@ -272,6 +299,7 @@ export function subscribeStoryPages(sessionId, onChange) {
 // Only editor saves include an edit descriptor. Vault pulls, imports,
 // creation, deletion and unrelated saves cannot publish a linked sheet.
 const jobs = new Map();
+const sending = new Map(); // sessionId -> promise of the sync under way
 let activeUser = null;
 let started = false;
 let issue = '';
@@ -290,24 +318,35 @@ function reportSyncIssue(message) {
 function scheduleSync(chars, edit) {
   if (!activeUser || !edit?.previous || !chars[edit.id]) return;
   const uid = activeUser;
+  const owner = currentScope();
+  if (owner.uid !== uid) return;
   for (const [sessionId, id] of Object.entries(getLinks())) {
     if (id !== edit.id) continue;
     const pending = jobs.get(sessionId);
     clearTimeout(pending?.timer);
     const previous = pending?.id === id ? pending.previous : edit.previous;
     const record = chars[id];
-    const current = () => activeUser === uid && getLink(sessionId) === id &&
+    const current = () => owner === currentScope() && activeUser === uid && getLink(sessionId) === id &&
       JSON.stringify(loadAll()[id]) === JSON.stringify(record);
-    const timer = setTimeout(async () => {
-      jobs.delete(sessionId);
+    const publish = async () => {
       try {
         if (!current() || (await getUser())?.id !== uid) return;
         const payload = buildSessionCharacterRow(sessionId, uid, record, id);
         if (!payload) throw new Error('Invalid character data');
+        if (!await isMember(sessionId, uid)) {
+          // The player left on another device. Stop sharing from this one too.
+          if (current()) { clearLink(sessionId); notifySessions(); }
+          return;
+        }
         await publishEdit(supabase, payload, previous, current);
       } catch {
         if (current()) reportSyncIssue('DM sync paused. Check the shared character with your DM before using Push Now in Settings.');
       }
+    };
+    const timer = setTimeout(() => {
+      jobs.delete(sessionId);
+      const work = publish().finally(() => { if (sending.get(sessionId) === work) sending.delete(sessionId); });
+      sending.set(sessionId, work);
     }, 800);
     jobs.set(sessionId, { id, previous, timer });
   }

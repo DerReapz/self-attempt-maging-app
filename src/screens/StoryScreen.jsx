@@ -1,11 +1,17 @@
+import { accountKey } from '../utils/accountScope.js';
 import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { isConfigured } from '../lib/supabase.js';
 import {
-  getUser, listMySessions,
-  fetchStoryPages, createStoryPage, updateStoryPageContent,
+  getUser, listMySessions, subscribeSessions,
+  createStoryPage,
   updateStoryPageTitle, deleteStoryPage, subscribeStoryPages,
 } from '../lib/dmSync.js';
+import { useChapterSaver } from '../components/useChapterSaver.js';
+import { mergeRow } from '../lib/chapterSaver.js';
+import { exportChronicle } from '../lib/chronicleExport.js';
+import { readChapters } from '../lib/storyStore.js';
+import { TypingStatus, useTypingLock } from '../components/TypingStatus.jsx';
 import TrashedChaptersModal from '../components/TrashedChaptersModal.jsx';
 import { Toast } from '../components/SharedUI.jsx';
 
@@ -20,26 +26,18 @@ export default function StoryScreen() {
   const G = useTheme();
   const [user,      setUser]      = useState(null);
   const [sessions,  setSessions]  = useState([]);
-  const [sessionId, setSessionId] = useState(localStorage.getItem(LAST_SESSION_KEY) || '');
+  const [sessionId, setSessionId] = useState(localStorage.getItem(accountKey(LAST_SESSION_KEY)) || '');
   const [pages,     setPages]     = useState([]);
   const [activeId,  setActiveId]  = useState(null);
-  const [status,    setStatus]    = useState('idle'); // idle | loading | saving | error
-  const [savedAt,   setSavedAt]   = useState(null);
   const [err,       setErr]       = useState('');
   const [renaming,  setRenaming]  = useState(false);
   const [showTrash, setShowTrash] = useState(false);
   const [trashTick, setTrashTick] = useState(0);  // bumped after restore
   const [toast,     setToast]     = useState('');
+  const [exporting, setExporting] = useState(false);
 
-  // Active-page edit tracking so remote events don't clobber what's being typed.
-  const editingRef    = useRef(false);
-  const dirtyRef      = useRef(false);
-  const lastEditRef   = useRef(0);
-  const saveTimerRef  = useRef(null);
-  const pendingRef    = useRef(null); // { pageId, content }
-  const activeIdRef   = useRef(null); // mirror so realtime closures read the current page
-
-  useEffect(() => { activeIdRef.current = activeId; }, [activeId]);
+  const sessionRef = useRef(sessionId);
+  sessionRef.current = sessionId;
 
   const session = sessions.find((s) => s.id === sessionId) || null;
   const isDM    = session && user && session.dm_id === user.id;
@@ -50,10 +48,18 @@ export default function StoryScreen() {
 
   useEffect(() => {
     if (!user) { setSessions([]); return; }
-    (async () => {
-      try { setSessions(await listMySessions()); }
-      catch (e) { setErr(e.message); }
-    })();
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const list = await listMySessions();
+        if (cancelled) return;
+        setSessions(list);
+        if (!list.length) setSessionId('');
+      } catch (e) { if (!cancelled) setErr(e.message); }
+    };
+    refresh();
+    const unsub = subscribeSessions(refresh);
+    return () => { cancelled = true; unsub(); };
   }, [user?.id]);
 
   useEffect(() => {
@@ -73,59 +79,60 @@ export default function StoryScreen() {
   const patchActiveContent = (content) =>
     setPages((prev) => prev.map((p) => (p.id === activeId ? { ...p, content } : p)));
 
-  // ── Save plumbing ────────────────────────────────────────────────────
-  const doSave = async (job) => {
+  // ── Saving ───────────────────────────────────────────────────────────
+  // Server rows go through here so they never replace unsaved text.
+  const applyRow = (row) => setPages((prev) => {
+    const page = prev.find((p) => p.id === row.id);
+    return [...prev.filter((p) => p.id !== row.id), mergeRow(page, row, saver.textOf(row.id))].sort(byPos);
+  });
+
+  const refresh = async () => {
     try {
-      setStatus('saving');
-      await updateStoryPageContent(job.pageId, job.content);
-      setSavedAt(new Date());
-      if (pendingRef.current && pendingRef.current.pageId === job.pageId &&
-          pendingRef.current.content === job.content) {
-        dirtyRef.current = false;
-      }
-      setStatus('idle');
-    } catch (e) {
-      setErr(e.message); setStatus('error');
-    }
+      const rows = await readChapters(sessionId);
+      if (sessionRef.current !== sessionId) return;
+      setPages((prev) => rows.map((row) =>
+        mergeRow(prev.find((p) => p.id === row.id), row, saver.textOf(row.id))).sort(byPos));
+      setErr('');
+    } catch { /* Offline. The next save or reconnect tries again. */ }
   };
 
-  const flushSave = () => {
-    if (!pendingRef.current) return;
-    clearTimeout(saveTimerRef.current);
-    const job = pendingRef.current;
-    pendingRef.current = null;
-    doSave(job);
-  };
+  const saver = useChapterSaver(sessionId, user?.id, {
+    onSaved: applyRow,
+    onRefresh: refresh,
+    onRecovered: (copy, from) => {
+      applyRow(copy);
+      setActiveId((cur) => (cur === from ? copy.id : cur));
+      refresh();
+      toast2(`This chapter changed elsewhere. Your text is safe in "${copy.title}".`, 6000);
+    },
+  });
 
-  const scheduleSave = (pageId, content) => {
-    pendingRef.current = { pageId, content };
-    dirtyRef.current = true;
-    lastEditRef.current = Date.now();
-    clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => {
-      const job = pendingRef.current;
-      pendingRef.current = null;
-      if (job) doSave(job);
-    }, 700);
-  };
+  // Two people started at once and this device gave way. Show the other
+  // person's text in place of the first few keystrokes typed here.
+  const typing = useTypingLock(sessionId, user, (pageId) => {
+    if (!saver.giveWay(pageId)) return;
+    setPages((prev) => prev.map((p) => (p.id === pageId ? { ...p, updated_at: '' } : p)));
+    refresh();
+  });
+  const typist = activeId ? typing.holder(activeId) : null;
 
   // ── Load + subscribe per session ─────────────────────────────────────
   useEffect(() => {
-    if (!sessionId) { setPages([]); setActiveId(null); return; }
-    localStorage.setItem(LAST_SESSION_KEY, sessionId);
+    // Wait for the user: unsaved text on this device is stored per account.
+    if (!sessionId || !user) { setPages([]); setActiveId(null); return; }
+    localStorage.setItem(accountKey(LAST_SESSION_KEY), sessionId);
 
     let cancelled = false;
-    setStatus('loading'); setErr(''); pendingRef.current = null; dirtyRef.current = false;
+    setPages([]); setErr('');
     (async () => {
       try {
-        const rows = await fetchStoryPages(sessionId);
+        const rows = await readChapters(sessionId);
         if (cancelled) return;
-        const sorted = [...rows].sort(byPos);
+        const sorted = rows.map((row) => mergeRow(undefined, row, saver.textOf(row.id))).sort(byPos);
         setPages(sorted);
         setActiveId((cur) => (sorted.find((p) => p.id === cur) ? cur : (sorted[0]?.id || null)));
-        setStatus('idle');
       } catch (e) {
-        if (!cancelled) { setErr(e.message); setStatus('error'); }
+        if (!cancelled) { setErr(e.message); }
       }
     })();
 
@@ -143,30 +150,23 @@ export default function StoryScreen() {
       // Soft delete: row still exists, but deleted_at is now set. Treat as
       // removal from the active list; the row is still recoverable via Trash.
       if (row.deleted_at) {
+        // Text still being written here is about to be recovered. Stay with it.
+        if (saver.textOf(row.id) !== null) return;
         setPages((prev) => prev.filter((p) => p.id !== row.id));
         setActiveId((cur) => (cur === row.id ? null : cur));
         setTrashTick((t) => t + 1);
         return;
       }
-      // For the active page, don't trample an in-progress edit.
-      if (row.id === activeIdRef.current) {
-        const idle = !editingRef.current && Date.now() - lastEditRef.current > 1500;
-        if (!idle || dirtyRef.current) {
-          // Apply title/position changes but keep the local content buffer.
-          setPages((prev) => prev.map((p) =>
-            p.id === row.id ? { ...p, title: row.title, position: row.position } : p));
-          return;
-        }
-      }
-      upsertPage(row);
+      applyRow(row);
     });
 
-    return () => { cancelled = true; unsub(); flushSave(); };
-  }, [sessionId]);
+    return () => { cancelled = true; unsub(); };
+  }, [sessionId, user?.id]);
 
-  // When the active page no longer exists, fall back to the first chapter.
+  // Fall back to the first chapter when the active page no longer exists, or
+  // when the first chapter arrives live in an empty chronicle.
   useEffect(() => {
-    if (activeId && !pages.find((p) => p.id === activeId)) {
+    if (!pages.some((p) => p.id === activeId)) {
       setActiveId(pages[0]?.id || null);
     }
   }, [pages, activeId]);
@@ -174,16 +174,28 @@ export default function StoryScreen() {
   // ── Actions ──────────────────────────────────────────────────────────
   const selectPage = (id) => {
     if (id === activeId) return;
-    flushSave();
-    editingRef.current = false; dirtyRef.current = false; lastEditRef.current = 0;
+    saver.flush();
     setRenaming(false);
     setActiveId(id);
   };
 
   const onContentChange = (e) => {
+    if (!active || !user || !typing.typed(activeId)) return;
     const v = e.target.value;
     patchActiveContent(v);
-    if (activeId) scheduleSave(activeId, v);
+    saver.edit(active, v);
+  };
+
+  const exportAll = async () => {
+    setExporting(true);
+    try {
+      await saver.flush();
+      // Offline, export what is on this device.
+      const rows = await readChapters(sessionId).catch(() => pages);
+      const chapters = rows.map((row) => ({ ...row, content: saver.textOf(row.id) ?? row.content }));
+      toast2(await exportChronicle(session?.name, chapters), 5000);
+    } catch (e) { setErr(e.message); }
+    setExporting(false);
   };
 
   const addChapter = async () => {
@@ -214,7 +226,8 @@ export default function StoryScreen() {
     if (!canDelete) { setErr('Only the chapter author or the DM can delete this chapter.'); return; }
     if (!window.confirm(`Move "${active.title}" to Trash? You can restore it from the 🗑 Trash button.`)) return;
     const goneId = active.id;
-    flushSave();
+    await saver.flush();
+    if (saver.textOf(goneId) !== null) { setErr('This chapter has text that is not saved yet. Try again once you are online.'); return; }
     setPages((prev) => prev.filter((p) => p.id !== goneId));
     try {
       await deleteStoryPage(goneId);
@@ -234,9 +247,9 @@ export default function StoryScreen() {
   }
 
   const savedLabel =
-    status === 'saving' ? 'Saving…' :
-    status === 'error'  ? 'Save failed' :
-    savedAt             ? `Saved ${savedAt.toLocaleTimeString()}` :
+    saver.status === 'saving' ? 'Saving…' :
+    saver.status === 'error'  ? 'Not saved online yet. Kept on this device, retrying…' :
+    saver.at                  ? `Saved ${saver.at.toLocaleTimeString()}` :
     active?.updated_at  ? `Last edit ${new Date(active.updated_at).toLocaleString()}` :
                           '';
 
@@ -251,7 +264,7 @@ export default function StoryScreen() {
         </div>
         <select
           value={sessionId}
-          onChange={(e) => { flushSave(); setSessionId(e.target.value); }}
+          onChange={(e) => setSessionId(e.target.value)}
           style={{
             width: '100%', background: G.surface, border: `1px solid ${G.border}`,
             color: G.text, fontFamily: 'EB Garamond,serif', fontSize: 13,
@@ -304,6 +317,16 @@ export default function StoryScreen() {
             border: `1px solid ${G.gold}33`, background: 'transparent', color: G.goldDim,
           }}
         >🗑</button>
+        <button
+          onClick={exportAll}
+          disabled={exporting || !pages.length}
+          title="Export every chapter as a Word document"
+          style={{
+            flexShrink: 0, fontFamily: 'Cinzel,serif', fontSize: 10, letterSpacing: '.08em',
+            padding: '6px 10px', borderRadius: 3, cursor: 'pointer', opacity: pages.length ? 1 : 0.5,
+            border: `1px solid ${G.gold}66`, background: 'transparent', color: G.gold,
+          }}
+        >{exporting ? 'EXPORTING…' : '⭳ EXPORT'}</button>
       </div>
 
       {/* Active-chapter toolbar */}
@@ -343,9 +366,11 @@ export default function StoryScreen() {
       )}
 
       {/* Status line */}
-      <div style={{ fontFamily: 'Cinzel,serif', fontSize: 9, letterSpacing: '.15em', color: status === 'error' ? G.red : G.muted, padding: '0 14px 4px', minHeight: 12 }}>
+      <div style={{ fontFamily: 'Cinzel,serif', fontSize: 9, letterSpacing: '.15em', color: err || saver.status === 'error' ? G.red : G.muted, padding: '0 14px 4px', minHeight: 12 }}>
         {err || savedLabel}
       </div>
+
+      {active && <div style={{ padding: '2px 14px 4px' }}><TypingStatus online={typing.online} holder={typist} /></div>}
 
       {/* Editor / empty state */}
       {active ? (
@@ -353,8 +378,8 @@ export default function StoryScreen() {
           key={active.id}
           value={active.content || ''}
           onChange={onContentChange}
-          onFocus={() => { editingRef.current = true; }}
-          onBlur={()  => { editingRef.current = false; }}
+          readOnly={!!typist}
+          aria-busy={!!typist}
           placeholder="The tale unwritten…"
           style={{
             flex: 1, minHeight: 160, background: 'transparent', border: 'none', outline: 'none',

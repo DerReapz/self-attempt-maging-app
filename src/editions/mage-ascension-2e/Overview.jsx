@@ -1,0 +1,47 @@
+import { useLayoutEffect, useRef } from 'react';
+import { paint, paper } from './paper.js';
+
+// Hit regions use the original page coordinates. The Back button returns
+// to the same leaf even when a user jumps via the section menu.
+const regions=[
+  [
+    ['0:identity','Identity',0,0,612,139],
+    ['0:attributes','Attributes',0,139,612,88],
+    ['0:abilities','Abilities',0,227,612,193],
+    ['0:spheres','Spheres & foci',0,420,612,81],
+    ['0:backgrounds','Backgrounds & traits',0,501,224,291],
+    ['0:advantages','Advantages & health',224,501,388,291],
+  ],
+  [
+    ['1:merits','Merits & flaws',0,0,612,225],
+    ['1:effects','Effects & rotes',0,225,612,247],
+    ['1:talismans','Talismans',0,472,612,120],
+    ['1:weapons','Weapons & armour',0,592,612,200],
+  ],
+  [
+    ['2:expanded','Expanded backgrounds',0,0,612,460],
+    ['2:possessions','Possessions',0,460,612,195],
+    ['2:chantry','Chantry',0,655,612,137],
+  ],
+  [
+    ['3:history','History',0,0,612,369],
+    ['3:description','Description',0,369,612,181],
+    ['3:cabal','Cabal chart',0,550,306,242],
+    ['3:sketch','Character sketch',306,550,306,242],
+  ],
+];
+export default function Overview({sheet,page,open}) {
+  const layer=useRef(null);
+  useLayoutEffect(()=>{paint(layer.current,sheet,page);},[sheet,page]);
+  return <div className="sheet-map">
+    <p>Tap a section to zoom in and edit.</p>
+    <div className="original-page" style={{backgroundImage:'url('+paper[page]+')'}}>
+      <canvas ref={layer} width="1224" height="1584" aria-hidden="true"/>
+      {page===3 && sheet.page4?.sketch && <img src={sheet.page4.sketch} alt="" />}
+      {regions[page].map(([key,label,x,y,w,h])=>
+        <button className="map-section" key={key} type="button" aria-label={'Zoom into '+label}
+          style={{left:x/612*100+'%',top:y/792*100+'%',width:w/612*100+'%',height:h/792*100+'%'}}
+          onClick={e=>open(key,e.currentTarget)}/>)}
+    </div>
+  </div>;
+}

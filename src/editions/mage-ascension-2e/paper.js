@@ -1,0 +1,169 @@
+import { attributes, abilities, spheres, identity, tables } from './schema.js';
+import { willpowerBoxes } from './willpower.js';
+import { balance } from './experience.js';
+
+// MageTheAscension_2ndED_4-Page_Interactive.pdf, blank page artwork at
+// 180 dpi, without annotations. All coordinates below are 612 x 792 points,
+// measured from the top left. The source's numbered dot fields are NOT
+// sequential, so dots follow the printed rows rather than the PDF tab order.
+export { paper } from "./artwork.js";
+const label=k=>k.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase());
+const starts=[
+  [94,98,92,272,292,283,453,456,422],
+  [97,94,103,81,83,104,107,96,115,100,105,241,253,271,269,280,280,255,270,259,265,282,450,453,438,441,462,420,452,422,445,432,435],
+  [132,91,83,244,258,253,430,427,426],
+];
+
+export function wrap(ctx,value,width) {
+  const lines=[];
+  for (const paragraph of value.split(/\r?\n/)) {
+    let line='';
+    for (const word of paragraph.split(/\s+/)) {
+      if (line && ctx.measureText(line+' '+word).width>width) {
+        lines.push(line);
+        line='';
+      }
+      if (line) line+=' ';
+      for (const ch of word) {
+        if (line && ctx.measureText(line+ch).width>width) {lines.push(line);line='';}
+        line+=ch;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+export function paint(canvas,s,page,extra=[],pdf=null) {
+  const c=canvas.getContext('2d');
+  if (canvas.toDataURL) {
+    c.setTransform(canvas.width/612,0,0,canvas.height/792,0,0);
+    c.clearRect(0,0,612,792);
+  }
+  c.fillStyle=c.strokeStyle='#101d35';
+  c.lineWidth=1.35;
+  const font=size=>{c.font=size+'px Arial, sans-serif';};
+  function write(str,x,y,size) {
+    font(size);
+    if (pdf && /^[\x20-\x7e]+$/.test(str)) {
+      pdf.setFontSize(size);
+      pdf.text(str,x,y);
+    } else c.fillText(str,x,y);
+  }
+  function field(key,value,x,y,end,count=1,size=10) {
+    const text=String(value??'').trim();
+    if (!text) return;
+    const width=end-x-2;
+    font(size);
+    let lines=wrap(c,text,width);
+    while (lines.length>count && size>8) {
+      font(--size);
+      lines=wrap(c,text,width);
+    }
+    if (lines.length>count) {
+      extra.push([key,text]);
+      let last=Array.from(lines[count-1]);
+      while (last.length && c.measureText(last.join('')+'...').width>width) last.pop();
+      lines[count-1]=last.join('')+'...';
+    }
+    lines.slice(0,count).forEach((line,i)=>write(line,x+1,y+i*13,size));
+  }
+  function stroke(x,y,a,b) {
+    c.beginPath();c.moveTo(x,y);c.lineTo(a,b);c.stroke();
+  }
+  function mark(x,y,n) {
+    if (n) stroke(x-3.4,y+3.4,x+3.4,y-3.4);
+    if (n===2) stroke(x-3.4,y-3.4,x+3.4,y+3.4);
+  }
+  function dots(x,y,n,step=8.5) {
+    for (let i=0;i<n;i++) {
+      c.beginPath();c.arc(x+i*step,y,3.35,0,Math.PI*2);c.fill();
+    }
+  }
+  if (page===0) {
+    identity.slice(0,9).forEach((k,i)=>field(label(k),s.identity[k],
+      [90,94,111,270,293,281,458,448,436][i],[100,115,130][i%3],[220,395,561][Math.floor(i/3)],1,11));
+    field('Concept',s.identity.concept && 'Concept: '+s.identity.concept,55,79,555);
+    [Object.values(attributes).flat(),Object.values(abilities).flat(),spheres].forEach((names,g)=>{
+      const rows=names.length/3;
+      names.forEach((name,i)=>{
+        const x=[174,348,521.75][Math.floor(i/rows)], y=[184,275,457][g]+13*(i%rows);
+        dots(x,y,s[['attributes','abilities','spheres'][g]][name]);
+        field(name,(g===2?s.foci:s.specialities)[name],starts[g][i]+3,y+2,x-5,1,9);
+      });
+    });
+    ['backgrounds','otherTraits'].forEach((k,j)=>s[k].forEach((r,i)=>{
+      const y=548+104*j+13*i;
+      field(label(k)+' '+(i+1),r.name,52,y+2,169);
+      dots(174,y,r.value);
+    }));
+    dots(241,545.5,s.arete,14.15);
+    dots(241,581.5,s.willpower,14.15);
+    willpowerBoxes(s).forEach((v,i)=>{if(v===2)mark(241+i*14.15,592.5,2);});
+    s.health.forEach((v,i)=>mark(555,547+13*i,v));
+    // The two pools start at the left divider and run in opposite directions.
+    const arc=[[267,662.2],[270.4,651],[277.8,641.4],[287.8,634.4],[299.8,631],
+      [312.4,631],[324.4,634.4],[334.2,641.4],[341.8,651],[345.2,662.2]];
+    for (const [n,side] of [[s.quintessence,-1],[s.paradox,1]]) {
+      for (let i=0;i<n;i++) {
+        const [x,top]=arc[i], y=side<0?top:1336.6-top;
+        c.beginPath();c.arc(x,y,2.45,0,Math.PI*2);c.fill();
+      }
+    }
+    const xp=s.xpLog?.length?balance(s)+' XP available\n':'';
+    field('Experience',xp+(s.experience||''),405,694,555,3);
+  }
+  if (page===1) {
+    function table(k,columns,y,step=13) {
+      s[k].forEach((row,i)=>tables[k][1].forEach((key,j)=>{
+        field(label(k)+' '+(i+1)+' · '+key,row[key],columns[j][0],y+i*step,columns[j][1],1,9);
+      }));
+    }
+    table('merits',[[52,187],[193,254],[260,294]],134);
+    table('flaws',[[317,452],[458,520],[526,560]],134);
+    ['effects','rotes'].forEach((key,j)=>s[key].forEach((v,i)=>
+      field(label(key)+' '+(i+1),v,j?317:52,277+13*i,j?560:294)));
+    table('talismans',[[52,173],[179,212],[218,252],[258,326],[332,560]],524);
+    table('weapons',[[54,162],[164,214],[215,259],[260,293],[294,322],[323,350],[351,396]],648,15.9);
+    field('Armour',s.armor,456,745,560);
+  }
+  if (page===2) {
+    const notes=s.page3Notes||{};
+    const keys=['acolytes','awakenedAllies','sleeperAllies','awakenedContacts','sleeperContacts',
+      'familiar','influence','mentor','nodes','resources'];
+    keys.forEach((k,i)=>field(label(k),notes[k],i<5?52:317,134+69*(i%5),i<5?294:560,4));
+    ['gearCarried','equipmentOwned'].forEach((k,j)=>s[k].forEach((v,i)=>{
+      if (i<6) field(label(k)+' '+(i+1),v,j?317:52,511+i*13,j?560:294);
+      else if (v) extra.push([label(k)+' '+(i+1),v]);
+    }));
+    field('Foci',notes.foci,52,606,294,4);
+    field('Style',notes.style,317,606,560,4);
+    field('Chantry location',notes.chantryLocation,52,706,212,4);
+    field('Chantry description',notes.chantryDescription,225,706,560,4);
+  }
+  if (page===3) {
+    const h=s.page4||{};
+    field('Awakening',h.awakeningStory,52,134,560,8);
+    field('Goals',h.goals,52,251,560,5);
+    ['seekings','quiets'].forEach((key,j)=>{
+      const journal=[...(h[key]||[])].sort((a,b)=>a.date.localeCompare(b.date));
+      field(label(key),journal.map(e=>[e.date,e.text].join(' ')).join('\n'),j?356:107,316,j?560:294,4);
+    });
+    ['trueAge','apparentAge','dob','awakening','hair','eyes','race','nationality','height','weight','sex']
+      .forEach((k,i)=>field(label(k),i<4?s[k]:h[k],[72,124,118,142,76,75,78,108,87,90,70][i],407+i*13,217));
+    field('Appearance',s.appearance,229,407,559,7);
+    field('Avatar',h.avatarDescription,229,511,559,3);
+    const members=(h.cabal?.members||[]).map(m=>({...m,x:85+1.8*m.x,y:605+1.3*m.y}));
+    for (const link of h.cabal?.links||[]) {
+      const a=members.find(m=>m.id===link.from),b=members.find(m=>m.id===link.to);
+      if (!a || !b) continue;
+      stroke(a.x,a.y,b.x,b.y);
+      extra.push(['Cabal · '+a.name+' / '+b.name,link.label]);
+    }
+    for (const m of members) {
+      c.save();c.fillStyle='white';c.fillRect(m.x-33,m.y-7,66,14);c.restore();
+      c.strokeRect(m.x-33,m.y-7,66,14);
+      field('Cabal member',m.name,m.x-32,m.y+3,m.x+32,1,9);
+    }
+  }
+}

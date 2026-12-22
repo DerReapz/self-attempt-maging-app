@@ -1,0 +1,88 @@
+name: Player web update
+on:
+  push:
+    branches: [gpt-fork, staging]
+    paths: ['.github/player-web-release']
+env:
+  TRACK: ${{ github.ref_name == 'gpt-fork' && 'public' || 'staging' }}
+  LABEL: ${{ github.ref_name == 'gpt-fork' && 'full' || 'test' }}
+permissions:
+  contents: read
+concurrency:
+  group: player-web-${{ github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.repository == 'DerReapz/self-attempt-maging-app' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Only ship the current channel revision
+        run: test "$(git ls-remote origin refs/heads/$GITHUB_REF_NAME | cut -f1)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Check mobile sections and exported PDF
+        run: |
+          npm install --prefix "$RUNNER_TEMP/phone" --ignore-scripts playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/phone/node_modules" node scripts/check-phone.mjs
+      - name: Build and verify the staged web files
+        env:
+          VITE_SUPABASE_URL: https://ivyhhqtonrakxuttmhed.supabase.co
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.MAGE_STAGING_PUBLISHABLE_KEY }}
+        run: |
+          npm run build
+          python3 scripts/package-player.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: player-web
+          path: release-web/
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: player-web
+          path: release-web
+      - name: Require the exact tested staging revision and web assets for public delivery
+        if: github.ref_name == 'gpt-fork'
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin refs/heads/mage-player-staging-updates
+          git show FETCH_HEAD:latest.json > "$RUNNER_TEMP/staging.json"
+          jq -e --arg sha "$GITHUB_SHA" --slurpfile stage "$RUNNER_TEMP/staging.json" '
+            .channel == "mage-player-public-v1" and
+            $stage[0].channel == "mage-player-staging-v1" and
+            .source == $sha and $stage[0].source == $sha and
+            (.payload | test("^[a-f0-9]{64}$")) and .payload == $stage[0].payload
+          ' release-web/latest.json
+      - name: Publish only the manifest and web archive
+        run: |
+          set -euo pipefail
+          ref=refs/heads/mage-player-${TRACK}-updates
+          test "$(git ls-remote origin refs/heads/$GITHUB_REF_NAME | cut -f1)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          parent=()
+          if git ls-remote --exit-code origin "$ref" >/dev/null; then
+            git fetch --depth=1 origin "$ref"
+            test "$(git show FETCH_HEAD:latest.json | jq -r .version)" -lt "$GITHUB_RUN_ID"
+            parent=(-p FETCH_HEAD)
+          fi
+          export GIT_INDEX_FILE="$RUNNER_TEMP/web-index"
+          for file in bundle.zip latest.json; do
+            blob=$(git hash-object -w "release-web/$file")
+            git update-index --add --cacheinfo "100644,$blob,$file"
+          done
+          commit=$(git commit-tree "$(git write-tree)" "${parent[@]}" -m "Player [$LABEL] $GITHUB_RUN_ID from $GITHUB_SHA")
+          git push origin "$commit:$ref"

@@ -1,9 +1,13 @@
 import { useState } from 'react';
-import { SPHERE_COLORS } from '../palette.js';
 import { useTheme } from '../context/ThemeContext.jsx';
-import { SPHERE_DATA, SPHERE_OVERVIEW_ROWS } from '../data/spheres.js';
+import { SPHERE_DATA } from '../data/spheres.js';
 
-const LEVEL_NAMES = ['', 'Initiate', 'Apprentice', 'Disciple', 'Adept', 'Master'];
+function toggleOnKey(event) {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    event.currentTarget.click();
+  }
+}
 
 function PowerBar({ filled, color }) {
   const G = useTheme();
@@ -22,6 +26,8 @@ function LevelEntry({ level, dot, color }) {
   return (
     <div style={{ borderBottom: `1px solid rgba(58,46,30,0.4)`, paddingBottom: 10, marginBottom: 10 }}>
       <div
+        role="button" tabIndex={0} aria-expanded={open} aria-label={level.title}
+        onKeyDown={toggleOnKey}
         onClick={() => setOpen((o) => !o)}
         style={{ display: 'flex', gap: 12, alignItems: 'flex-start', cursor: 'pointer' }}
       >
@@ -34,8 +40,11 @@ function LevelEntry({ level, dot, color }) {
           {open && (
             <>
               <p style={{ color: G.text, fontSize: 13, lineHeight: 1.6, marginBottom: 8 }}>{level.body}</p>
+              <p style={{ color: G.goldDim, fontSize: 12, marginBottom: 8 }}>
+                2E core · {level.pages.includes('–') ? 'pp.' : 'p.'} {level.pages}
+              </p>
               <div style={{ background: 'rgba(0,0,0,0.3)', borderLeft: `2px solid ${color}`, padding: '6px 10px', marginTop: 4 }}>
-                <div style={{ fontFamily: 'Cinzel,serif', fontSize: 9, letterSpacing: '.12em', textTransform: 'uppercase', color, marginBottom: 4 }}>Examples</div>
+                <div style={{ fontFamily: 'Cinzel,serif', fontSize: 9, letterSpacing: '.12em', textTransform: 'uppercase', color, marginBottom: 4 }}>Example uses</div>
                 <ul style={{ listStyle: 'none', padding: 0 }}>
                   {level.examples.map((ex, i) => (
                     <li key={i} style={{ color: G.muted, fontSize: 12, lineHeight: 1.5, fontStyle: 'italic', marginBottom: 2 }}>
@@ -61,6 +70,8 @@ function SphereCard({ sphere }) {
   return (
     <div style={{ background: G.surface, border: `1px solid #3a2e1e`, borderRadius: 2, overflow: 'hidden', marginBottom: 16, borderTop: `3px solid ${c}`, boxShadow: `0 0 20px ${c}22` }}>
       <div
+        role="button" tabIndex={0} aria-expanded={expanded} aria-label={sphere.name}
+        onKeyDown={toggleOnKey}
         onClick={() => setExpanded((e) => !e)}
         style={{ padding: '14px 16px 10px', display: 'flex', alignItems: 'flex-start', gap: 12, borderBottom: `1px solid #3a2e1e`, background: '#1a1510', cursor: 'pointer' }}
       >
@@ -68,7 +79,7 @@ function SphereCard({ sphere }) {
         <div style={{ flex: 1 }}>
           <div style={{ fontFamily: 'Cinzel,serif', fontSize: 9, letterSpacing: '.15em', color: G.muted, textTransform: 'uppercase', marginBottom: 2 }}>{sphere.meta}</div>
           <div style={{ fontFamily: 'Cinzel Decorative,serif', fontSize: 18, color: c, textShadow: `0 0 20px ${c}`, marginBottom: 4 }}>{sphere.name}</div>
-          <div style={{ fontFamily: 'Cinzel,serif', fontSize: 9, color: G.muted, letterSpacing: '.1em' }}>Traditions: {sphere.traditions}</div>
+          <div style={{ fontFamily: 'Cinzel,serif', fontSize: 9, color: G.muted, letterSpacing: '.1em' }}>Specialty · {sphere.traditions}</div>
         </div>
         <span style={{ color: G.goldDim, fontSize: 18, flexShrink: 0 }}>{expanded ? '▾' : '▸'}</span>
       </div>
@@ -76,6 +87,7 @@ function SphereCard({ sphere }) {
         <div>
           <div style={{ padding: '10px 16px', borderBottom: `1px solid #3a2e1e` }}>
             <p style={{ fontStyle: 'italic', color: G.muted, fontSize: 13, lineHeight: 1.6 }}>{sphere.blurb}</p>
+            <p style={{ color: G.text, fontSize: 12, marginTop: 8 }}>The Storyteller decides which Spheres an Effect requires. Combining Pattern types calls for each relevant Sphere (p. 187).</p>
           </div>
           <div style={{ padding: '12px 16px 16px' }}>
             {sphere.levels.map((level, i) => (
@@ -90,13 +102,13 @@ function SphereCard({ sphere }) {
 
 function OverviewTable() {
   const G = useTheme();
-  const levelHeaders = ['● Apprentice', '●● Initiate', '●●● Disciple', '●●●● Adept', '●●●●● Master'];
+  const levelHeaders = SPHERE_DATA[0].levels.map(level => level.dots + ' ' + level.name);
   return (
     <div style={{ overflowX: 'auto', marginBottom: 24 }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, background: '#120f0a', border: '1px solid #3a2e1e' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900, fontSize: 11, background: '#120f0a', border: '1px solid #3a2e1e' }}>
         <thead>
           <tr>
-            {['Sphere', 'Domain', 'Traditions', ...levelHeaders].map((h, i) => (
+            {['Sphere', 'Domain', 'Specialty', ...levelHeaders].map((h, i) => (
               <th key={i} style={{ fontFamily: 'Cinzel,serif', fontSize: 9, letterSpacing: '.15em', textTransform: 'uppercase', color: G.muted, padding: '8px', borderBottom: '1px solid #3a2e1e', borderRight: '1px solid #3a2e1e', background: '#1a1510', textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>
             ))}
           </tr>
@@ -109,10 +121,13 @@ function OverviewTable() {
                 <td style={{ padding: '6px 8px', borderRight: '1px solid rgba(58,46,30,0.3)', whiteSpace: 'nowrap' }}>
                   <span style={{ display: 'inline-block', fontFamily: 'Cinzel,serif', fontSize: 10, fontWeight: 600, padding: '2px 6px', borderLeft: `3px solid ${c}`, color: c, background: `${c}18` }}>{sphere.name}</span>
                 </td>
-                <td style={{ padding: '6px 8px', borderRight: '1px solid rgba(58,46,30,0.3)', color: G.text, fontSize: 11 }}>{sphere.overview[0] ? SPHERE_OVERVIEW_ROWS.find(r => r.id === sphere.id)?.domain : ''}</td>
+                <td style={{ padding: '6px 8px', borderRight: '1px solid rgba(58,46,30,0.3)', color: G.text, fontSize: 11 }}>{sphere.meta}</td>
                 <td style={{ padding: '6px 8px', borderRight: '1px solid rgba(58,46,30,0.3)', color: G.muted, fontSize: 10 }}>{sphere.traditions}</td>
                 {sphere.overview.map((ov, i) => (
-                  <td key={i} style={{ padding: '6px 8px', borderRight: '1px solid rgba(58,46,30,0.3)', color: G.muted, fontSize: 10, lineHeight: 1.4, verticalAlign: 'top' }}>{ov}</td>
+                  <td key={i} style={{ padding: '6px 8px', borderRight: '1px solid rgba(58,46,30,0.3)', color: G.muted, fontSize: 10, lineHeight: 1.4, verticalAlign: 'top' }}>
+                    {ov}
+                    <div style={{ color: G.goldDim, marginTop: 4 }}>{sphere.levels[i].pages.includes('–') ? 'pp.' : 'p.'} {sphere.levels[i].pages}</div>
+                  </td>
                 ))}
               </tr>
             );
@@ -139,7 +154,7 @@ export default function SphereReference() {
         <div style={{ textAlign: 'center', marginBottom: 12 }}>
           <span style={{ fontSize: 28, filter: 'drop-shadow(0 0 20px rgba(201,168,76,0.5))', display: 'block', marginBottom: 4 }}>⬡</span>
           <h1 style={{ fontFamily: 'Cinzel Decorative,serif', fontSize: 18, color: G.gold, textShadow: '0 0 40px rgba(201,168,76,0.4)', letterSpacing: '.05em' }}>The Nine Spheres</h1>
-          <p style={{ fontFamily: 'Cinzel,serif', fontSize: 9, color: G.muted, letterSpacing: '.2em', textTransform: 'uppercase', marginTop: 2 }}>Mage: The Ascension — Reference</p>
+          <p style={{ fontFamily: 'Cinzel,serif', fontSize: 9, color: G.muted, letterSpacing: '.2em', textTransform: 'uppercase', marginTop: 2 }}>Second Edition · WW4300</p>
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 10 }}>
           {['cards', 'overview'].map((v) => (

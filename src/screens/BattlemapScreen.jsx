@@ -1,8 +1,9 @@
+import { accountKey } from '../utils/accountScope.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { isConfigured, supabase } from '../lib/supabase.js';
 import { Toast } from '../components/SharedUI.jsx';
-import { getUser, listMySessions } from '../lib/dmSync.js';
+import { getUser, listMySessions, subscribeSessions } from '../lib/dmSync.js';
 
 const LAST_SESSION_KEY = 'mage_battlemap_last_session';
 
@@ -31,18 +32,24 @@ export default function BattlemapScreen() {
   const G = useTheme();
   const [user,      setUser]      = useState(null);
   const [sessions,  setSessions]  = useState([]);
-  const [sessionId, setSessionId] = useState(localStorage.getItem(LAST_SESSION_KEY) || '');
+  const [sessionId, setSessionId] = useState(localStorage.getItem(accountKey(LAST_SESSION_KEY)) || '');
 
   useEffect(() => { (async () => setUser(await getUser().catch(() => null)))(); }, []);
   useEffect(() => {
     if (!user) { setSessions([]); return; }
-    (async () => { try { setSessions(await listMySessions()); } catch { /* ignore */ } })();
+    let cancelled = false;
+    const refresh = async () => {
+      try { const list = await listMySessions(); if (!cancelled) setSessions(list); } catch { /* ignore */ }
+    };
+    refresh();
+    const unsub = subscribeSessions(refresh);
+    return () => { cancelled = true; unsub(); };
   }, [user?.id]);
   useEffect(() => {
     if (!sessions.length) return;
     if (!sessions.find((s) => s.id === sessionId)) setSessionId(sessions[0].id);
   }, [sessions]);
-  useEffect(() => { if (sessionId) localStorage.setItem(LAST_SESSION_KEY, sessionId); }, [sessionId]);
+  useEffect(() => { if (sessionId) localStorage.setItem(accountKey(LAST_SESSION_KEY), sessionId); }, [sessionId]);
 
   if (!isConfigured()) return <Gate G={G} msg={<>Cloud sync isn't configured in this build, so the shared battlemap is unavailable. The DM Sync section in Settings explains how to enable it.</>} />;
   if (!user)            return <Gate G={G} msg={<>Sign in from <strong style={{ color: G.gold }}>Settings → DM Sync</strong> to read and edit the shared battlemap.</>} />;
@@ -231,7 +238,6 @@ function BattlemapInner({ sessionId, me, isDM }) {
         { event: '*', schema: 'public', table: 'battlemap_strokes', filter: `battlemap_id=eq.${map.id}` },
         (payload) => {
           if (payload.eventType === 'INSERT') setStrokes((p) => p.some((s) => s.id === payload.new.id) ? p : [...p, payload.new]);
-          else if (payload.eventType === 'DELETE') setStrokes((p) => p.filter((s) => s.id !== payload.old.id));
         })
       .on('postgres_changes',
         { event: '*', schema: 'public', table: 'battlemap_tokens', filter: `battlemap_id=eq.${map.id}` },
@@ -240,9 +246,13 @@ function BattlemapInner({ sessionId, me, isDM }) {
             setTokens((p) => p.some((t) => t.id === payload.new.id) ? p : [...p, payload.new]);
           else if (payload.eventType === 'UPDATE')
             setTokens((p) => p.map((t) => (t.id === payload.new.id ? { ...t, ...payload.new } : t)));
-          else if (payload.eventType === 'DELETE')
-            setTokens((p) => p.filter((t) => t.id !== payload.old.id));
         })
+      // DELETE events carry only the primary key, so the map filters above never
+      // match them. Without these, erased ink and removed tokens stay visible.
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'battlemap_strokes' },
+        ({ old }) => setStrokes((p) => p.filter((s) => s.id !== old.id)))
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'battlemap_tokens' },
+        ({ old }) => setTokens((p) => p.filter((t) => t.id !== old.id)))
       .on('postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'battlemaps', filter: `id=eq.${map.id}` },
         (payload) => setMap((p) => ({ ...p, ...payload.new })))
@@ -780,7 +790,7 @@ function AddTokenModal({ G, options, defaultPlayerId, defaultColor, onCancel, on
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button onClick={onCancel} style={{
+          <button data-back onClick={onCancel} style={{
             fontFamily: 'Cinzel,serif', fontSize: 10, letterSpacing: '.12em',
             border: `1px solid ${G.border}`, borderRadius: 3, background: 'transparent',
             color: G.muted, padding: '8px 14px', cursor: 'pointer',

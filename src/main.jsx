@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
+import { startBackButton } from './lib/backButton.js';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
@@ -55,12 +56,15 @@ style.textContent = `
   ::-webkit-scrollbar-track { background: #0e0e0e; }
   ::-webkit-scrollbar-thumb { background: #c8a84b44; border-radius: 3px; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  #mage-nav::-webkit-scrollbar { display: none; }
   @media (orientation: landscape) and (max-height: 480px) {
     #mage-nav button { padding: 4px 2px 5px !important; gap: 1px !important; }
     #mage-nav { min-height: 40px; }
   }
 `;
 document.head.appendChild(style);
+
+startBackButton();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

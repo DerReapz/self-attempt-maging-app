@@ -1,0 +1,3517 @@
+diff --git a/src/App.jsx b/src/App.jsx
+index a3c269920f5d37698617f76ed78bdb7a026f6c7c..b8e790d726fb56274e5242ed63db268189a5b5dc 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -1,4 +1,5 @@
+-import { useState, useEffect } from 'react';
++import { currentScope, subscribeScope } from './utils/accountScope.js';
++import { useState, useEffect, useSyncExternalStore } from 'react';
+ import { useTheme } from './context/ThemeContext.jsx';
+ import { applyTextSize } from './screens/SettingsScreen.jsx';
+ import { startAutoBackupScheduler, stopAutoBackupScheduler } from './utils/autoBackup.js';
+@@ -75,18 +76,32 @@ function BottomNav({ active, onChange }) {
+ }
+ 
+ export default function App() {
++  const [activeTab, setActiveTab] = useState('chars');
++  const scope = useSyncExternalStore(subscribeScope, currentScope);
++  const [ready, setReady] = useState(false);
++  const [failed, setFailed] = useState(false);
++  useEffect(() => {
++    startAutoSync();
++    startVaultAutoSync().then(() => setReady(true), () => setFailed(true));
++  }, []);
++  if (failed) return <p role="alert">Unable to open the local account. <button onClick={() => location.reload()}>Retry</button></p>;
++  if (!ready) return <p role="status">Opening characters…</p>;
++  return <AccountApp key={scope.revision} activeTab={activeTab} setActiveTab={setActiveTab}/>;
++}
++
++function AccountApp(props) {
++  return <AppContent {...props}/>;
++}
++
++function AppContent({activeTab, setActiveTab}) {
+   const G = useTheme();
+-  const [activeTab,    setActiveTab]    = useState('chars');
+ 
+   useEffect(() => {
+     startAutoBackupScheduler();
+-    startAutoSync();
+-    startVaultAutoSync();
+     return () => stopAutoBackupScheduler();
+   }, []);
+   const [openCharId,   setOpenCharId]   = useState(null);
+   const [showCreator,  setShowCreator]  = useState(false);
+-
+   const handleOpenChar    = (id) => setOpenCharId(id);
+   const handleCloseSheet  = ()   => setOpenCharId(null);
+   const handleTabChange   = (tab) => setActiveTab(tab);
+diff --git a/src/components/AccountForm.jsx b/src/components/AccountForm.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..6a0917d90804a3ffa3542e57557dd7c2a5daec04
+--- /dev/null
++++ b/src/components/AccountForm.jsx
+@@ -0,0 +1,144 @@
++import { useState } from 'react';
++import { useTheme } from '../context/ThemeContext.jsx';
++import { supabase, ensureProfile, challengeAuth, emailSettings } from '../lib/supabase.js';
++import { accountEmail, finishCode, register, sendCode, requireConfirmation } from '../lib/account.js';
++
++function useStyles() {
++  const G = useTheme();
++  const base = { width: '100%', borderRadius: 3, padding: '10px 12px', boxSizing: 'border-box', fontSize: 15 };
++  return {
++    input: { ...base, color: G.text, background: G.surface, border: '1px solid ' + G.border, margin: '4px 0 10px' },
++    action: { ...base, background: 'transparent', color: G.gold, border: '1px solid ' + G.gold, cursor: 'pointer', fontFamily: 'Cinzel,serif', fontSize: 12 },
++    link: { ...base, background: 'transparent', color: G.gold, border: 0, cursor: 'pointer', fontSize: 14 },
++    copy: { fontSize: 14, color: G.textDim, lineHeight: 1.45, margin: '8px 0', overflowWrap: 'anywhere' },
++    error: { color: G.red, fontSize: 14, marginBottom: 10 },
++  };
++}
++
++export default function AccountForm({ onSignedIn }) {
++  const styles = useStyles();
++  const [mode, setMode] = useState('signin');
++  const [email, setEmail] = useState('');
++  const [password, setPassword] = useState('');
++  const [repeat, setRepeat] = useState('');
++  const [code, setCode] = useState('');
++  const [handle, setHandle] = useState('');
++  const [busy, setBusy] = useState(false);
++  const [error, setError] = useState('');
++  const [notice, setNotice] = useState('');
++  const reset = mode === 'reset';
++  const verifying = mode === 'confirm' || reset;
++  const creating = mode === 'signup';
++  const signingIn = mode === 'signin';
++  const purpose = mode === 'confirm' ? 'signup' : 'recovery';
++  const label = { signin: 'SIGN IN', signup: 'CREATE ACCOUNT', recover: 'SEND RESET CODE',
++    confirm: 'CONFIRM EMAIL', reset: 'RESET PASSWORD' }[mode];
++
++  function go(next, message = '') {
++    setMode(next);
++    setCode(''); setPassword(''); setRepeat(''); setHandle('');
++    setError(''); setNotice(message);
++  }
++
++  async function run(task) {
++    if (busy) return;
++    setError(''); setNotice(''); setBusy(true);
++    try { await task(); }
++    catch (e) { setError(e.message || 'Please try again.'); }
++    finally { setBusy(false); }
++  }
++
++  function request(kind) {
++    return run(async () => {
++      const address = await sendCode(challengeAuth(), email, kind);
++      setEmail(address);
++      go(kind === 'signup' ? 'confirm' : 'reset',
++        'If this address is eligible, check your inbox and spam folder for a code.');
++    });
++  }
++
++  function submit(event) {
++    event.preventDefault();
++    if (mode === 'recover') return request('recovery');
++    return run(async () => {
++      const address = accountEmail(email);
++      setEmail(address);
++      if (creating) {
++        await register(challengeAuth(), emailSettings, { email: address, password, repeat, handle });
++        go('confirm', 'Confirm your email before signing in. If you already have an account, use Forgot password.');
++      } else if (verifying) {
++        await finishCode(challengeAuth(), { purpose, email: address, code, password, repeat });
++        go('signin', reset ? 'Password updated. Sign in with your new password.' : 'Email confirmed. Sign in to continue.');
++      } else {
++        const { error } = await supabase.auth.signInWithPassword({ email: address, password });
++        if (error) throw error;
++        await ensureProfile();
++        await onSignedIn();
++      }
++    });
++  }
++
++  const link = (text, action) => <button type="button" style={styles.link} disabled={busy} onClick={action}>{text}</button>;
++  return (
++    <form onSubmit={submit} style={styles.copy}>
++      {creating && <p style={styles.copy}>Use a real inbox you can access. This same address is used for sign-in and password recovery in both Mage apps.</p>}
++      {mode === 'recover' && <p style={styles.copy}>Enter the email on your existing Mage account. You can enter the reset code on this device.</p>}
++      {verifying ? <p style={styles.copy}>Email sent to <strong>{email}</strong> if eligible. {reset ? 'Use the reset code to choose a new password.' : 'Enter the confirmation code or follow the confirmation link, then sign in.'}</p> :
++        <label>Email<input style={styles.input} type="email" name="email" value={email} disabled={busy} required
++          autoCapitalize="none" autoComplete="email" onChange={e => setEmail(e.target.value)} /></label>}
++      {verifying && <label>Email code<input style={styles.input} inputMode="numeric" autoComplete="one-time-code" required
++        disabled={busy} value={code} onChange={e => setCode(e.target.value)} /></label>}
++      {(signingIn || creating || reset) && <label>{signingIn ? 'Password' : 'New password (8+ characters)'}
++        <input style={styles.input} type="password" required value={password} disabled={busy}
++          autoComplete={signingIn ? 'current-password' : 'new-password'} onChange={e => setPassword(e.target.value)} /></label>}
++      {(creating || reset) && <label>Confirm password<input type="password" autoComplete="new-password"
++        style={styles.input} required disabled={busy} value={repeat} onChange={e => setRepeat(e.target.value)} /></label>}
++      {creating && <label>Display handle (optional)<input style={styles.input} maxLength={60}
++        value={handle} disabled={busy} onChange={e => setHandle(e.target.value)} /></label>}
++      {notice && <p role="status" style={styles.copy}>{notice}</p>}
++      {error && <p role="alert" style={styles.error}>{error}</p>}
++      <button type="submit" style={styles.action} disabled={busy}>{busy ? 'Please wait…' : label}</button>
++      {signingIn && link('Forgot password?', () => go('recover'))}
++      {signingIn && link('Create account', () => go('signup'))}
++      {signingIn && link('Resend confirmation email', () => request('signup'))}
++      {verifying && link('Resend code', () => request(purpose))}
++      {verifying && link('Use a different email', () => go(reset ? 'recover' : 'signin'))}
++      {!signingIn && link('Back to sign in', () => go('signin'))}
++    </form>
++  );
++}
++
++// Keep the existing Auth user ID and all foreign keys. Supabase controls
++// verification of the current and replacement addresses.
++export function RecoveryAddress({ user }) {
++  const styles = useStyles();
++  const [email, setEmail] = useState('');
++  const [busy, setBusy] = useState(false);
++  const [message, setMessage] = useState('');
++  async function change(e) {
++    e.preventDefault();
++    if (busy) return;
++    setBusy(true);
++    try {
++      const next = accountEmail(email);
++      if (next === user.email?.toLowerCase()) throw new Error('Enter a different email address.');
++      await requireConfirmation(emailSettings);
++      const { data, error } = await supabase.auth.getUser();
++      if (error || data?.user?.id !== user.id) throw new Error('Please sign in again.');
++      const result = await supabase.auth.updateUser({ email: next });
++      if (result.error) throw result.error;
++      setEmail('');
++      setMessage('Check both inboxes for confirmation links. After confirming the change, sign in with the new email.');
++    } catch (err) { setMessage(err.message); }
++    finally { setBusy(false); }
++  }
++  return <details style={styles.copy}>
++    <summary style={{ cursor: 'pointer' }}>Change sign-in and recovery email</summary>
++    <p style={styles.copy}>Recovery currently uses {user.email}. Changing it affects both apps. Keep access to both inboxes until you confirm the change.</p>
++    <form onSubmit={change}>
++      <label>New email<input type="email" style={styles.input} autoComplete="email" disabled={busy} required value={email} onChange={e => setEmail(e.target.value)} /></label>
++      <button style={styles.action} disabled={busy}>Send confirmation</button>
++    </form>
++    {message && <p role="status" style={styles.copy}>{message}</p>}
++  </details>;
++}
+diff --git a/src/components/CloudVaultModal.jsx b/src/components/CloudVaultModal.jsx
+index acf4c44cd580e11b40a3b5928ca4670412b39d8a..79219ae36b4f408c99f408d5b187a5f75d58aaa5 100644
+--- a/src/components/CloudVaultModal.jsx
++++ b/src/components/CloudVaultModal.jsx
+@@ -1,3 +1,4 @@
++import { canEditLegacy } from '../utils/canEditLegacy.js';
+ import { useEffect, useState } from 'react';
+ import { useTheme } from '../context/ThemeContext.jsx';
+ import { loadAll } from '../utils/storage.js';
+@@ -27,8 +28,11 @@ export default function CloudVaultModal({ onClose, onToast }) {
+ 
+   const doRestore = async (row) => {
+     if (busyId) return;
++    if (localIds.has(row.char_id) && !window.confirm(
++      'Replace the local copy with the cloud copy? Export your local character first to keep both versions.'
++    )) return;
+     setBusyId(row.char_id);
+-    const { error, name } = await restoreOneFromCloud(row.char_id);
++    const { error, name } = await restoreOneFromCloud(row.char_id, row.vault_revision);
+     setBusyId('');
+     if (error) { onToast?.(`Restore failed: ${error}`, 6000); return; }
+     onToast?.(`Restored "${name}" ✓`, 3000);
+@@ -50,7 +54,7 @@ export default function CloudVaultModal({ onClose, onToast }) {
+     setConfirmDel(null);
+     if (!row) return;
+     setBusyId(row.char_id);
+-    const { error } = await deleteFromCloud(row.char_id);
++    const { error } = await deleteFromCloud(row.char_id, row.vault_revision);
+     setBusyId('');
+     if (error) { onToast?.(`Delete failed: ${error}`, 6000); return; }
+     onToast?.('Deleted from cloud', 2500);
+@@ -114,6 +118,7 @@ export default function CloudVaultModal({ onClose, onToast }) {
+           )}
+ 
+           {(rows || []).map((row) => {
++            const editable = canEditLegacy({ sheet:row.sheet, editionId:row.edition_id, schemaVersion:row.schema_version });
+             const name      = nameOf(row);
+             const trad      = row.sheet?.identity?.tradition;
+             const onDevice  = localIds.has(row.char_id);
+@@ -159,14 +164,14 @@ export default function CloudVaultModal({ onClose, onToast }) {
+                   </button>
+                   <button
+                     onClick={() => setConfirmDel(row)}
+-                    disabled={rowBusy}
++                    disabled={rowBusy || !editable}
+                     style={{
+                       fontFamily: 'Cinzel,serif', fontSize: 10, letterSpacing: '.12em',
+                       border: `1px solid ${G.red}88`, borderRadius: 3, background: 'transparent',
+                       color: G.red, padding: '6px 12px', cursor: rowBusy ? 'default' : 'pointer',
+                     }}
+                   >
+-                    ✕ Delete from cloud
++                    {editable ? '✕ Delete from cloud' : 'Read-only'}
+                   </button>
+                 </div>
+               </div>
+diff --git a/src/components/ErrorBoundary.jsx b/src/components/ErrorBoundary.jsx
+index 8f2806de3bea162c7f35e49511f40a133852c1f4..e38282372b0e631f7dd5f90c254f92dd9e6d6472 100644
+--- a/src/components/ErrorBoundary.jsx
++++ b/src/components/ErrorBoundary.jsx
+@@ -1,3 +1,4 @@
++import { accountKey, currentScope } from '../utils/accountScope.js';
+ import React from 'react';
+ 
+ // Render-time safety net. Without this, a single uncaught render error
+@@ -5,7 +6,7 @@ import React from 'react';
+ // background — the "black screen, no error" the player has been hitting
+ // after the app sat in the background long enough for a stale state path
+ // to surface on cold start. Shows the actual error and offers two
+-// escape hatches: a soft reload, and a hard "wipe local app data"
++// escape hatches: a soft reload, and a current-roster reset
+ // option for the rare case where corrupted localStorage is the cause.
+ 
+ export default class ErrorBoundary extends React.Component {
+@@ -19,6 +20,7 @@ export default class ErrorBoundary extends React.Component {
+   }
+ 
+   componentDidCatch(error, info) {
++    this.owner = currentScope();
+     this.setState({ info });
+     // eslint-disable-next-line no-console
+     console.error('[mage] render error', error, info);
+@@ -30,20 +32,13 @@ export default class ErrorBoundary extends React.Component {
+ 
+   resetAppData = () => {
+     if (!window.confirm(
+-      'This will clear ALL locally-stored Mage app data, including characters, ' +
+-      'preferences, and any cached cloud session. Your cloud-vault characters ' +
+-      'remain in the cloud and can be restored after you sign back in. Continue?'
++      'Clear the current local roster and its chronicle links? Unsynced changes will be lost. ' +
++      'Cloud copies and other accounts will remain unchanged.'
+     )) return;
+     try {
+-      const toKeep = ['mage_theme_mode', 'mage_custom_bg', 'mage_custom_acc'];
+-      const preserved = {};
+-      for (const k of toKeep) {
+-        const v = localStorage.getItem(k);
+-        if (v != null) preserved[k] = v;
+-      }
+-      localStorage.clear();
+-      for (const [k, v] of Object.entries(preserved)) localStorage.setItem(k, v);
+-      try { sessionStorage.clear(); } catch { /* ignore */ }
++      if (this.owner !== currentScope()) return this.reload();
++      localStorage.removeItem(accountKey('mage_chars'));
++      localStorage.removeItem(accountKey('mage_session_links'));
+     } catch { /* ignore */ }
+     this.reload();
+   };
+@@ -84,7 +79,7 @@ export default class ErrorBoundary extends React.Component {
+ 
+           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 22 }}>
+             <button onClick={this.reload} style={btn('#c8a84b')}>↻ RELOAD</button>
+-            <button onClick={this.resetAppData} style={btn('#c03030')}>⚠ RESET APP DATA</button>
++            <button onClick={this.resetAppData} style={btn('#c03030')}>⚠ RESET CURRENT ROSTER</button>
+           </div>
+ 
+           {(stack || compStack) && (
+diff --git a/src/lib/account.js b/src/lib/account.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..ab4ad8c308c5839a67899d1c18f9a6cf6dfdafbb
+--- /dev/null
++++ b/src/lib/account.js
+@@ -0,0 +1,74 @@
++// An inbox is proved by Supabase, never by a client-side syntax check.
++// Keep the same address (including +tags) through the whole challenge.
++export function accountEmail(value) {
++  const email = String(value || '').trim().toLowerCase();
++  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
++    throw new Error('Enter a valid email address you can access.');
++  }
++  return email;
++}
++
++export async function requireConfirmation(settings) {
++  const state = await settings();
++  if (state?.external?.email !== true || state.mailer_autoconfirm !== false) {
++    throw new Error('Email verification is unavailable. Ask the organiser to enable Confirm email in Supabase. Existing accounts can still sign in.');
++  }
++}
++
++function checkPassword(password, repeat) {
++  if (password.length < 8) throw new Error('Use at least 8 characters for your password.');
++  if (password !== repeat) throw new Error('The passwords do not match.');
++}
++
++export async function register(auth, settings, { email, password, repeat, handle }) {
++  email = accountEmail(email);
++  checkPassword(password, repeat);
++  await requireConfirmation(settings);
++  const { data, error } = await auth.signUp({
++    email, password, options: { data: { handle: handle.trim().slice(0, 60) } },
++  });
++  if (error) throw error;
++  if (data?.session) {
++    await auth.signOut({ scope: 'local' });
++    throw new Error('Unexpected automatic sign-in. Ask the organiser to check email verification.');
++  }
++  return email;
++}
++
++export async function sendCode(auth, address, purpose) {
++  const email = accountEmail(address);
++  const { error } = purpose === 'signup'
++    ? await auth.resend({ type: 'signup', email })
++    : await auth.resetPasswordForEmail(email);
++  // Do not disclose the existence of a registered account.
++  if (error && error.code !== 'user_not_found') {
++    throw new Error(error.status === 429 ? 'Please wait before requesting another email.'
++      : 'Email could not be sent. Check your connection or contact the organiser.');
++  }
++  return email;
++}
++
++// Use a separate, non-persisted Auth client. A recovery token must never
++// start a vault pull, join a campaign or replace the normal app session.
++export async function finishCode(auth, { purpose, email, code, password, repeat }) {
++  if (!['signup', 'recovery'].includes(purpose)) throw new Error('Unknown email request.');
++  email = accountEmail(email);
++  if (purpose === 'recovery') checkPassword(password, repeat);
++  const token = code.trim();
++  if (!/^\d{6,10}$/.test(token)) throw new Error('Enter the numeric code from the email.');
++  const { data, error } = await auth.verifyOtp({ type: purpose, email, token });
++  if (error || !data?.session) throw new Error('Invalid or expired code. Request a new email and try again.');
++  try {
++    const user = data.session.user;
++    if (!user?.id || !user.email_confirmed_at || user.email?.toLowerCase() !== email) {
++      throw new Error('This code could not verify the requested email address.');
++    }
++    if (purpose === 'recovery') {
++      const result = await auth.updateUser({ password });
++      if (result.error) throw result.error;
++      if (result.data?.user?.id !== user.id) throw new Error('Password change could not be confirmed.');
++    }
++  } finally {
++    await auth.signOut({ scope: 'local' }).catch(() => {});
++  }
++}
+diff --git a/src/lib/account.test.js b/src/lib/account.test.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..1f411fdfb14886b424a6fe1b1364407dc7c494a2
+--- /dev/null
++++ b/src/lib/account.test.js
+@@ -0,0 +1,75 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { accountEmail, register, sendCode, finishCode } from './account.js';
++
++const email = 'ada+mage@example.test';
++const user = { id: 'original-account', email, email_confirmed_at: '2026-01-01' };
++const input = { email: ' ADA+Mage@example.test ', code: '01234567', purpose: 'recovery',
++  password: 'test input', repeat: 'test input', handle: ' Ada ' };
++const settings = async () => ({ external: { email: true }, mailer_autoconfirm: false });
++
++test('login and recovery keep the full normalized address and reject malformed inputs', () => {
++  assert.equal(accountEmail(input.email), email);
++  for (const invalid of ['', 'a', 'a@', 'a@b', '@sample.org', 'x y@example.org', 'x@y@z.org']) {
++    assert.throws(() => accountEmail(invalid), /valid email/);
++  }
++});
++
++test('signup requires server confirmation and never accepts an instant session', async () => {
++  let calls = 0, loggedOut = false;
++  const auth = { signUp: async args => {
++    calls++;
++    assert.equal(args.email, email);
++    assert.deepEqual(args.options.data, { handle: 'Ada' });
++    return { data: { session: calls === 1 ? null : {} } };
++  }, signOut: async () => { loggedOut = true; } };
++  for (const value of [true, undefined]) {
++    await assert.rejects(register(auth, async () => ({ external: { email: true }, mailer_autoconfirm: value }), input), /Confirm email/);
++  }
++  assert.equal(calls, 0);
++  assert.equal(await register(auth, settings, input), email);
++  await assert.rejects(register(auth, settings, input), /automatic/);
++  assert.ok(loggedOut);
++});
++
++test('forgot password requests recovery only, even for an unknown account', async () => {
++  const auth = { resetPasswordForEmail: async to => {
++    assert.equal(to, email);
++    return { error: { code: 'user_not_found' } };
++  } };
++  assert.equal(await sendCode(auth, input.email, 'recovery'), email);
++  await assert.rejects(sendCode({ resetPasswordForEmail: async () => ({ error: { status: 429 } }) }, email, 'recovery'), /wait/);
++});
++
++test('recovery rejects mismatched passwords before consuming a code', async () => {
++  await assert.rejects(finishCode({}, { ...input, repeat: 'different' }), /match/);
++  await assert.rejects(finishCode({}, { ...input, code: 'abc' }), /numeric/);
++});
++
++test('expired, wrong-account and unverified challenges cannot update passwords', async () => {
++  for (const result of [{ error: { code: 'otp_expired' } }, ...[{ ...user, email: 'other@example.test' },
++    { ...user, email_confirmed_at: null }].map(u => ({ data: { session: { user: u } } }))]) {
++    let changed = false;
++    const auth = { verifyOtp: async () => result, updateUser: async () => { changed = true; }, signOut: async () => {} };
++    await assert.rejects(finishCode(auth, input), /expired|verify/);
++    assert.equal(changed, false);
++  }
++});
++
++test('recovery changes only the password on the verified account and releases its temporary session', async () => {
++  const calls = [];
++  const auth = {
++    verifyOtp: async args => { calls.push(args); return { data: { session: { user } } }; },
++    updateUser: async args => { calls.push(args); return { data: { user } }; },
++    signOut: async args => { calls.push(args); },
++  };
++  await finishCode(auth, input);
++  assert.deepEqual(calls, [{ type: 'recovery', email, token: input.code }, { password: input.password }, { scope: 'local' }]);
++  calls.length = 0;
++  await finishCode(auth, { ...input, purpose: 'signup' });
++  assert.deepEqual(calls, [{ type: 'signup', email, token: input.code }, { scope: 'local' }]);
++  auth.updateUser = async () => ({ error: new Error('rejected password') });
++  calls.length = 0;
++  await assert.rejects(finishCode(auth, input), /rejected/);
++  assert.deepEqual(calls.at(-1), { scope: 'local' });
++});
+diff --git a/src/lib/characterSyncPayloads.js b/src/lib/characterSyncPayloads.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..db7250498e6f98ecf16b934ba3ffdc2b7e35420e
+--- /dev/null
++++ b/src/lib/characterSyncPayloads.js
+@@ -0,0 +1,93 @@
++import { normalizeCharacterRecord } from '../utils/storage.js';
++import { resolveEditionId, isValidEditionId } from '../utils/editionMetadata.js';
++import { resolveSchemaVersion, isValidSchemaVersion } from '../utils/schemaVersion.js';
++
++const isRecordObject = (value) =>
++  value !== null && typeof value === 'object' && !Array.isArray(value);
++
++const SHEET_KEYS = [
++  'identity', 'physical', 'social', 'mental', 'physSkills', 'socSkills',
++  'mentSkills', 'spheres', 'arete', 'quint', 'health', 'willpower',
++  'chronicleTenets', 'touchstones', 'tradTenets', 'powerBonus', 'areteReroll',
++  'paradox', 'backgrounds', 'merits', 'flaws', 'noHaven', 'havenRating',
++  'havenName', 'havenRows', 'havenMerits', 'havenFlaws', 'havenLocation',
++  'havenDescription', 'gearCarried', 'equipmentOwned', 'vehicles', 'xpTotal',
++  'xpSpent', 'weapons', 'trueAge', 'apparentAge', 'dob', 'awakening',
++  'appearance', 'distFeatures', 'history', 'possessions', 'notes',
++];
++
++const hasSheetWrapper = (source) =>
++  isRecordObject(source) && Object.prototype.hasOwnProperty.call(source, 'sheet');
++
++// Wrapped records can carry an edition-specific sheet schema. Legacy
++// unwrapped records must match the current known sheet shape.
++const isValidSourceSheet = (source, sheet) =>
++  hasSheetWrapper(source)
++    ? isRecordObject(sheet)
++    : isRecordObject(sheet) && SHEET_KEYS.some((key) => Object.prototype.hasOwnProperty.call(sheet, key));
++
++// Keep metadata separate from the edition-specific sheet JSON.
++export function buildPlayerVaultRow(playerId, characterId, source) {
++  const character = normalizeCharacterRecord(source, characterId);
++  if (!character?.sheet || !isValidSourceSheet(source, character.sheet)) return null;
++
++  return {
++    player_id: playerId,
++    char_id: characterId,
++    name: character.sheet.identity?.name || 'Unnamed Mage',
++    sheet: character.sheet,
++    edition_id: character.editionId,
++    schema_version: character.schemaVersion,
++    created_at: new Date(character.createdAt > 0 ? character.createdAt : Date.now()).toISOString(),
++    client_updated_at: new Date(character.updatedAt || Date.now()).toISOString(),
++    deleted_at: null,
++  };
++}
++
++// Preserve metadata already present on this device. The existing created_at
++// column carries the local creation timestamp for new writes. Older cloud rows
++// without a meaningful client creation timestamp fall back to client_updated_at.
++export function mapPlayerVaultRowToLocal(row, existingRecord = null) {
++  if (!row?.char_id || !isRecordObject(row.sheet)) return null;
++
++  const existing = normalizeCharacterRecord(existingRecord, row.char_id);
++  const hasEdition = isValidEditionId(row.edition_id);
++  const editionId = hasEdition ? row.edition_id : resolveEditionId(existing?.editionId);
++  const schemaVersion = isValidSchemaVersion(row.schema_version) ? row.schema_version
++    : resolveSchemaVersion(existing?.editionId === editionId ? existing.schemaVersion : null);
++  const remoteUpdatedAt = row.client_updated_at
++    ? new Date(row.client_updated_at).getTime()
++    : Date.now();
++  const updatedAt = Number.isFinite(remoteUpdatedAt) ? remoteUpdatedAt : Date.now();
++  const remoteCreatedAt = row.created_at ? new Date(row.created_at).getTime() : NaN;
++  const createdAt = existing && existing.createdAt > 0
++    ? existing.createdAt
++    : Number.isFinite(remoteCreatedAt) ? remoteCreatedAt : updatedAt;
++
++  return {
++    ...(existing || {}),
++    id: row.char_id,
++    createdAt,
++    updatedAt,
++    editionId, schemaVersion,
++    sheet: row.sheet,
++  };
++}
++
++// DM session rows deliberately contain the raw sheet because the DM renderer
++// consumes characters.sheet directly. Keep this payload contract separate
++// from the private player-vault row.
++export function buildSessionCharacterRow(sessionId, playerId, source, localId) {
++  const character = normalizeCharacterRecord(source, localId);
++  if (!character?.sheet || !isValidSourceSheet(source, character.sheet)) return null;
++
++  return {
++    session_id: sessionId,
++    source_char_id: localId,
++    player_id: playerId,
++    name: character.sheet.identity?.name || 'Unnamed Mage',
++    sheet: character.sheet,
++    edition_id: character.editionId,
++    schema_version: character.schemaVersion,
++  };
++}
+diff --git a/src/lib/dmSync.js b/src/lib/dmSync.js
+index 437a51249d10aa622740c0b322c082d837b9917f..591c032b26a1fbb911f6042e12283639df12fc2c 100644
+--- a/src/lib/dmSync.js
++++ b/src/lib/dmSync.js
+@@ -1,3 +1,6 @@
++import { canEditLegacy } from '../utils/canEditLegacy.js';
++import { accountKey, currentScope, checkScope } from '../utils/accountScope.js';
++import { publishEdit, publishConfirmed } from './sessionWrites.js';
+ // DM sync — opt-in cloud push of character sheets to a Supabase backend.
+ //
+ // Storage layout (all in localStorage):
+@@ -6,18 +9,19 @@
+ //
+ // Hook into the existing save path via storage.subscribe().
+ 
+-import { supabase, ensureProfile, isConfigured } from './supabase.js';
+-import { loadAll, subscribe } from '../utils/storage.js';
++import { supabase, isConfigured } from './supabase.js';
++import { loadAll, subscribe, normalizeCharacterRecord } from '../utils/storage.js';
++import { buildSessionCharacterRow } from './characterSyncPayloads.js';
+ 
+ const LINKS_KEY = 'mage_session_links';
+ 
+ export function getLinks() {
+-  try { return JSON.parse(localStorage.getItem(LINKS_KEY) || '{}'); }
++  try { return JSON.parse(localStorage.getItem(accountKey(LINKS_KEY)) || '{}'); }
+   catch { return {}; }
+ }
+ 
+ function saveLinks(links) {
+-  localStorage.setItem(LINKS_KEY, JSON.stringify(links));
++  localStorage.setItem(accountKey(LINKS_KEY), JSON.stringify(links));
+ }
+ 
+ export function getLink(sessionId) {
+@@ -43,21 +47,9 @@ export async function getUser() {
+   return data?.user || null;
+ }
+ 
+-export async function signIn(email, password) {
+-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+-  if (error) throw error;
+-  await ensureProfile();
+-}
+-
+-export async function signUp(email, password, handle) {
+-  const { error } = await supabase.auth.signUp({ email, password });
+-  if (error) throw error;
+-  const { data: { session } } = await supabase.auth.getSession();
+-  if (session) await ensureProfile(handle);
+-}
+-
+ export async function signOut() {
+-  await supabase.auth.signOut();
++  const { error } = await supabase.auth.signOut({ scope: 'local' });
++  if (error) throw error;
+ }
+ 
+ // ── Session management ────────────────────────────────────────────────────
+@@ -86,30 +78,48 @@ export async function joinSession(code) {
+ }
+ 
+ export async function leaveSession(sessionId) {
++  const owner = currentScope();
+   const { data: { user } } = await supabase.auth.getUser();
+   if (!user) throw new Error('Not signed in');
+-  const { error } = await supabase
++  // Remove the shared DM-visible copy before leaving the session. The
++  // player's local character and private vault backup remain untouched.
++  const { error: characterError } = await supabase
++    .from('characters')
++    .delete()
++    .eq('session_id', sessionId)
++    .eq('player_id', user.id);
++  if (characterError) throw characterError;
++
++  const { error: membershipError } = await supabase
+     .from('session_members')
+     .delete()
+     .eq('session_id', sessionId)
+     .eq('player_id', user.id);
+-  if (error) throw error;
++  if (membershipError) throw membershipError;
++  checkScope(owner);
+   clearLink(sessionId);
+ }
+ 
+ // ── Pushing a character ───────────────────────────────────────────────────
+ 
+-async function pushOne(sessionId, ch) {
++async function pushOne(sessionId, ch, localId) {
++  const owner = currentScope();
+   const { data: { user } } = await supabase.auth.getUser();
+   if (!user) throw new Error('Not signed in');
+-  const name = ch?.sheet?.identity?.name || 'Unnamed Mage';
+-  const { error } = await supabase
+-    .from('characters')
+-    .upsert(
+-      { session_id: sessionId, player_id: user.id, name, sheet: ch.sheet || {} },
+-      { onConflict: 'session_id,player_id' },
+-    );
+-  if (error) throw error;
++  checkScope(owner);
++  if (owner.uid !== user.id) throw new Error('Account changed before sharing.');
++  const payload = buildSessionCharacterRow(sessionId, user.id, ch, localId);
++  if (!payload) throw new Error('Character has no valid sheet data');
++  const current = () => owner === currentScope() && getLink(sessionId) === localId &&
++    JSON.stringify(loadAll()[localId]) === JSON.stringify(ch);
++  const sent = await publishConfirmed(supabase, payload, current, row => {
++    const target = row ? (row.name || 'Unnamed Mage') + ' (' + (row.edition_id || 'unconfirmed') + ')' : null;
++    return window.confirm(target
++      ? 'Replace ' + target + ' with ' + payload.name + ' (' + payload.edition_id + ')? This replaces the shared sheet, including changes from other devices.'
++      : 'Share ' + payload.name + ' with this chronicle?');
++  });
++  checkScope(owner);
++  if (sent && current()) reportSyncIssue('');
+ }
+ 
+ export async function pushBoundCharacter(sessionId) {
+@@ -117,7 +127,8 @@ export async function pushBoundCharacter(sessionId) {
+   if (!localId) throw new Error('No character bound to this session');
+   const ch = loadAll()[localId];
+   if (!ch) throw new Error('Bound character no longer exists');
+-  await pushOne(sessionId, ch);
++  if (!canEditLegacy(normalizeCharacterRecord(ch, localId))) throw new Error('Read-only character.');
++  await pushOne(sessionId, ch, localId);
+ }
+ 
+ // ── Shared story log ──────────────────────────────────────────────────────
+@@ -272,33 +283,63 @@ export function subscribeStoryPages(sessionId, onChange) {
+ 
+ // ── Auto-sync on save ─────────────────────────────────────────────────────
+ 
+-let debounceTimer = null;
+-let pendingChars  = null;
+-
+-function scheduleSync(allChars) {
+-  pendingChars = allChars;
+-  clearTimeout(debounceTimer);
+-  debounceTimer = setTimeout(async () => {
+-    const chars = pendingChars;
+-    pendingChars = null;
+-    debounceTimer = null;
+-    if (!isConfigured()) return;
+-    const user = await getUser().catch(() => null);
+-    if (!user) return;
+-    const links = getLinks();
+-    const tasks = Object.entries(links)
+-      .filter(([, localId]) => chars[localId])
+-      .map(([sessionId, localId]) => pushOne(sessionId, chars[localId]).catch((e) => {
+-        // eslint-disable-next-line no-console
+-        console.warn('[dmSync] push failed', sessionId, e.message);
+-      }));
+-    await Promise.all(tasks);
+-  }, 800);
++// Only editor saves include an edit descriptor. Vault pulls, imports,
++// creation, deletion and unrelated saves cannot publish a linked sheet.
++const jobs = new Map();
++let activeUser = null;
++let started = false;
++let issue = '';
++const issueListeners = new Set();
++
++export function subscribeSyncIssue(listener) {
++  issueListeners.add(listener);
++  listener(issue);
++  return () => issueListeners.delete(listener);
++}
++function reportSyncIssue(message) {
++  issue = message;
++  for (const listener of issueListeners) listener(message);
++}
++
++function scheduleSync(chars, edit) {
++  if (!activeUser || !edit?.previous || !chars[edit.id]) return;
++  if (!canEditLegacy(normalizeCharacterRecord(chars[edit.id], edit.id))) return;
++  const uid = activeUser;
++  const owner = currentScope();
++  if (owner.uid !== uid) return;
++  for (const [sessionId, id] of Object.entries(getLinks())) {
++    if (id !== edit.id) continue;
++    const pending = jobs.get(sessionId);
++    clearTimeout(pending?.timer);
++    const previous = pending?.id === id ? pending.previous : edit.previous;
++    const record = chars[id];
++    const current = () => owner === currentScope() && activeUser === uid && getLink(sessionId) === id &&
++      JSON.stringify(loadAll()[id]) === JSON.stringify(record);
++    const timer = setTimeout(async () => {
++      jobs.delete(sessionId);
++      try {
++        if (!current() || (await getUser())?.id !== uid) return;
++        const payload = buildSessionCharacterRow(sessionId, uid, record, id);
++        if (!payload) throw new Error('Invalid character data');
++        await publishEdit(supabase, payload, previous, current);
++      } catch {
++        if (current()) reportSyncIssue('DM sync paused. Check the shared character with your DM before using Push Now in Settings.');
++      }
++    }, 800);
++    jobs.set(sessionId, { id, previous, timer });
++  }
+ }
+ 
+-let started = false;
+ export function startAutoSync() {
+-  if (started) return;
++  if (started || !isConfigured()) return;
+   started = true;
+   subscribe(scheduleSync);
++  supabase.auth.onAuthStateChange((_event, session) => {
++    const uid = session?.user?.id || null;
++    if (uid === activeUser) return;
++    for (const job of jobs.values()) clearTimeout(job.timer);
++    jobs.clear();
++    activeUser = uid;
++    reportSyncIssue('');
++  });
+ }
+diff --git a/src/lib/sessionWrites.js b/src/lib/sessionWrites.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..2559ffff37766d1dc2fbee520b3559e844748e87
+--- /dev/null
++++ b/src/lib/sessionWrites.js
+@@ -0,0 +1,56 @@
++// PostgreSQL jsonb can reorder object keys. Array order remains meaningful.
++function sameValue(a, b) {
++  if (a === b) return true;
++  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
++  if (Array.isArray(a) !== Array.isArray(b)) return false;
++  const keys = Object.keys(a);
++  return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b, k) && sameValue(a[k], b[k]));
++}
++
++const upgrade = 'Sharing requires database migration 016. Your local sheet is unchanged.';
++const conflict = 'Shared character changed. Review before using Push Now.';
++
++async function readShare(client, payload) {
++  if (!payload.source_char_id?.trim() || !payload.edition_id || !payload.schema_version || !payload.sheet)
++    throw new Error('Incomplete shared character metadata.');
++  const { data, error } = await client.from('characters')
++    .select('id,name,source_char_id,sheet,session_revision,edition_id,schema_version')
++    .eq('session_id', payload.session_id).eq('player_id', payload.player_id).maybeSingle();
++  if (error) {
++    if (['PGRST204', '42703'].includes(error.code)) throw new Error(upgrade);
++    throw error;
++  }
++  if (data && !data.session_revision) throw new Error(upgrade);
++  return data;
++}
++
++async function writeShare(client, payload, row) {
++  // An insert must lose a race with another first share. Updates must
++  // match the specific version reviewed, even when switching editions.
++  const table = client.from('characters');
++  const result = row
++    ? await table.update({ ...payload, expected_session_revision: row.session_revision })
++      .eq('id', row.id).eq('session_id', payload.session_id).eq('player_id', payload.player_id)
++      .eq('session_revision', row.session_revision).select('id')
++    : await table.insert(payload).select('id');
++  if (result.error?.code === '23505') throw new Error(conflict);
++  if (result.error) throw result.error;
++  if (result.data?.length !== 1) throw new Error(conflict);
++  return true;
++}
++
++export async function publishEdit(client, payload, previous, current) {
++  const row = await readShare(client, payload);
++  if (!current()) return false;
++  if (row && (row.source_char_id !== payload.source_char_id || row.edition_id !== payload.edition_id ||
++      row.schema_version !== payload.schema_version || !sameValue(row.sheet, previous.sheet))) {
++    throw new Error('Shared character differs. Review it before using Push Now.');
++  }
++  return writeShare(client, payload, row);
++}
++
++export async function publishConfirmed(client, payload, current, confirm) {
++  const row = await readShare(client, payload);
++  if (!current() || !confirm(row) || !current()) return false;
++  return writeShare(client, payload, row);
++}
+diff --git a/src/lib/sessionWrites.test.js b/src/lib/sessionWrites.test.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..60867335fabe240ed05b13d2eeef363c158bbb7d
+--- /dev/null
++++ b/src/lib/sessionWrites.test.js
+@@ -0,0 +1,79 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { publishEdit, publishConfirmed } from './sessionWrites.js';
++
++const previous = { sheet: { arete: [true], identity: { name: 'Before' } } };
++const payload = { source_char_id: 'mage1', player_id: 'player', session_id: 'game',
++  edition_id: 'mage-ascension-unconfirmed', schema_version: 1, sheet: { identity: { name: 'After' } } };
++const row = { ...payload, id: 'existing', session_revision: 'v1', sheet: { identity: { name: 'Before' }, arete: [true] } };
++
++function mock(data, count = 1) {
++  const writes = [], filters = {};
++  const client = {
++    from() { return this; }, select() { return this; },
++    eq(key, value) { filters[key] = value; return this; },
++    maybeSingle() { return { data }; },
++    update(ch) { writes.push(['update', ch]); return this; },
++    insert(ch) { writes.push(['insert', ch]); return this; },
++    data: Array(count).fill({ id: 'existing' }),
++  };
++  return { client, writes, filters };
++}
++
++test('a newly linked character is inserted without upserting a concurrent share', async () => {
++  const { client, writes } = mock(null);
++  await publishEdit(client, payload, previous, () => true);
++  assert.deepEqual(writes, [['insert', payload]]);
++});
++
++test('existing shared sheet must match the previous local sheet and database revision', async () => {
++  const { client, writes, filters } = mock(row);
++  await publishEdit(client, payload, previous, () => true);
++  assert.deepEqual(writes, [['update', { ...payload, expected_session_revision: 'v1' }]]);
++  assert.equal(filters.session_revision, 'v1');
++  assert.equal(filters.id, 'existing');
++  await assert.rejects(publishEdit(mock(row, 0).client, payload, previous, () => true), /changed/);
++});
++
++test('automatic session saves reject a stale source, changed content or changed edition', async () => {
++  for (const fields of [{ source_char_id: 'different' }, { sheet: { arete: [false] } },
++    { edition_id: 'other' }, { schema_version: 2 }]) {
++    const { client, writes } = mock({ ...row, ...fields });
++    await assert.rejects(publishEdit(client, payload, previous, () => true), /differs/);
++    assert.equal(writes.length, 0);
++  }
++});
++
++test('a superseded edit cancels its pending session write', async () => {
++  const { client, writes } = mock(row);
++  await publishEdit(client, payload, previous, () => false);
++  assert.deepEqual(writes, []);
++});
++
++test('manual switching reviews the current share and updates all metadata atomically', async () => {
++  const second = { ...row, edition_id: 'mage-ascension-2e', source_char_id: 'second' };
++  const { client, writes, filters } = mock(second);
++  assert.equal(await publishConfirmed(client, payload, () => true, observed => observed === second), true);
++  assert.deepEqual(writes, [['update', { ...payload, expected_session_revision: 'v1' }]]);
++  assert.equal(filters.session_revision, 'v1');
++  await assert.rejects(publishConfirmed(mock(second, 0).client, payload, () => true, () => true), /changed/);
++});
++
++test('a cancelled, relinked or signed-out manual share cannot write', async () => {
++  const { client, writes } = mock(row);
++  let active = true;
++  await publishConfirmed(client, payload, () => active, () => false);
++  await publishConfirmed(client, payload, () => active, () => { active = false; return true; });
++  await publishConfirmed(client, payload, () => active, () => assert.fail('stale prompt'));
++  assert.deepEqual(writes, []);
++});
++
++test('no metadata-free fallback on missing revision, incomplete data or old schema', async () => {
++  const { client, writes } = mock({ ...row, session_revision: null });
++  const share = data => publishConfirmed(client, data, () => true, () => true);
++  await assert.rejects(share(payload), /016/);
++  await assert.rejects(share({ ...payload, source_char_id: '' }), /metadata/);
++  client.maybeSingle = () => ({ error: { code: '42703' } });
++  await assert.rejects(share(payload), /016/);
++  assert.deepEqual(writes, []);
++});
+diff --git a/src/lib/supabase.js b/src/lib/supabase.js
+index 38e9d6fd30687d0105b6b5be098009d67928e88f..f13d966a563eb4b5c7708fdbebf929c931b975de 100644
+--- a/src/lib/supabase.js
++++ b/src/lib/supabase.js
+@@ -13,14 +13,33 @@ export const supabase = createClient(
+   { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } },
+ );
+ 
+-// Idempotently ensure a public.profiles row exists for the current user.
+-export async function ensureProfile(handle) {
+-  const { data: { user } } = await supabase.auth.getUser();
+-  if (!user) throw new Error('Not signed in');
+-  const fallback = user.email?.split('@')[0] || 'mage';
+-  const { error } = await supabase
+-    .from('profiles')
+-    .upsert({ id: user.id, handle: handle || fallback }, { onConflict: 'id' });
++
++// Account challenges must be isolated from the signed-in app and persisted
++// sessions. Use a new memory-only client for each attempt, including retries.
++export function challengeAuth() {
++  if (!url || !key) throw new Error('Cloud accounts are unavailable in this build.');
++  return createClient(url, key, {
++    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false,
++      storageKey: 'mage-email-challenge' },
++  }).auth;
++}
++
++export async function emailSettings() {
++  const response = await fetch(new URL('/auth/v1/settings', url), {
++    headers: { apikey: key }, cache: 'no-store', redirect: 'error',
++  });
++  if (!response.ok) throw new Error('Could not check email verification. Please try again.');
++  return response.json();
++}
++
++// Signing in after an email change or a reset must preserve an existing handle.
++export async function ensureProfile() {
++  const { data: { user }, error: authError } = await supabase.auth.getUser();
++  if (authError || !user) throw authError || new Error('Sign in again.');
++  const name = user.user_metadata?.handle;
++  const handle = (typeof name === 'string' && name.trim().slice(0, 60)) || 'Mage';
++  const { error } = await supabase.from('profiles')
++    .upsert({ id: user.id, handle }, { onConflict: 'id', ignoreDuplicates: true });
+   if (error) throw error;
+   return user;
+ }
+diff --git a/src/lib/vault.js b/src/lib/vault.js
+index ca0748ee5ab0f371f4e172dc6413f441d50bec9b..327830e0c4e4345ea637178b14bd9b4d18a3f3af 100644
+--- a/src/lib/vault.js
++++ b/src/lib/vault.js
+@@ -1,11 +1,10 @@
++import { canEditLegacy } from '../utils/canEditLegacy.js';
++import { accountKey, selectAccount, currentScope, checkScope } from '../utils/accountScope.js';
+ // Per-player character vault.
+ //
+-// When the user is signed in, every locally-saved character is mirrored
++// When the user is signed in, only characters in that account’s roster are mirrored
+ // into public.player_characters under their auth user id. On a fresh
+-// install or new device, signing in pulls the vault back down, merging
+-// row-by-row against any local state via last-write-wins on the
+-// client-side updatedAt timestamp. Realtime keeps two signed-in devices
+-// of the same account converged live.
++// install, sync compares server revisions, never device clocks.
+ //
+ // Deletion model: the cloud is a DURABLE BACKUP. Deleting a character on
+ // a device does NOT delete the cloud copy. Instead the id is recorded in
+@@ -15,7 +14,8 @@
+ // user delete a character locally and recover it from the cloud later.
+ 
+ import { supabase, isConfigured } from './supabase.js';
+-import { loadAll, saveAll, subscribe } from '../utils/storage.js';
++import { normalizeCharacterRecord, loadAll, readRosterForUpdate, saveAll, subscribe } from '../utils/storage.js';
++import { buildPlayerVaultRow, mapPlayerVaultRowToLocal } from './characterSyncPayloads.js';
+ 
+ const PUSH_DEBOUNCE_MS = 700;
+ 
+@@ -24,8 +24,10 @@ let pending          = new Map();        // char_id → ch (live upserts only)
+ let pushTimer        = null;
+ let realtimeCh       = null;
+ let userId           = null;
+-let started          = false;
++let startup;
+ let applyingRemote   = false;            // suppress push handler during merges
++let knownCloudIds = new Set();
++export const getKnownVaultIds = () => new Set(knownCloudIds);
+ let lastCloudLiveIds = new Set();        // best-effort view of live cloud ids
+ 
+ const status     = { current: 'offline', lastError: '', cloudCount: null, hiddenCount: 0 };
+@@ -96,68 +98,130 @@ function recomputeHidden() {
+ // (the vault card, the Characters screen) sees a fresh count.
+ export async function fetchCloudCount() {
+   if (!userId) { setCloudCount(null); return null; }
++  const owner = currentScope();
+   try {
+     const { count, error } = await supabase
+       .from('player_characters')
+       .select('char_id', { count: 'exact', head: true })
+       .eq('player_id', userId)
+       .is('deleted_at', null);
++    checkScope(owner);
+     if (error) throw error;
+     setCloudCount(count ?? 0);
+     return count ?? 0;
+   } catch (e) {
++    if (owner !== currentScope()) return null;
+     console.warn('[vault] count failed', e?.message || e);
+     setCloudCount(null);
+     return null;
+   }
+ }
+ 
+-// ── Row mappers ───────────────────────────────────────────────────────────
++// ── Push path ─────────────────────────────────────────────────────────────
+ 
+-function rowToLocal(row) {
+-  const ts = row.client_updated_at ? new Date(row.client_updated_at).getTime() : Date.now();
+-  return { id: row.char_id, sheet: row.sheet, createdAt: ts, updatedAt: ts };
++// Persist the exact acknowledged content separately from editable/exported
++// records. JSONB object keys can arrive in a different order on each read.
++const conflict = 'Vault conflict. Local copy kept. Export it before restoring the cloud copy.';
++const upgrade = 'Cloud backup requires database migration 015. Local copy kept.';
++const baseKey = id => accountKey('mage_vault_base') + ':' + id;
++const bases = new Map();
++const unresolved = new Map();
++function conflictMessage() {
++  return [...unresolved.values()].join(', ') + ': ' + conflict;
++}
++function forget(id) {
++  unresolved.delete(id);
++  bases.delete(id);
++  localStorage.removeItem(baseKey(id));
++}
++function baseline(id) {
++  if (!bases.has(id)) bases.set(id, JSON.parse(localStorage.getItem(baseKey(id)) || 'null'));
++  return bases.get(id);
++}
++function content(ch) {
++  const { sheet, editionId, schemaVersion } = normalizeCharacterRecord(ch, 'snapshot');
++  return JSON.stringify([sheet, editionId, schemaVersion], (_, value) =>
++    value && typeof value === 'object' && !Array.isArray(value)
++      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value);
++}
++function remember(id, revision, ch) {
++  const base = { revision, content: content(ch) };
++  localStorage.setItem(baseKey(id), JSON.stringify(base));
++  bases.set(id, base);
++  unresolved.delete(id);
+ }
+ 
+-function liveRow(uid, id, ch) {
+-  return {
+-    player_id:         uid,
+-    char_id:           id,
+-    name:              ch?.sheet?.identity?.name || 'Unnamed Mage',
+-    sheet:             ch?.sheet || {},
+-    client_updated_at: new Date(ch?.updatedAt || Date.now()).toISOString(),
+-    deleted_at:        null,
+-  };
++// Serialize pulls with writes so an old response cannot roll back a save.
++let writeTail = Promise.resolve();
++function serialize(task) {
++  const run = writeTail.then(task);
++  writeTail = run.catch(() => {});
++  return run;
+ }
+ 
+-// ── Push path ─────────────────────────────────────────────────────────────
++function queuePush(label) {
++  const uid = userId;
++  const owner = currentScope();
++  return serialize(() => pushBatch(uid, label, owner));
++}
+ 
+-async function pushBatch() {
+-  if (!userId || !pending.size) return;
+-  setStatus('pushing');
++async function pushBatch(uid, label, owner) {
++  const cancelled = { pushed: 0, cloudTotal: null, error: 'Account changed during backup' };
++  if (!uid || uid !== userId || owner !== currentScope()) return cancelled;
+   const batch = [...pending.entries()];
+-  pending.clear();
+-  try {
+-    for (const [id, ch] of batch) {
+-      if (ch == null) continue; // never tombstone — the cloud is a backup
+-      const { error } = await supabase
+-        .from('player_characters')
+-        .upsert(liveRow(userId, id, ch), { onConflict: 'player_id,char_id' });
++  let pushed = 0, failed = 0, firstError = '';
++  setStatus('pushing');
++  for (const [id, ch] of batch) {
++    if (uid !== userId || owner !== currentScope()) return cancelled;
++    // A newer edit, restore or delete can supersede a queued upload.
++    if (pending.get(id) !== ch) continue;
++    try {
++      // Read-only records remain available to local exports but must never
++      // become legacy uploads, including manual backups and reconnects.
++      if (!canEditLegacy(normalizeCharacterRecord(ch, id))) {
++        pending.delete(id);
++        continue;
++      }
++      const payload = buildPlayerVaultRow(uid, id, ch);
++      if (!payload) throw new Error('Invalid character sheet data');
++      const current = readRosterForUpdate()[id];
++      if (!current || content(current) !== content(ch)) throw new Error(conflict);
++      const { data, error } = await supabase.rpc('save_vault_character', {
++        p_row: payload, p_expected: baseline(id)?.revision ?? null,
++      });
++      checkScope(owner);
++      if (error?.code === 'PGRST202') throw new Error(upgrade);
++      if (error?.message === 'Vault conflict') {
++        unresolved.set(id, payload.name);
++        throw new Error(conflictMessage());
++      }
+       if (error) throw error;
++      if (!data) throw new Error(upgrade);
++      if (readRosterForUpdate()[id]) remember(id, data, ch);
++      if (pending.get(id) === ch) pending.delete(id);
++      knownCloudIds.add(id);
+       lastCloudLiveIds.add(id);
++      pushed++;
++    } catch (e) {
++      // Keep failed rows for the next save or explicit backup; never
++      // automatically retry a newer edition without its metadata.
++      failed++;
++      firstError ||= e?.message || String(e);
+     }
+-    setStatus('idle');
+-    fetchCloudCount();
+-  } catch (e) {
+-    const msg = e?.message || String(e);
+-    console.warn('[vault] push failed', msg);
+-    setStatus('error', `Push: ${msg}`);
+   }
++  if (uid !== userId || owner !== currentScope()) return cancelled;
++  const error = failed ? `${pushed} saved, ${failed} failed: ${firstError}` : unresolved.size ? conflictMessage() : null;
++  setStatus(error ? 'error' : pending.size ? 'pending' : 'idle', error ? `${label}: ${error}` : '');
++  const cloudTotal = await fetchCloudCount();
++  return { pushed, cloudTotal, error };
+ }
+ 
+ function scheduleFlush() {
++  setStatus('pending');
+   clearTimeout(pushTimer);
+-  pushTimer = setTimeout(pushBatch, PUSH_DEBOUNCE_MS);
++  pushTimer = setTimeout(() => {
++    if (pending.size) queuePush('Push');
++  }, PUSH_DEBOUNCE_MS);
+ }
+ 
+ function onLocalChange(allChars) {
+@@ -168,7 +232,7 @@ function onLocalChange(allChars) {
+   let graveyardChanged = false;
+ 
+   for (const [id, ch] of Object.entries(allChars)) {
+-    if (!prev[id] || prev[id].updatedAt !== ch.updatedAt) {
++    if (!prev[id] || JSON.stringify(prev[id]) !== JSON.stringify(ch)) {
+       pending.set(id, ch);
+     }
+     // A character that's present locally again (re-created, re-imported) is no
+@@ -182,6 +246,7 @@ function onLocalChange(allChars) {
+   for (const id of Object.keys(prev)) {
+     if (!(id in allChars)) {
+       pending.delete(id);
++      forget(id);
+       if (!graveyard.has(id)) { graveyard.add(id); graveyardChanged = true; }
+     }
+   }
+@@ -193,18 +258,10 @@ function onLocalChange(allChars) {
+ 
+ // ── Pull / merge ──────────────────────────────────────────────────────────
+ 
+-function mergeRowInto(next, row, { force = false } = {}) {
+-  // Tombstoned rows are legacy artifacts from the old propagate-deletes
+-  // behavior. The cloud is now a durable backup: never delete a local
+-  // character because of a cloud tombstone — just ignore them.
+-  if (row.deleted_at) return;
+-
+-  const localCh  = next[row.char_id];
+-  const remoteTs = row.client_updated_at ? new Date(row.client_updated_at).getTime() : 0;
+-  const localTs  = localCh?.updatedAt || 0;
+-  if (force || !localCh || remoteTs > localTs) {
+-    next[row.char_id] = { ...(localCh || {}), ...rowToLocal(row) };
+-  }
++export function pullVaultNow(options = {}) {
++  const owner = currentScope();
++  const original = options.force && JSON.stringify(loadAll());
++  return serialize(() => owner === currentScope() ? pull(options, original) : { error: 'Account changed' });
+ }
+ 
+ // Options:
+@@ -212,27 +269,36 @@ function mergeRowInto(next, row, { force = false } = {}) {
+ //                     (make local an exact mirror of the cloud).
+ //   ignoreGraveyard — explicit user restore: forget all local deletions so
+ //                     previously-deleted characters come back and stay.
+-export async function pullVaultNow({ force = false, ignoreGraveyard = false } = {}) {
++async function pull({ force = false, ignoreGraveyard = false }, original) {
+   if (!userId) return { added: 0, updated: 0, deleted: 0, total: 0, skipped: 0, error: 'Not signed in' };
++  const uid = userId;
++  const owner = currentScope();
+   setStatus('pulling');
+   try {
+     const { data, error } = await supabase
+       .from('player_characters')
+-      .select('char_id, name, sheet, client_updated_at, deleted_at')
++      .select('*')
+       .eq('player_id', userId);
+     if (error) throw error;
+ 
++    checkScope(owner);
++    if (!Array.isArray(data)) throw new Error('No vault data received');
++    if (data.some(row => row.player_id && row.player_id !== uid)) throw new Error('Unexpected vault owner.');
++    const before = readRosterForUpdate();
++    if (force && original !== JSON.stringify(before)) throw new Error(conflict);
+     let graveyard = loadGraveyard();
+-    if (force || ignoreGraveyard) { graveyard = new Set(); saveGraveyard(graveyard); }
++    if (force || ignoreGraveyard) graveyard = new Set();
+ 
+     // An explicit restore (force or ignoreGraveyard) also recovers rows that
+     // were soft-deleted by the old propagate-deletes behavior — their sheet
+     // data is still in the cloud. Background pulls keep ignoring tombstones.
+     const explicit = force || ignoreGraveyard;
+ 
+-    const before = loadAll();
+     const next   = { ...before };
+     const cloudLiveIds = new Set();
++    const accepted = new Map();
++    const conflicts = new Set();
++    const dirty = new Set();
+     const resurrect    = [];              // tombstoned ids being brought back
+     let added = 0, updated = 0, deleted = 0, totalLive = 0, skipped = 0;
+ 
+@@ -245,15 +311,23 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } =
+ 
+       if (!explicit && graveyard.has(row.char_id)) { skipped++; continue; }
+ 
+-      const hadLocal  = !!next[row.char_id];
+-      const localJson = hadLocal ? JSON.stringify(next[row.char_id]) : null;
+-      // Merge as live, dropping the deleted flag so resurrection works.
+-      mergeRowInto(next, isTomb ? { ...row, deleted_at: null } : row, { force });
+-      const hasLocal  = !!next[row.char_id];
+-
+-      if (isTomb && hasLocal) resurrect.push(row.char_id);
+-      if (!hadLocal && hasLocal) added++;
+-      else if (hadLocal && hasLocal && JSON.stringify(next[row.char_id]) !== localJson) updated++;
++      const id = row.char_id;
++      const local = before[id];
++      const remote = mapPlayerVaultRowToLocal(row, local);
++      if (!remote || !row.vault_revision) throw new Error(remote ? upgrade : 'Invalid cloud record');
++      const base = baseline(id);
++      if (!force && local && content(local) !== content(remote)) {
++        if (!base?.revision || base.content !== content(local)) {
++          if (base?.revision === row.vault_revision && !isTomb) dirty.add(id);
++          else conflicts.add(id);
++          continue;
++        }
++      }
++      if (!local) added++;
++      else if (content(local) !== content(remote)) updated++;
++      if (force || !local || content(local) !== content(remote)) next[id] = remote;
++      accepted.set(id, row.vault_revision);
++      if (isTomb) resurrect.push(id);
+     }
+ 
+     // Force restore: drop local-only entries so local mirrors the cloud.
+@@ -263,10 +337,20 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } =
+       }
+     }
+ 
+-    applyingRemote = true;
+-    try { saveAll(next); } finally { applyingRemote = false; }
++    if (added || updated || deleted || force) {
++      applyingRemote = true;
++      try { saveAll(next); } finally { applyingRemote = false; }
++    }
++    for (const [id, revision] of accepted) {
++      pending.delete(id);
++      remember(id, revision, next[id]);
++    }
++    for (const id of pending.keys()) if (!next[id] || conflicts.has(id)) pending.delete(id);
++    for (const id of Object.keys(before)) if (!next[id]) forget(id);
++    if (explicit) saveGraveyard(graveyard);
+     snapshot = next;
+     lastCloudLiveIds = cloudLiveIds;
++    knownCloudIds = new Set(data.map(row => row.char_id));
+ 
+     // Prune graveyard ids that no longer exist in the cloud (tidy up).
+     if (!explicit && graveyard.size) {
+@@ -282,23 +366,28 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } =
+       if (next[id]) pending.set(id, next[id]);
+     }
+ 
+-    // Auto-back-up any local-only characters not yet in the cloud (skip in
+-    // force mode, where local has been made to mirror the cloud).
++    // Only retry edits based on the current revision or first-time inserts.
+     if (!force) {
+       for (const [id, ch] of Object.entries(next)) {
+-        if (!cloudLiveIds.has(id)) pending.set(id, ch);
++        if (dirty.has(id) || (!knownCloudIds.has(id) && !baseline(id))) pending.set(id, ch);
+       }
+     }
+     if (pending.size) scheduleFlush();
+ 
+     setCloudCount(totalLive);
+     recomputeHidden();
+-    setStatus('idle');
++    for (const id of conflicts) unresolved.set(id, next[id].sheet?.identity?.name || id);
++    if (unresolved.size) {
++      const error = conflictMessage();
++      setStatus('error', error);
++      return { added, updated, deleted, total: totalLive, skipped: skipped + conflicts.size, error };
++    }
++    if (!pending.size) setStatus('idle');
+     return { added, updated, deleted, total: totalLive, skipped, error: null };
+   } catch (e) {
+     const msg = e?.message || String(e);
+     console.warn('[vault] pull failed', msg);
+-    setStatus('error', `Pull: ${msg}`);
++    if (owner === currentScope()) setStatus('error', `Pull: ${msg}`);
+     return { added: 0, updated: 0, deleted: 0, total: 0, skipped: 0, error: msg };
+   }
+ }
+@@ -310,35 +399,16 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } =
+ // returns that count so the caller can prove the persistence to the user.
+ export async function pushAllVault() {
+   if (!userId) return { pushed: 0, cloudTotal: null, error: 'Not signed in' };
+-  const chars = loadAll();
+-  const entries = Object.entries(chars);
+-  if (entries.length === 0) {
+-    const cloudTotal = await fetchCloudCount();
+-    setStatus('idle');
+-    return { pushed: 0, cloudTotal, error: null };
+-  }
+-  setStatus('pushing');
+-  let pushed = 0;
+   try {
+-    for (const [id, ch] of entries) {
+-      const { error } = await supabase
+-        .from('player_characters')
+-        .upsert(liveRow(userId, id, ch), { onConflict: 'player_id,char_id' });
+-      if (error) throw error;
+-      lastCloudLiveIds.add(id);
+-      pushed++;
+-    }
+-    snapshot = chars;
+-    pending.clear();
++    const chars = readRosterForUpdate();
+     clearTimeout(pushTimer);
+-    setStatus('idle');
+-    const cloudTotal = await fetchCloudCount();
+-    return { pushed, cloudTotal, error: null };
++    pending = new Map(Object.entries(chars));
++    snapshot = chars;
++    return await queuePush('Backup');
+   } catch (e) {
+     const msg = e?.message || String(e);
+-    console.warn('[vault] backup failed', msg);
+     setStatus('error', `Backup: ${msg}`);
+-    return { pushed, cloudTotal: null, error: msg };
++    return { pushed: 0, cloudTotal: null, error: msg };
+   }
+ }
+ 
+@@ -349,14 +419,16 @@ export async function pushAllVault() {
+ 
+ export async function listCloudCharacters() {
+   if (!userId) return { rows: [], error: 'Not signed in' };
++  const owner = currentScope();
+   try {
+     const { data, error } = await supabase
+       .from('player_characters')
+-      .select('char_id, name, sheet, client_updated_at, deleted_at')
++      .select('*')
+       .eq('player_id', userId)
+       .order('client_updated_at', { ascending: false });
++    checkScope(owner);
+     if (error) throw error;
+-    return { rows: data || [], error: null };
++    return { rows: (data || []).filter(row => !row.player_id || row.player_id === userId), error: null };
+   } catch (e) {
+     return { rows: [], error: e?.message || String(e) };
+   }
+@@ -364,27 +436,46 @@ export async function listCloudCharacters() {
+ 
+ // Pull a single character down to the device. Clears any graveyard entry and,
+ // if the cloud row was tombstoned, re-pushes it live to clear the tombstone.
+-export async function restoreOneFromCloud(charId) {
++export function restoreOneFromCloud(charId, expected) {
++  const owner = currentScope();
++  const original = JSON.stringify(loadAll()[charId]);
++  return serialize(() => owner === currentScope()
++    ? restore(charId, expected, original) : { error: 'Account changed' });
++}
++
++async function restore(charId, expected, original) {
+   if (!userId) return { error: 'Not signed in' };
++  const owner = currentScope();
+   try {
+     const { data, error } = await supabase
+       .from('player_characters')
+-      .select('char_id, name, sheet, client_updated_at, deleted_at')
++      .select('*')
+       .eq('player_id', userId)
+       .eq('char_id', charId)
+       .maybeSingle();
++    checkScope(owner);
+     if (error) throw error;
+-    if (!data) return { error: 'Not found in cloud' };
+-
+-    const next = { ...loadAll() };
+-    next[charId] = { ...(next[charId] || {}), ...rowToLocal({ ...data, deleted_at: null }) };
++    if (!data || (data.player_id && data.player_id !== userId)) return { error: 'Not found in cloud' };
++
++    const next = readRosterForUpdate();
++    if (!data.vault_revision) throw new Error(upgrade);
++    if ((expected && expected !== data.vault_revision) || JSON.stringify(next[charId]) !== original)
++      throw new Error(conflict);
++    const restored = mapPlayerVaultRowToLocal({ ...data, deleted_at: null }, next[charId]);
++    if (!restored) return { error: 'Cloud record contains invalid character sheet data' };
++    next[charId] = restored;
+     applyingRemote = true;
+     try { saveAll(next); } finally { applyingRemote = false; }
+     snapshot = next;
++    remember(charId, data.vault_revision, restored);
++    pending.delete(charId);
++    if (unresolved.size) setStatus('error', conflictMessage());
++    else if (!pending.size) setStatus('idle');
+ 
+     const g = loadGraveyard();
+     if (g.delete(charId)) saveGraveyard(g);
+ 
++    knownCloudIds.add(charId);
+     lastCloudLiveIds.add(charId);
+     if (data.deleted_at) { pending.set(charId, next[charId]); scheduleFlush(); }
+ 
+@@ -398,17 +489,32 @@ export async function restoreOneFromCloud(charId) {
+ }
+ 
+ // Hard-delete a row from the cloud vault. Explicit, destructive, owner-only.
+-export async function deleteFromCloud(charId) {
++export function deleteFromCloud(charId, expected) {
++  const owner = currentScope();
++  return serialize(() => owner === currentScope()
++    ? removeCloudRow(charId, expected) : { error: 'Account changed' });
++}
++
++async function removeCloudRow(charId, expected) {
+   if (!userId) return { error: 'Not signed in' };
++  const owner = currentScope();
+   try {
+-    const { error } = await supabase
+-      .from('player_characters')
+-      .delete()
+-      .eq('player_id', userId)
+-      .eq('char_id', charId);
++    if (!expected) throw new Error(upgrade);
++    const { data, error } = await supabase.rpc('delete_vault_character', {
++      p_owner: userId, p_char: charId, p_expected: expected,
++    });
++    checkScope(owner);
+     if (error) throw error;
++    if (data !== true) throw new Error(conflict);
++    // Suppress re-creation on sign-in. The next deliberate save on this
++    // device may only insert, never replace a remotely re-created row.
++    const local = readRosterForUpdate()[charId];
++    if (local) remember(charId, null, local);
++    else forget(charId);
++    knownCloudIds.delete(charId);
+     lastCloudLiveIds.delete(charId);
+-    pending.delete(charId);   // don't immediately re-upload it from a queued edit
++    pending.delete(charId);
++    if (!pending.size && !unresolved.size) setStatus('idle');
+     recomputeHidden();
+     fetchCloudCount();
+     return { error: null };
+@@ -417,32 +523,22 @@ export async function deleteFromCloud(charId) {
+   }
+ }
+ 
+-function applyRemoteRow(row) {
+-  if (!row) return;
+-  if (row.deleted_at) return;                 // ignore tombstones; cloud is a backup
+-  if (loadGraveyard().has(row.char_id)) return; // deleted here — don't resurrect
+-
+-  const next = { ...loadAll() };
+-  const before = JSON.stringify(next[row.char_id]);
+-  mergeRowInto(next, row);
+-  lastCloudLiveIds.add(row.char_id);
+-  if (JSON.stringify(next[row.char_id]) === before) return;
+-
+-  applyingRemote = true;
+-  try { saveAll(next); } finally { applyingRemote = false; }
+-  snapshot = next;
+-  fetchCloudCount();
+-}
+-
+ // ── Auth lifecycle ────────────────────────────────────────────────────────
+ 
+ function subscribeRealtime(uid) {
++  const owner = currentScope();
+   if (realtimeCh) { supabase.removeChannel(realtimeCh); realtimeCh = null; }
+   realtimeCh = supabase
+     .channel(`vault-${uid}`)
+     .on('postgres_changes',
+       { event: '*', schema: 'public', table: 'player_characters', filter: `player_id=eq.${uid}` },
+-      (payload) => applyRemoteRow(payload.new || payload.old))
++      (payload) => {
++        if (owner !== currentScope() || uid !== userId || payload.eventType === 'DELETE') return;
++        if (payload.new?.player_id && payload.new.player_id !== uid) return;
++        // Read the current row instead of trusting a delayed event payload.
++        if (!payload.new?.vault_revision || payload.new.vault_revision !== bases.get(payload.new.char_id)?.revision)
++          void pullVaultNow();
++      })
+     .subscribe();
+ }
+ 
+@@ -450,38 +546,58 @@ function unsubscribeRealtime() {
+   if (realtimeCh) { supabase.removeChannel(realtimeCh); realtimeCh = null; }
+ }
+ 
+-async function onSignedIn(uid) {
++// Invalidate work synchronously inside the Auth callback. Only network
++// work is deferred, so a sign-out cannot race a queued sign-in timer.
++function activate(uid, defer) {
++  if (uid === userId) {
++    if (!uid) setStatus('unauth');
++    return;
++  }
+   userId = uid;
+-  snapshot = loadAll();
+-  subscribeRealtime(uid);
+-  await pullVaultNow();
+-}
+-
+-function onSignedOut() {
+-  userId = null;
++  clearTimeout(pushTimer);
++  pending.clear();
++  bases.clear();
++  unresolved.clear();
++  writeTail = Promise.resolve();
+   unsubscribeRealtime();
++  knownCloudIds.clear();
++  lastCloudLiveIds = new Set();
++  selectAccount(uid);
++  snapshot = loadAll();
+   setCloudCount(null);
+   setHiddenCount(0);
+-  lastCloudLiveIds = new Set();
+-  pending.clear();
+-  clearTimeout(pushTimer);
+-  setStatus('unauth');
++  setStatus(uid ? 'pulling' : 'unauth');
++  if (!uid) return;
++  const owner = currentScope();
++  const connect = () => {
++    if (owner !== currentScope()) return;
++    subscribeRealtime(uid);
++    return pullVaultNow();
++  };
++  if (defer) setTimeout(connect, 0);
++  else return connect();
+ }
+ 
+-export async function startVaultAutoSync() {
+-  if (started) return;
++async function initialize() {
+   if (!isConfigured()) { setStatus('offline'); return; }
+-  started = true;
+-
+   subscribe(onLocalChange);
+-  snapshot = loadAll();
+-
+-  supabase.auth.onAuthStateChange((evt, session) => {
+-    if (evt === 'SIGNED_IN' && session?.user) onSignedIn(session.user.id);
+-    else if (evt === 'SIGNED_OUT')            onSignedOut();
++  let changed = false;
++  supabase.auth.onAuthStateChange((event, session) => {
++    if (event !== 'SIGNED_IN' && event !== 'SIGNED_OUT' && event !== 'INITIAL_SESSION') return;
++    changed = true;
++    activate(event === 'SIGNED_OUT' ? null : session?.user?.id || null, true);
+   });
++  // A cached Supabase session identifies the local partition offline.
++  // Server access is still subject to the authenticated session and RLS.
++  const auth = supabase.auth;
++  const { data, error } = auth.getSession ? await auth.getSession() : await auth.getUser();
++  if (changed) return;
++  if (error) throw error;
++  const uid = data?.session?.user?.id || data?.user?.id || null;
++  if (!uid) setStatus('unauth');
++  return activate(uid, !!auth.getSession);
++}
+ 
+-  const { data } = await supabase.auth.getUser();
+-  if (data?.user) await onSignedIn(data.user.id);
+-  else            setStatus('unauth');
++export function startVaultAutoSync() {
++  return startup ??= initialize();
+ }
+diff --git a/src/lib/vault.test.js b/src/lib/vault.test.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..6759a32fa89ec7fcc4616d9bed84c24d318bbd99
+--- /dev/null
++++ b/src/lib/vault.test.js
+@@ -0,0 +1,297 @@
++import { currentScope } from '../utils/accountScope.js';
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { registerHooks } from 'node:module';
++import { setImmediate as nextTurn } from 'node:timers/promises';
++import { saveAll, loadAll } from '../utils/storage.js';
++
++// Exercise the actual sign-in, save, realtime and restore handlers without a
++// live Supabase client. Give each test its own instance of the vault module.
++async function fixture(t) {
++  const store = new Map();
++  const prior = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
++  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
++    removeItem: key => store.delete(key), getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value),
++  } });
++  t.after(() => prior ? Object.defineProperty(globalThis, 'localStorage', prior) : delete globalThis.localStorage);
++  t.mock.timers.enable({ apis: ['setTimeout'] });
++  const writes = [];
++  let rows = [], auth, realtime;
++  const table = {
++    select() { return this; }, eq() { return this; },
++    get data() { return rows.filter(r => !r.player_id || r.player_id === currentScope().uid); },
++    is() { return { count: rows.length }; },
++    maybeSingle() { return { data: rows[0] }; },
++    save(row) {
++      if (row.edition_id === 'mage-ascension-m20') return { error: { code: 'PGRST204', message: 'missing edition_id' } };
++      writes.push(row);
++      return { error: null };
++    },
++  };
++  const mockUrl = 'data:text/javascript,export const supabase = {}; export const isConfigured = () => true;';
++  const { supabase } = await import(mockUrl);
++  Object.assign(supabase, {
++    auth: { getUser: () => ({ data: { user: { id: 'player' } } }), onAuthStateChange: f => { auth = f; } },
++    rpc(name, args) {
++      if (name === 'delete_vault_character') {
++        if (args.p_expected !== rows[0]?.vault_revision) return { error: { message: 'Vault conflict' } };
++        rows = [];
++        return { data: true };
++      }
++      assert.equal(name, 'save_vault_character');
++      const row = args.p_row;
++      const current = rows.find(r => r.char_id === row.char_id && (!r.player_id || row.player_id === r.player_id));
++      if (args.p_expected !== (current?.vault_revision ?? null)) return { error: { message: 'Vault conflict' } };
++      const { error } = table.save(row);
++      if (error) return { error };
++      const data = 'saved-' + writes.length;
++      rows = [...rows.filter(r => r !== current), { ...row, vault_revision: data }];
++      return { data };
++    },
++    from: () => table, removeChannel() {},
++    channel: () => ({ on(_event, _filter, f) { realtime = f; return this; }, subscribe() { return this; } }),
++  });
++  const hooks = registerHooks({ resolve(specifier, context, next) {
++    if (specifier === './supabase.js') return { url: mockUrl, shortCircuit: true };
++    return next(specifier, context);
++  } });
++  const vault = await import('./vault.js?' + encodeURIComponent(t.name)).finally(() => hooks.deregister());
++  await vault.startVaultAutoSync();
++  t.after(() => auth('SIGNED_OUT'));
++  return {
++    vault, writes, table, store, auth,
++    channel: () => realtime,
++    setCloud(row) { rows = [{ vault_revision: 'r1', ...row }]; },
++    emit(row) { realtime({ new: row }); },
++    async flush() { t.mock.timers.tick(1000); await nextTurn(); },
++  };
++}
++
++const record = (name, updatedAt = 10) => ({ sheet: { identity: { name } }, createdAt: 1, updatedAt });
++const mixedRoster = () => ({
++  modern: { ...record('M20'), editionId: 'mage-ascension-m20', schemaVersion: 1 },
++  older: record('Legacy'),
++});
++
++test('automatic and manual backups leave foreign sheets untouched', async t => {
++  const { vault, writes, flush } = await fixture(t);
++  const roster = { ...mixedRoster(),
++    second: { ...record('Second'), editionId: 'mage-ascension-2e', schemaVersion: 1 },
++    future: { ...record('Future'), schemaVersion: 9 },
++    untagged: { ...record('Untagged'), sheet: { arete: 4 } } };
++  saveAll(roster);
++  await flush();
++  assert.deepEqual(writes.map(row => row.char_id), ['older']);
++  const result = await vault.pushAllVault();
++  assert.equal(result.pushed, 1);
++  assert.equal(result.error, null);
++  assert.deepEqual(writes.map(row => row.char_id), ['older','older']);
++  assert.deepEqual(loadAll(),roster);
++});
++
++test('manual backup does not discard an edit saved while it was uploading', async t => {
++  const { vault, table, writes, flush } = await fixture(t);
++  saveAll({ id: record('Before') });
++  const originalSave = table.save;
++  table.save = row => {
++    table.save = originalSave;
++    saveAll({ id: record('After', 20) });
++    return originalSave(row);
++  };
++  await vault.pushAllVault();
++  await flush();
++  assert.deepEqual(writes.map(row => row.name), ['Before', 'After']);
++});
++
++test('only a confirmed restore supersedes a divergent queued draft', async t => {
++  const { vault, writes, setCloud, emit, flush } = await fixture(t);
++  const row = { char_id: 'id', sheet: record('Restored').sheet, client_updated_at: new Date(100).toISOString() };
++  setCloud(row);
++  for (const [expected, action] of [['Restored', () => vault.pullVaultNow()], ['Changed', () => emit(row)]]) {
++    saveAll({ id: record('Pending') });
++    await action();
++    await flush();
++    assert.equal(loadAll().id.sheet.identity.name, 'Pending');
++    assert.equal(writes.length, 0);
++    assert.equal((await vault.restoreOneFromCloud('id')).error, null);
++    assert.equal(loadAll().id.sheet.identity.name, expected);
++    setCloud({ ...row, vault_revision: 'r2', sheet: record('Changed').sheet });
++
++    assert.equal(writes.length, 0);
++  }
++});
++
++test('backup and restore report unreadable storage without replacing the roster', async t => {
++  const { vault, setCloud, emit } = await fixture(t);
++  const remote = { char_id: 'id', sheet: record('Cloud').sheet };
++  setCloud(remote);
++  localStorage.setItem('mage_chars:user:player', '{bad');
++  assert.ok((await vault.pullVaultNow()).error);
++  assert.ok((await vault.restoreOneFromCloud('id')).error);
++  assert.ok((await vault.pushAllVault()).error);
++  emit(remote);
++  await nextTurn();
++  assert.match(vault.getVaultLastError(), /Pull/);
++  assert.equal(localStorage.getItem('mage_chars:user:player'), '{bad');
++});
++
++test('pull requeues a newer offline edit even if the cloud has the same character ID', async t => {
++  const { vault, table, setCloud, flush, writes } = await fixture(t);
++  table.save = row => { writes.push(row); return { error: null }; };
++  setCloud({ char_id: 'id', sheet: record('Cloud').sheet, client_updated_at: new Date(10).toISOString() });
++  await vault.pullVaultNow();
++  localStorage.setItem('mage_chars:user:player', JSON.stringify({ id: record('Offline', 50) }));
++  await vault.pullVaultNow();
++  assert.equal(vault.getVaultStatus(), 'pending');
++  await flush();
++  assert.equal(writes.length, 1);
++  assert.equal(writes[0].sheet.identity.name, 'Offline');
++  assert.equal(vault.getVaultStatus(), 'idle');
++});
++
++test('unassigned device characters stay separate across login, logout and re-login', async t => {
++  const {auth, store, writes, flush, vault} = await fixture(t);
++  const device = { same: record('Device') };
++  store.set('mage_chars', JSON.stringify(device));
++  saveAll({same:record('First')});
++  auth('SIGNED_OUT');
++  assert.deepEqual(loadAll(), device);
++  auth('SIGNED_IN',{user:{id:'second'}});
++  assert.deepEqual(loadAll(), {});
++  await flush();
++  await vault.pushAllVault();
++  assert.deepEqual(writes, []);
++  saveAll({same:record('Second')});
++  await flush();
++  assert.deepEqual(writes.map(w=>[w.player_id,w.name]), [['second','Second']]);
++  auth('SIGNED_IN',{user:{id:'player'}});
++  await flush();
++  assert.equal(loadAll().same.sheet.identity.name,'First');
++  await flush();
++  assert.deepEqual(writes.map(w=>[w.player_id,w.name]), [['second','Second'],['player','First']]);
++  assert.deepEqual(JSON.parse(store.get('mage_chars')),device);
++});
++
++test('late restore, realtime and queued manual backup cannot cross an account switch', async t => {
++  const {auth,table,vault,writes,channel,flush}=await fixture(t);
++  const delayed=channel();
++  let finish;
++  table.maybeSingle=()=>new Promise(resolve=>{finish=resolve;});
++  const restore=vault.restoreOneFromCloud('same');
++  await nextTurn();
++  saveAll({same:record('Private')});
++  const upload=vault.pushAllVault();
++  auth('SIGNED_IN',{user:{id:'other'}});
++  const old={player_id:'player',char_id:'same',sheet:record('Old').sheet};
++  finish({data:old});
++  delayed({new:old});
++  assert.match((await restore).error,/account changed/i);
++  assert.equal((await upload).pushed,0);
++  await flush();
++  assert.deepEqual(loadAll(),{});
++  assert.deepEqual(writes,[]);
++  assert.equal(vault.getKnownVaultIds().size,0);
++});
++
++test('rapid switches ignore delayed connects and an earlier session of the same owner', async t=>{
++  const {auth,channel,flush,vault,writes}=await fixture(t);
++  const first=channel();
++  auth('SIGNED_OUT');
++  auth('SIGNED_IN',{user:{id:'cancelled'}});
++  auth('SIGNED_OUT');
++  await flush();
++  assert.equal(vault.getVaultStatus(),'unauth');
++  auth('SIGNED_IN',{user:{id:'player'}});
++  await flush();
++  first({new:{player_id:'player',char_id:'old',sheet:record('Stale').sheet}});
++  assert.deepEqual(loadAll(),{});
++  assert.deepEqual(writes,[]);
++});
++
++const cloud = (name, revision, time = 10) => ({
++  char_id: 'id', sheet: record(name).sheet, vault_revision: revision,
++  client_updated_at: new Date(time).toISOString(),
++});
++
++test('two devices editing the same revision keep both drafts through backup, restart and restore', async t => {
++  const { vault, writes, setCloud, auth, flush } = await fixture(t);
++  setCloud(cloud('Base', 'r1'));
++  await vault.pullVaultNow();
++  saveAll({ id: record('Local', 9999) });
++  setCloud(cloud('Remote', 'r2', 1));
++  assert.match((await vault.pushAllVault()).error, /Vault conflict/);
++  auth('SIGNED_OUT');
++  auth('SIGNED_IN', { user: { id: 'player' } });
++  await flush();
++  await flush();
++  assert.match(vault.getVaultLastError(), /Vault conflict/);
++  assert.match((await vault.pullVaultNow({ ignoreGraveyard: true })).error, /Vault conflict/);
++  assert.ok((await vault.deleteFromCloud('id', 'r1')).error);
++  assert.ok((await vault.restoreOneFromCloud('id', 'r1')).error);
++  assert.equal(loadAll().id.sheet.identity.name, 'Local');
++  assert.equal(writes.length, 0);
++  assert.equal((await vault.restoreOneFromCloud('id', 'r2')).error, null);
++  assert.equal(loadAll().id.sheet.identity.name, 'Remote');
++  saveAll({ id: record('After', 1) });
++  await flush();
++  assert.deepEqual(writes.map(w => w.name), ['After']);
++});
++
++test('a clean device accepts a changed revision even with a slow clock', async t => {
++  const { vault, writes, setCloud, emit, flush } = await fixture(t);
++  setCloud(cloud('A', 'r1', 100));
++  await vault.pullVaultNow();
++  setCloud(cloud('B', 'r2', 1));
++  emit(cloud('Delayed event', 'r0', 500));
++  await flush();
++  assert.equal(loadAll().id.sheet.identity.name, 'B');
++  assert.equal(writes.length, 0);
++});
++
++test('missing migration never falls back to a blind upsert', async t => {
++  const { vault, setCloud, writes, table } = await fixture(t);
++  setCloud(cloud('Old server', null));
++  assert.match((await vault.pullVaultNow()).error, /015/);
++  saveAll({ local: record('Keep') });
++  table.save = () => ({ error: { code: 'PGRST202' } });
++  assert.match((await vault.pushAllVault()).error, /015/);
++  assert.equal(loadAll().local.sheet.identity.name, 'Keep');
++  assert.equal(writes.length, 0);
++});
++
++test('an edit made while restore loads is never discarded', async t => {
++  const { vault, table } = await fixture(t);
++  saveAll({ id: record('Before') });
++  let finish;
++  table.maybeSingle = () => new Promise(resolve => { finish = resolve; });
++  const restore = vault.restoreOneFromCloud('id', 'r1');
++  await nextTurn();
++  saveAll({ id: record('During restore') });
++  finish({ data: cloud('Remote', 'r1') });
++  assert.match((await restore).error, /Vault conflict/);
++  assert.equal(loadAll().id.sheet.identity.name, 'During restore');
++});
++
++test('explicit cloud removal stays deleted on pull and permits a fresh backup', async t => {
++  const { vault, writes, setCloud, flush } = await fixture(t);
++  setCloud(cloud('Cloud', 'r1'));
++  await vault.pullVaultNow();
++  assert.equal((await vault.deleteFromCloud('id', 'r1')).error, null);
++  await vault.pullVaultNow();
++  await flush();
++  assert.equal(writes.length, 0);
++  assert.equal((await vault.pushAllVault()).pushed, 1);
++  assert.equal(writes[0].name, 'Cloud');
++});
++
++test('delayed autosave cannot overwrite a second device and clean rows still save', async t => {
++  const { vault, writes, setCloud, flush } = await fixture(t);
++  setCloud(cloud('Base', 'r1'));
++  await vault.pullVaultNow();
++  saveAll({ id: record('Local'), other: record('Unrelated') });
++  setCloud(cloud('Remote', 'r2'));
++  await flush();
++  assert.match(vault.getVaultLastError(), /Vault conflict/);
++  assert.deepEqual(writes.map(w => w.name), ['Unrelated']);
++  assert.equal(loadAll().id.sheet.identity.name, 'Local');
++});
+diff --git a/src/screens/BattlemapScreen.jsx b/src/screens/BattlemapScreen.jsx
+index bf9abd39db2759e8f599621c51fdb635e1498d67..0bb393c6c51cae3e36c695c5dbbb56ddb95fe594 100644
+--- a/src/screens/BattlemapScreen.jsx
++++ b/src/screens/BattlemapScreen.jsx
+@@ -1,3 +1,4 @@
++import { accountKey } from '../utils/accountScope.js';
+ import { useEffect, useMemo, useRef, useState } from 'react';
+ import { useTheme } from '../context/ThemeContext.jsx';
+ import { isConfigured, supabase } from '../lib/supabase.js';
+@@ -31,7 +32,7 @@ export default function BattlemapScreen() {
+   const G = useTheme();
+   const [user,      setUser]      = useState(null);
+   const [sessions,  setSessions]  = useState([]);
+-  const [sessionId, setSessionId] = useState(localStorage.getItem(LAST_SESSION_KEY) || '');
++  const [sessionId, setSessionId] = useState(localStorage.getItem(accountKey(LAST_SESSION_KEY)) || '');
+ 
+   useEffect(() => { (async () => setUser(await getUser().catch(() => null)))(); }, []);
+   useEffect(() => {
+@@ -42,7 +43,7 @@ export default function BattlemapScreen() {
+     if (!sessions.length) return;
+     if (!sessions.find((s) => s.id === sessionId)) setSessionId(sessions[0].id);
+   }, [sessions]);
+-  useEffect(() => { if (sessionId) localStorage.setItem(LAST_SESSION_KEY, sessionId); }, [sessionId]);
++  useEffect(() => { if (sessionId) localStorage.setItem(accountKey(LAST_SESSION_KEY), sessionId); }, [sessionId]);
+ 
+   if (!isConfigured()) return <Gate G={G} msg={<>Cloud sync isn't configured in this build, so the shared battlemap is unavailable. The DM Sync section in Settings explains how to enable it.</>} />;
+   if (!user)            return <Gate G={G} msg={<>Sign in from <strong style={{ color: G.gold }}>Settings → DM Sync</strong> to read and edit the shared battlemap.</>} />;
+@@ -295,14 +296,21 @@ function BattlemapInner({ sessionId, me, isDM }) {
+       const w = wrap.clientWidth;
+       const aspect = (map.height || 768) / (map.width || 1024);
+       const h = Math.max(180, Math.round(w * aspect));
++      if (!w || (canvas.width === w && canvas.height === h && canvas.style.width)) return;
+       canvas.width = w; canvas.height = h;
+       canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+       redraw();
+     };
+     fit();
+-    const ro = new ResizeObserver(fit);
++    // The canvas changes the wrapper height. Run outside the observer
++    // delivery cycle and only resize the backing store when dimensions change.
++    let frame;
++    const ro = new ResizeObserver(() => {
++      cancelAnimationFrame(frame);
++      frame = requestAnimationFrame(fit);
++    });
+     if (wrapperRef.current) ro.observe(wrapperRef.current);
+-    return () => ro.disconnect();
++    return () => { ro.disconnect(); cancelAnimationFrame(frame); };
+   }, [map?.width, map?.height]);
+ 
+   useEffect(() => { redraw(); }, [strokes, map?.background_url]);
+diff --git a/src/screens/CharacterCreator.jsx b/src/screens/CharacterCreator.jsx
+index d15b7ff65e2e930a02b59cba1256e577d73f0412..5eef464ec6074c8867d5f406c8144e0a90e2aaf1 100644
+--- a/src/screens/CharacterCreator.jsx
++++ b/src/screens/CharacterCreator.jsx
+@@ -2,7 +2,7 @@ import { useState } from 'react';
+ import { useTheme } from '../context/ThemeContext.jsx';
+ import { Dots } from '../components/SharedUI.jsx';
+ import { mergeSheet } from '../data/defaultSheet.js';
+-import { loadAll, saveAll, newId } from '../utils/storage.js';
++import { readRosterForUpdate, saveAll, newId } from '../utils/storage.js';
+ 
+ // ─── Constants ────────────────────────────────────────────────────────────────
+ 
+@@ -979,9 +979,9 @@ function Step6({ wiz, onDone, onCancel }) {
+ 
+   const handleCreate = () => {
+     const sheet = wizardToSheet(wiz);
+-    const all = loadAll();
++    const all = readRosterForUpdate();
+     const id = newId();
+-    all[id] = sheet;
++    all[id] = { id, sheet, createdAt: Date.now(), updatedAt: Date.now() };
+     saveAll(all);
+     onDone(id);
+   };
+diff --git a/src/screens/CharacterList.jsx b/src/screens/CharacterList.jsx
+index c46613b5d98e25b18ae156920d83419ab775a7e9..0b8ff259f6c9d19fc4698b3b0cd4f905ff5908e7 100644
+--- a/src/screens/CharacterList.jsx
++++ b/src/screens/CharacterList.jsx
+@@ -1,20 +1,26 @@
++import { currentScope, checkScope } from '../utils/accountScope.js';
++import { restoreRecords as mergeBackup } from '../utils/restore.js';
++import { canEditLegacy } from '../utils/canEditLegacy.js';
+ import { useEffect, useState, useRef } from 'react';
+ import { useTheme } from '../context/ThemeContext.jsx';
+ import { Toast } from '../components/SharedUI.jsx';
+ import CloudVaultModal from '../components/CloudVaultModal.jsx';
+-import { loadAll, saveAll, newId, exportCharsToJson, subscribe } from '../utils/storage.js';
++import { loadAll, readRosterForUpdate, saveAll, newId, parseCharacterBackup, normalizeCharacterRecord, exportCharsToJson, subscribe } from '../utils/storage.js';
+ import { exportCharAsPDF } from '../utils/pdfExport.js';
+ import { exportAllAsPDFZip, importFromPDF, importFromPDFZip } from '../utils/backup.js';
+-import { pushAllVault, subscribeVaultStatus } from '../lib/vault.js';
+-import { getUser } from '../lib/dmSync.js';
++import { getKnownVaultIds, pushAllVault, subscribeVaultStatus } from '../lib/vault.js';
++import { getUser, subscribeSyncIssue } from '../lib/dmSync.js';
+ 
+ export default function CharacterList({ onOpen, onStartCreate }) {
+   const G = useTheme();
+   const card = { background: G.card, border: `1px solid ${G.border}`, borderRadius: 3, padding: '12px 14px', marginBottom: 12 };
+   const btnS = (extra = {}) => ({ fontFamily: 'Cinzel,serif', fontSize: 11, letterSpacing: '.15em', border: `1px solid ${G.gold}`, borderRadius: 3, background: 'transparent', color: G.gold, padding: '9px 18px', cursor: 'pointer', ...extra });
++  const [syncIssue, setSyncIssue] = useState('');
++  useEffect(() => subscribeSyncIssue(setSyncIssue), []);
+   const [chars,       setChars]       = useState(loadAll);
+   const [toast,       setToast]       = useState('');
+   const [busy,        setBusy]        = useState(false);
++  const [vaultError, setVaultError] = useState('');
+   const [vaultStatus, setVaultStatus] = useState('offline');
+   const [signedIn,    setSignedIn]    = useState(false);
+   const [showCloud,   setShowCloud]   = useState(false);
+@@ -22,11 +28,12 @@ export default function CharacterList({ onOpen, onStartCreate }) {
+ 
+   useEffect(() => subscribe((next) => setChars(next)), []);
+ 
+-  useEffect(() => subscribeVaultStatus((s) => {
++  useEffect(() => subscribeVaultStatus((s, error) => {
++    setVaultError(error);
+     // When the auto-pull on sign-in finishes, surface a toast so the user
+     // knows the cloud round-trip happened (or failed visibly).
+     if (lastStatusRef.current === 'pulling' && s === 'idle') {
+-      toast2('Cloud sync up to date ✓', 2500);
++      toast2('Cloud check complete ✓', 2500);
+     } else if (lastStatusRef.current === 'pulling' && s === 'error') {
+       toast2('Cloud pull failed — open Settings → DM Sync for details', 5000);
+     }
+@@ -43,13 +50,18 @@ export default function CharacterList({ onOpen, onStartCreate }) {
+ 
+   const handleNew = () => {
+     const id = newId();
+-    const updated = { ...loadAll(), [id]: { id, createdAt: Date.now(), updatedAt: Date.now(), sheet: null } };
++    const updated = { ...readRosterForUpdate(), [id]: { id, createdAt: Date.now(), updatedAt: Date.now(), sheet: {} } };
+     saveAll(updated);
+     setChars(updated);
+     onOpen(id);
+   };
+ 
+   const handleImport = async () => {
++    const owner = currentScope();
++    const restoreRecords = records => {
++      checkScope(owner);
++      return mergeBackup(records, undefined, getKnownVaultIds());
++    };
+     if (busy) return;
+     setBusy(true);
+     try {
+@@ -71,29 +83,18 @@ export default function CharacterList({ onOpen, onStartCreate }) {
+       if (name.endsWith('.pdf')) {
+         const ch      = await importFromPDF(file);
+         const id      = ch.id || newId();
+-        const updated = { ...loadAll(), [id]: { ...ch, id, updatedAt: Date.now() } };
+-        saveAll(updated);
+-        setChars(updated);
++        if (!restoreRecords([normalizeCharacterRecord(ch, id)])) return;
+         toast2(`Restored "${ch.sheet?.identity?.name || 'Unnamed Mage'}" from PDF ✓`);
+ 
+       } else if (name.endsWith('.zip')) {
+         const { chars, skipped } = await importFromPDFZip(file);
+-        const all = loadAll();
+-        for (const ch of chars) {
+-          const id = ch.id || newId();
+-          all[id]  = { ...ch, id, updatedAt: Date.now() };
+-        }
+-        saveAll(all);
+-        setChars(loadAll());
++        if (!restoreRecords(chars.map(ch => normalizeCharacterRecord(ch, ch.id || newId())))) return;
+         const skipNote = skipped.length ? ` (${skipped.length} skipped)` : '';
+         toast2(`Restored ${chars.length} character${chars.length !== 1 ? 's' : ''} from ZIP${skipNote} ✓`, 4000);
+ 
+       } else {
+         const data    = JSON.parse(await file.text());
+-        const id      = data.id || newId();
+-        const updated = { ...loadAll(), [id]: { ...data, id, updatedAt: Date.now() } };
+-        saveAll(updated);
+-        setChars(updated);
++        if (!restoreRecords(Object.values(parseCharacterBackup(data)))) return;
+         toast2('Character imported ✓');
+       }
+     } catch (e) {
+@@ -128,7 +129,12 @@ export default function CharacterList({ onOpen, onStartCreate }) {
+ 
+   const handleDelete = (id, name) => {
+     if (!window.confirm(`Delete "${name || 'Unnamed Mage'}"?`)) return;
+-    const updated = { ...loadAll() };
++    const updated = { ...readRosterForUpdate() };
++    if (!canEditLegacy(normalizeCharacterRecord(updated[id], id)) ||
++        JSON.stringify(updated[id]) !== JSON.stringify(chars[id])) {
++      toast2('The character changed. Refresh before deleting.');
++      return;
++    }
+     delete updated[id];
+     saveAll(updated);
+     setChars(updated);
+@@ -154,7 +160,7 @@ export default function CharacterList({ onOpen, onStartCreate }) {
+       if (r.error) {
+         toast2(`Backup failed: ${r.error}`, 6000);
+       } else if (r.pushed === 0) {
+-        toast2('No characters to back up', 2500);
++        toast2('No editable legacy characters to back up', 2500);
+       } else if (r.cloudTotal != null && r.cloudTotal < r.pushed) {
+         // Push reported success but the verifying re-count saw fewer rows
+         // than we just pushed — RLS silently dropping inserts, or a stale
+@@ -179,7 +185,7 @@ export default function CharacterList({ onOpen, onStartCreate }) {
+     }
+   };
+ 
+-  const sorted = Object.values(chars).sort((a, b) => b.updatedAt - a.updatedAt);
++  const sorted = Object.entries(chars).map(([id, ch]) => normalizeCharacterRecord(ch, id)).filter(Boolean).sort((a, b) => b.updatedAt - a.updatedAt);
+ 
+   return (
+     <div style={{ minHeight: '100%', background: G.bg, backgroundImage: 'radial-gradient(ellipse at 20% 10%,#1a1208 0%,transparent 55%)', overflowY: 'auto' }}>
+@@ -211,7 +217,7 @@ export default function CharacterList({ onOpen, onStartCreate }) {
+       <div style={{ display: 'flex', gap: 10, padding: '0 16px 12px', flexWrap: 'wrap' }}>
+         <button style={btnS({ fontSize: 10, color: G.goldDim, borderColor: `${G.gold}55` })} onClick={handleNew}>+ Blank Sheet</button>
+         <button style={btnS({ fontSize: 10, color: G.goldDim, borderColor: `${G.gold}55` })} onClick={handleImport} disabled={busy}>{busy ? 'Importing…' : '↑ Import / Restore'}</button>
+-        <button style={btnS({ fontSize: 10, color: G.goldDim, borderColor: `${G.gold}55` })} onClick={handleExportAll}>↓ Export .mage</button>
++        <button style={btnS({ fontSize: 10, color: G.goldDim, borderColor: `${G.gold}55` })} onClick={handleExportAll}>↓ Export JSON backup</button>
+         <button style={btnS({ fontSize: 10, color: G.teal, borderColor: `${G.teal}55` })} onClick={handleBackupZip} disabled={busy}>{busy ? 'Building…' : '↓ Backup PDF ZIP'}</button>
+         {signedIn && (
+           <button
+@@ -240,6 +246,8 @@ export default function CharacterList({ onOpen, onStartCreate }) {
+       </div>
+ 
+       <div style={{ padding: '0 16px 100px', maxWidth: 620, margin: '0 auto' }}>
++        {vaultError && <p role="alert" style={{ color: G.red }}>{vaultError}</p>}
++        {syncIssue && <p role="alert" style={{ color: G.red }}>{syncIssue}</p>}
+         {sorted.length === 0 && (
+           <div style={{ textAlign: 'center', color: G.goldDim, fontSize: 15, fontStyle: 'italic', marginTop: 40 }}>
+             No characters yet. Create your first mage above.
+@@ -249,6 +257,19 @@ export default function CharacterList({ onOpen, onStartCreate }) {
+           const s    = ch.sheet;
+           const name = s?.identity?.name || 'Unnamed Mage';
+           const trad = s?.identity?.tradition || '—';
++          if (!canEditLegacy(ch)) return (
++            <div key={ch.id} style={card}>
++              <strong>{typeof name === 'string' ? name : 'Shared character'}</strong>
++              <p style={{ color: G.textDim, fontSize: 14 }}>
++                Read-only · {ch.editionId} · schema {ch.schemaVersion}. Use the edition-aware player to edit or share.
++                JSON backups include this character. Cloud backup here only saves editable legacy sheets.
++              </p>
++              <details>
++                <summary style={{ cursor: 'pointer', color: G.gold }}>View saved data</summary>
++                <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{JSON.stringify(ch.sheet, null, 2)}</pre>
++              </details>
++            </div>
++          );
+           const arete = (s?.arete || []).filter(Boolean).length;
+           const ts = new Date(ch.updatedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+           return (
+diff --git a/src/screens/CharacterSheet.jsx b/src/screens/CharacterSheet.jsx
+index 1c2bdc5bb6c8ffbdd0b169b5f3980cd1d26502fa..7b114a60f6a7a748106183db73c8e3316a172dc6 100644
+--- a/src/screens/CharacterSheet.jsx
++++ b/src/screens/CharacterSheet.jsx
+@@ -1,7 +1,9 @@
++import { canEditLegacy } from '../utils/canEditLegacy.js';
+ import { useState, useEffect, useRef, useCallback } from 'react';
+ import { useTheme } from '../context/ThemeContext.jsx';
+ import { Track, DamageTrack, Dots, Divider, Field, SkillRow, FreeRow, Lines, TArea, SphereBlock, Toast } from '../components/SharedUI.jsx';
+-import { loadAll, saveAll } from '../utils/storage.js';
++import { loadAll, normalizeCharacterRecord } from '../utils/storage.js';
++import { saveCharacterEdits } from '../utils/rosterEdits.js';
+ import { mergeSheet } from '../data/defaultSheet.js';
+ import { exportToPDF } from '../utils/pdfExport.js';
+ 
+@@ -14,60 +16,62 @@ export default function CharacterSheet({ charId, onBack }) {
+   const [tab,         setTab]         = useState(0);
+   const [saveSt,      setSaveSt]      = useState('');
+   const [toast,       setToast]       = useState('');
+-  const [showConfirm, setShowConfirm] = useState(false);
+-  const charRef      = useRef(null);
+-  const saveTimer    = useRef(null);
+-  const isDirty      = useRef(false);
+-  const isFirstLoad  = useRef(true);
++  const [saveError, setSaveError] = useState('');
++  const [blocked, setBlocked] = useState(false);
++  const source = useRef(null);
++  const savedSheet = useRef(null);
++  const saveTimer = useRef(null);
++  const statusTimer = useRef(null);
+ 
+   useEffect(() => {
+-    const ch = loadAll()[charId] || null;
+-    charRef.current = ch;
+-    setSheet(mergeSheet(ch?.sheet ?? null));
++    source.current = loadAll()?.[charId];
++    const record = normalizeCharacterRecord(source.current, charId);
++    if (!canEditLegacy(record)) { setBlocked(true); return; }
++    savedSheet.current = mergeSheet(record.sheet);
++    setSheet(savedSheet.current);
++    return () => clearTimeout(statusTimer.current);
+   }, [charId]);
+ 
+-  useEffect(() => {
+-    if (!sheet || !charRef.current) return;
+-    if (isFirstLoad.current) { isFirstLoad.current = false; return; }
+-    isDirty.current = true;
+-    setSaveSt('saving');
++  const flushToStorage = useCallback(() => {
+     clearTimeout(saveTimer.current);
+-    saveTimer.current = setTimeout(() => {
+-      const all     = loadAll();
+-      const updated = { ...charRef.current, sheet, updatedAt: Date.now() };
+-      all[charId]   = updated;
+-      charRef.current = updated;
+-      saveAll(all);
++    // Merely viewing a sheet must not change its timestamp or trigger sync.
++    if (!sheet || sheet === savedSheet.current) return true;
++    clearTimeout(statusTimer.current);
++    try {
++      source.current = saveCharacterEdits(charId, source.current, sheet);
++      savedSheet.current = sheet;
++      setSaveError('');
+       setSaveSt('saved');
+-      setTimeout(() => setSaveSt(''), 1800);
+-    }, 500);
++      statusTimer.current = setTimeout(() => setSaveSt(''), 1800);
++      return true;
++    } catch (error) {
++      setSaveSt('');
++      setSaveError('Edits not saved. ' + error.message);
++      return false;
++    }
++  }, [sheet, charId]);
++
++  useEffect(() => {
++    if (!sheet || sheet === savedSheet.current) return;
++    clearTimeout(statusTimer.current);
++    setSaveSt('saving');
++    saveTimer.current = setTimeout(flushToStorage, 500);
+     return () => clearTimeout(saveTimer.current);
+-  }, [sheet]);
++  }, [sheet, flushToStorage]);
+ 
+   const toast2 = (msg) => { setToast(msg); setTimeout(() => setToast(''), 2500); };
+ 
+-  const flushToStorage = useCallback(() => {
+-    if (!sheet || !charRef.current) return;
+-    clearTimeout(saveTimer.current);
+-    const all     = loadAll();
+-    const updated = { ...charRef.current, sheet, updatedAt: Date.now() };
+-    all[charId]   = updated;
+-    charRef.current = updated;
+-    saveAll(all);
+-  }, [sheet, charId]);
+-
+   const handleBack = useCallback(() => {
+-    flushToStorage();
+-    onBack();
++    if (flushToStorage()) onBack();
+   }, [flushToStorage, onBack]);
+ 
+   const handleExportPDF = useCallback(async () => {
+-    flushToStorage();
+-    const ch = loadAll()[charId];
++    // Export the visible draft even if a conflict or storage failure blocked autosave.
++    const ch = normalizeCharacterRecord(source.current, charId);
+     if (!ch) return;
+     try {
+       toast2('Generating PDF…');
+-      const res = await exportToPDF(ch);
++      const res = await exportToPDF({ ...ch, sheet });
+       if (res?.method === 'native-pdf')        toast2('Saved to Documents ✓');
+       else if (res?.method === 'print-dialog') toast2('Use “Save as PDF” in print dialog');
+       else                                     toast2('PDF exported ✓');
+@@ -75,7 +79,7 @@ export default function CharacterSheet({ charId, onBack }) {
+       console.error('PDF export failed:', e);
+       toast2('PDF export failed: ' + (e?.message || 'unknown error'));
+     }
+-  }, [charId, flushToStorage]);
++  }, [charId, sheet]);
+ 
+   const upd      = useCallback((f, v)    => setSheet((p) => ({ ...p, [f]: v })), []);
+   const updN     = useCallback((s, k, v) => setSheet((p) => ({ ...p, [s]: { ...p[s], [k]: v } })), []);
+@@ -84,6 +88,7 @@ export default function CharacterSheet({ charId, onBack }) {
+   const updSph   = useCallback((i, ns) => setSheet((p) => ({ ...p, spheres: p.spheres.map((s, j) => j === i ? ns : s) })), []);
+   const updWep   = useCallback((i, k, v) => setSheet((p) => ({ ...p, weapons: p.weapons.map((w, j) => j === i ? { ...w, [k]: v } : w) })), []);
+ 
++  if (blocked) return <div style={card}>Read-only character. <button onClick={onBack}>Back</button></div>;
+   if (!sheet) {
+     return (
+       <div style={{ minHeight: '100%', background: G.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: G.goldDim, fontFamily: 'Cinzel,serif', fontSize: 12, letterSpacing: '.2em' }}>
+@@ -106,6 +111,15 @@ export default function CharacterSheet({ charId, onBack }) {
+         </span>
+         <button onClick={handleExportPDF} style={btnS({ color: G.gold, borderColor: `${G.gold}66`, flexShrink: 0 })}>↓ PDF</button>
+       </div>
++      {saveError && (
++        <div role="alert" style={{ padding: '6px 10px', color: G.text }}>
++          {saveError} Use ↓ PDF to keep this draft.{' '}
++          <button style={btnS()} onClick={flushToStorage}>Retry save</button>{' '}
++          <button style={btnS()} onClick={() => {
++            if (window.confirm('Discard your unsaved edits and return to the roster?')) onBack();
++          }}>Discard edits</button>
++        </div>
++      )}
+       <div style={{ display: 'flex', borderTop: `1px solid ${G.goldFaint}` }}>
+         {['SHEET I', 'SHEET II', 'SHEET III'].map((t, i) => (
+           <button key={i} onClick={() => setTab(i)}
+diff --git a/src/screens/DMSyncSection.jsx b/src/screens/DMSyncSection.jsx
+index ece893c664d03943f879f5584d5372a2735893f9..f58a6e1e326ca894f15802cfa52165184bda3b01 100644
+--- a/src/screens/DMSyncSection.jsx
++++ b/src/screens/DMSyncSection.jsx
+@@ -1,13 +1,15 @@
++import { canEditLegacy } from '../utils/canEditLegacy.js';
++import AccountForm, { RecoveryAddress } from '../components/AccountForm.jsx';
+ import { useEffect, useState } from 'react';
+ import { useTheme } from '../context/ThemeContext.jsx';
+ import { isConfigured } from '../lib/supabase.js';
+ import {
+-  getUser, signIn, signUp, signOut,
++  getUser, signOut,
+   listMySessions, joinSession, leaveSession,
+-  getLinks, setLink, clearLink, pushBoundCharacter,
++  getLinks, setLink, clearLink, pushBoundCharacter, subscribeSyncIssue,
+ } from '../lib/dmSync.js';
+ import { pullVaultNow, subscribeVaultStatus } from '../lib/vault.js';
+-import { loadAll } from '../utils/storage.js';
++import { loadAll, normalizeCharacterRecord } from '../utils/storage.js';
+ 
+ function Hint({ children }) {
+   const G = useTheme();
+@@ -43,11 +45,9 @@ export default function DMSyncSection() {
+   const configured = isConfigured();
+   const [user,      setUser]      = useState(null);
+   const [busy,      setBusy]      = useState(false);
+-  const [mode,      setMode]      = useState('signin'); // signin | signup
+-  const [email,     setEmail]     = useState('');
+-  const [password,  setPassword]  = useState('');
+-  const [handle,    setHandle]    = useState('');
+   const [err,       setErr]       = useState('');
++  const [syncIssue, setSyncIssue] = useState('');
++  useEffect(() => subscribeSyncIssue(setSyncIssue), []);
+   const [sessions,  setSessions]  = useState([]);
+   const [links,     setLinks]     = useState(getLinks());
+   const [invite,    setInvite]    = useState('');
+@@ -81,12 +81,6 @@ export default function DMSyncSection() {
+     finally   { setBusy(false); }
+   };
+ 
+-  const submitAuth = () => tryAsync(async () => {
+-    if (mode === 'signup') await signUp(email, password, handle);
+-    else                   await signIn(email, password);
+-    await refreshUser();
+-  });
+-
+   const handleSignOut = () => tryAsync(async () => {
+     await signOut();
+     setUser(null);
+@@ -121,46 +115,18 @@ export default function DMSyncSection() {
+         <Hint>
+           Sign in to push your character sheet to a Storyteller's dashboard. You'll then
+           enter an invite code your DM has shared and pick which local character syncs
+-          to that chronicle.
++          to that chronicle. Signed-out characters stay on this device. Export a backup before signing in
++          and import it into your account to copy them.
+         </Hint>
+-        <div style={{ display: 'flex', gap: 8, margin: '12px 0' }}>
+-          {['signin','signup'].map((m) => {
+-            const active = mode === m;
+-            return (
+-              <button key={m} onClick={() => setMode(m)} style={{
+-                flex: 1, fontFamily: 'Cinzel,serif', fontSize: 10, letterSpacing: '.1em',
+-                padding: '9px 4px', borderRadius: 2, cursor: 'pointer',
+-                border: `1px solid ${active ? G.gold : G.border}`,
+-                background: active ? G.goldFaint : 'transparent',
+-                color: active ? G.gold : G.muted,
+-              }}>
+-                {m === 'signin' ? 'Sign In' : 'Create Account'}
+-              </button>
+-            );
+-          })}
+-        </div>
+-        <Field label="Email">
+-          <input style={inputS} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+-        </Field>
+-        <Field label="Password">
+-          <input style={inputS} type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+-            autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} />
+-        </Field>
+-        {mode === 'signup' && (
+-          <Field label="Display Handle (optional)">
+-            <input style={inputS} type="text" value={handle} onChange={(e) => setHandle(e.target.value)} />
+-          </Field>
+-        )}
+-        {err && <div style={{ color: G.red, fontSize: 12, marginBottom: 8 }}>{err}</div>}
+-        <button onClick={submitAuth} disabled={busy || !email || !password} style={btnS(G.gold, { opacity: busy ? 0.5 : 1 })}>
+-          {busy ? '…' : (mode === 'signin' ? 'SIGN IN' : 'CREATE ACCOUNT')}
+-        </button>
++        <AccountForm onSignedIn={refreshUser} />
+       </Section>
+     );
+   }
+ 
+   // ── Signed in: sessions list + join + bindings ─────────────────────────
+-  const myChars = Object.values(loadAll());
++  const myChars = Object.entries(loadAll())
++    .map(([id, record]) => normalizeCharacterRecord(record, id))
++    .filter(canEditLegacy);
+   return (
+     <Section title="DM Sync">
+       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+@@ -172,7 +138,11 @@ export default function DMSyncSection() {
+         }}>Sign out</button>
+       </div>
+ 
++      <Hint>Each account has its own roster and session links. For older device-only characters,
++        sign out, export them, then sign back in and import the backup. Check your chronicle links before sharing.</Hint>
++      <RecoveryAddress user={user} />
+       <VaultStatusCard />
++      {syncIssue && <p role="alert" style={{ color: G.red }}>{syncIssue}</p>}
+ 
+       <Field label="Join a chronicle (invite code)">
+         <div style={{ display: 'flex', gap: 8 }}>
+@@ -197,7 +167,7 @@ export default function DMSyncSection() {
+         <div style={{ marginTop: 12 }}>
+           {sessions.map((s) => {
+             const isDm   = s.dm_id === user.id;
+-            const linked = links[s.id] || '';
++            const linked = myChars.some(c => c.id === links[s.id]) ? links[s.id] : '';
+             return (
+               <div key={s.id} style={{
+                 background: G.card, border: `1px solid ${G.border}`,
+@@ -244,7 +214,7 @@ export default function DMSyncSection() {
+       )}
+ 
+       <Hint>
+-        Once a character is bound, every edit auto-pushes to the DM after a short delay.
++        Edits to the linked character sync after a short delay. When changing characters, use Push Now to confirm the switch.
+         Unbind by selecting "None".
+       </Hint>
+     </Section>
+@@ -278,6 +248,7 @@ function VaultStatusCard() {
+ 
+   const label =
+     status === 'pulling' ? 'Pulling from cloud…' :
++    status === 'pending' ? 'Local changes waiting for backup…' :
+     status === 'pushing' ? 'Pushing changes…' :
+     status === 'error'   ? (isMissingTable
+                               ? 'Vault table missing — apply migration 005_player_vault.sql'
+diff --git a/src/screens/StoryScreen.jsx b/src/screens/StoryScreen.jsx
+index 70d966a96391f3987eaca7b3389fd8abfca05435..93066fced3ee6b36b6e59a5f4810979f70b5400f 100644
+--- a/src/screens/StoryScreen.jsx
++++ b/src/screens/StoryScreen.jsx
+@@ -1,3 +1,4 @@
++import { accountKey, currentScope } from '../utils/accountScope.js';
+ import { useEffect, useRef, useState } from 'react';
+ import { useTheme } from '../context/ThemeContext.jsx';
+ import { isConfigured } from '../lib/supabase.js';
+@@ -20,7 +21,7 @@ export default function StoryScreen() {
+   const G = useTheme();
+   const [user,      setUser]      = useState(null);
+   const [sessions,  setSessions]  = useState([]);
+-  const [sessionId, setSessionId] = useState(localStorage.getItem(LAST_SESSION_KEY) || '');
++  const [sessionId, setSessionId] = useState(localStorage.getItem(accountKey(LAST_SESSION_KEY)) || '');
+   const [pages,     setPages]     = useState([]);
+   const [activeId,  setActiveId]  = useState(null);
+   const [status,    setStatus]    = useState('idle'); // idle | loading | saving | error
+@@ -75,6 +76,7 @@ export default function StoryScreen() {
+ 
+   // ── Save plumbing ────────────────────────────────────────────────────
+   const doSave = async (job) => {
++    if (job.owner !== currentScope()) return;
+     try {
+       setStatus('saving');
+       await updateStoryPageContent(job.pageId, job.content);
+@@ -98,7 +100,7 @@ export default function StoryScreen() {
+   };
+ 
+   const scheduleSave = (pageId, content) => {
+-    pendingRef.current = { pageId, content };
++    pendingRef.current = { pageId, content, owner: currentScope() };
+     dirtyRef.current = true;
+     lastEditRef.current = Date.now();
+     clearTimeout(saveTimerRef.current);
+@@ -112,7 +114,7 @@ export default function StoryScreen() {
+   // ── Load + subscribe per session ─────────────────────────────────────
+   useEffect(() => {
+     if (!sessionId) { setPages([]); setActiveId(null); return; }
+-    localStorage.setItem(LAST_SESSION_KEY, sessionId);
++    localStorage.setItem(accountKey(LAST_SESSION_KEY), sessionId);
+ 
+     let cancelled = false;
+     setStatus('loading'); setErr(''); pendingRef.current = null; dirtyRef.current = false;
+diff --git a/src/utils/accountScope.js b/src/utils/accountScope.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..639fdf8be43f1de0b91bd52f21fd031bd3196edd
+--- /dev/null
++++ b/src/utils/accountScope.js
+@@ -0,0 +1,20 @@
++// Unassigned device data stays under the original keys. Signing in never
++// claims that data. An owner can explicitly export and import a backup.
++let scope = { uid: null, revision: 0 };
++const listeners = new Set();
++export const currentScope = () => scope;
++export function subscribeScope(listener) {
++  listeners.add(listener);
++  return () => listeners.delete(listener);
++}
++export function selectAccount(uid) {
++  if (uid === scope.uid) return;
++  scope = { uid, revision: scope.revision + 1 };
++  for (const notify of listeners) notify();
++}
++export function accountKey(key, owner = scope) {
++  return owner.uid ? key + ':user:' + owner.uid : key;
++}
++export function checkScope(owner) {
++  if (owner !== scope) throw new Error('Account changed. Reopen this action in the correct account.');
++}
+diff --git a/src/utils/accountScope.test.js b/src/utils/accountScope.test.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..d5de11f3d7f14708e58c9ddaafedcee58dcb27f1
+--- /dev/null
++++ b/src/utils/accountScope.test.js
+@@ -0,0 +1,53 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { registerHooks } from 'node:module';
++import { currentScope, selectAccount, checkScope } from './accountScope.js';
++import { getStoredKey, storeKey } from './aiProvider.js';
++import { getCloudConfig, setCloudConfig } from './autoBackup.js';
++import { loadAll, saveAll } from './storage.js';
++
++test('same character ID, DM links and provider settings stay with the owner', async t => {
++  const data = new Map([['mage_session_links', '{"story":"device"}']]);
++  const prior = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
++  Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:{
++    getItem:k=>data.get(k)??null, setItem:(k,v)=>data.set(k,v),
++  }});
++  t.after(()=>{
++    selectAccount(null);
++    if (prior) Object.defineProperty(globalThis,'localStorage',prior);
++    else delete globalThis.localStorage;
++  });
++  const mock = 'data:text/javascript,export const supabase={}; export const isConfigured=()=>true;';
++  const hooks = registerHooks({resolve(specifier,context,next){
++    if (specifier==='./supabase.js') return {url:mock,shortCircuit:true};
++    return next(specifier,context);
++  }});
++  const dm = await import('../lib/dmSync.js').finally(()=>hooks.deregister());
++  assert.equal(dm.getLink('story'),'device');
++  selectAccount('first');
++  assert.deepEqual(dm.getLinks(),{});
++  dm.setLink('story','one');
++  saveAll({one:{sheet:{identity:{name:'First mage'}}}});
++  storeKey('claude','first-test-key');
++  setCloudConfig({enabled:true,provider:'webdav',username:'first'});
++  const owner = currentScope();
++  selectAccount('first');
++  checkScope(owner);
++  selectAccount('second');
++  assert.deepEqual(dm.getLinks(),{});
++  assert.deepEqual(loadAll(),{});
++  assert.equal(getStoredKey('claude'),'');
++  assert.equal(getCloudConfig().enabled,false);
++  assert.equal(getCloudConfig().username,'');
++  dm.setLink('story','two');
++  saveAll({one:{sheet:{identity:{name:'Second mage'}}}});
++  selectAccount('first');
++  assert.throws(()=>checkScope(owner),/Account changed/);
++  assert.equal(dm.getLink('story'),'one');
++  assert.equal(loadAll().one.sheet.identity.name,'First mage');
++  assert.equal(getStoredKey('claude'),'first-test-key');
++  assert.equal(getCloudConfig().username,'first');
++  selectAccount(null);
++  assert.equal(dm.getLink('story'),'device');
++  assert.deepEqual(loadAll(),{});
++});
+diff --git a/src/utils/aiProvider.js b/src/utils/aiProvider.js
+index 8b7835ce5e978bc3772282e59a06bc8a64fa4973..83e5bf18ff7cbec38365cc731a12c76ba74e96b4 100644
+--- a/src/utils/aiProvider.js
++++ b/src/utils/aiProvider.js
+@@ -1,3 +1,4 @@
++import { accountKey } from './accountScope.js';
+ // Shared AI provider abstraction for Oracle & Cassandra screens.
+ 
+ export const PROVIDERS = [
+@@ -40,14 +41,14 @@ export function getStoredProvider() {
+ export function getStoredKey(provider) {
+   // Migrate legacy single key to per-provider key on first read
+   if (provider === 'claude') {
+-    const legacy = localStorage.getItem('mage_api_key');
+-    const keyed  = localStorage.getItem('mage_api_key_claude');
++    const legacy = localStorage.getItem(accountKey('mage_api_key'));
++    const keyed  = localStorage.getItem(accountKey('mage_api_key_claude'));
+     if (!keyed && legacy) {
+-      localStorage.setItem('mage_api_key_claude', legacy);
++      localStorage.setItem(accountKey('mage_api_key_claude'), legacy);
+       return legacy;
+     }
+   }
+-  return localStorage.getItem(`mage_api_key_${provider}`) || '';
++  return localStorage.getItem(accountKey(`mage_api_key_${provider}`)) || '';
+ }
+ 
+ export function storeProvider(provider) {
+@@ -55,7 +56,7 @@ export function storeProvider(provider) {
+ }
+ 
+ export function storeKey(provider, key) {
+-  localStorage.setItem(`mage_api_key_${provider}`, key);
++  localStorage.setItem(accountKey(`mage_api_key_${provider}`), key);
+ }
+ 
+ // ── API call normalised to return raw text ─────────────────────────────────
+diff --git a/src/utils/autoBackup.js b/src/utils/autoBackup.js
+index 533302f86c649c8554b5c25104770847fc493348..5599038b9880c3ed03303276c06d2d3b17ce4f49 100644
+--- a/src/utils/autoBackup.js
++++ b/src/utils/autoBackup.js
+@@ -1,6 +1,6 @@
+-import { zip } from 'fflate';
+-import { loadAll } from './storage.js';
+-import { buildPDFBytes } from './pdfExport.js';
++import { accountKey, currentScope, checkScope } from './accountScope.js';
++import { buildPDFZipBytes } from './backup.js';
++import { readRosterForUpdate } from './storage.js';
+ import { uploadToCloud } from './cloudBackup.js';
+ 
+ // ── Config ─────────────────────────────────────────────────────────────────
+@@ -18,14 +18,14 @@ const LS = {
+ 
+ export function getCloudConfig() {
+   return {
+-    enabled:  localStorage.getItem(LS.enabled)  === 'true',
+-    provider: localStorage.getItem(LS.provider) || '',
+-    token:    localStorage.getItem(LS.token)    || '',
+-    url:      localStorage.getItem(LS.url)      || '',
+-    username: localStorage.getItem(LS.username) || '',
+-    password: localStorage.getItem(LS.password) || '',
+-    lastOk:   localStorage.getItem(LS.lastOk)   || '',
+-    lastErr:  localStorage.getItem(LS.lastErr)  || '',
++    enabled:  localStorage.getItem(accountKey(LS.enabled))  === 'true',
++    provider: localStorage.getItem(accountKey(LS.provider)) || '',
++    token:    localStorage.getItem(accountKey(LS.token))    || '',
++    url:      localStorage.getItem(accountKey(LS.url))      || '',
++    username: localStorage.getItem(accountKey(LS.username)) || '',
++    password: localStorage.getItem(accountKey(LS.password)) || '',
++    lastOk:   localStorage.getItem(accountKey(LS.lastOk))   || '',
++    lastErr:  localStorage.getItem(accountKey(LS.lastErr))  || '',
+   };
+ }
+ 
+@@ -35,43 +35,27 @@ export function setCloudConfig(partial) {
+     url: LS.url, username: LS.username, password: LS.password,
+   };
+   for (const [k, lsKey] of Object.entries(map)) {
+-    if (k in partial) localStorage.setItem(lsKey, String(partial[k]));
++    if (k in partial) localStorage.setItem(accountKey(lsKey), String(partial[k]));
+   }
+ }
+ 
+ // ── Backup runner ──────────────────────────────────────────────────────────
+ 
+-function safeName(ch) {
+-  return (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_\- ]/gi, '_');
+-}
+-
+ // Runs a cloud backup immediately. Throws on failure.
+ export async function runCloudBackup() {
++  const owner = currentScope();
+   const cfg = getCloudConfig();
+   if (!cfg.enabled || !cfg.provider) throw new Error('Cloud backup not configured.');
+ 
+-  const chars = Object.values(loadAll());
+-  if (!chars.length) throw new Error('No characters to back up.');
+-
+-  // Build a ZIP of all character PDFs
+-  const files = {};
+-  const seen  = {};
+-  for (const ch of chars) {
+-    const base  = safeName(ch);
+-    const n     = seen[base] = (seen[base] || 0) + 1;
+-    files[n > 1 ? `${base}_${n}.pdf` : `${base}.pdf`] = buildPDFBytes(ch);
+-  }
+-
+-  const zipBytes = await new Promise((res, rej) => {
+-    zip(files, { level: 6 }, (err, data) => (err ? rej(err) : res(data)));
+-  });
++  const zipBytes = await buildPDFZipBytes(readRosterForUpdate());
+ 
+   // Auto-backups always overwrite a fixed filename so the cloud folder stays clean
++  checkScope(owner);
+   await uploadToCloud(cfg.provider, cfg, zipBytes, 'mage_autobackup.zip');
+ 
+   const ts = new Date().toISOString();
+-  localStorage.setItem(LS.lastOk,  ts);
+-  localStorage.setItem(LS.lastErr, '');
++  localStorage.setItem(accountKey(LS.lastOk, owner),  ts);
++  localStorage.setItem(accountKey(LS.lastErr, owner), '');
+   return ts;
+ }
+ 
+@@ -85,8 +69,9 @@ export function startAutoBackupScheduler() {
+   const tick = async () => {
+     if (document.visibilityState !== 'visible') return;
+     if (!getCloudConfig().enabled) return;
++    const owner = currentScope();
+     try { await runCloudBackup(); }
+-    catch (e) { localStorage.setItem(LS.lastErr, e.message); }
++    catch (e) { localStorage.setItem(accountKey(LS.lastErr, owner), e.message); }
+   };
+ 
+   _intervalId = setInterval(tick, 15 * 60 * 1000);
+diff --git a/src/utils/backup.js b/src/utils/backup.js
+index d9928e0888035487deec9d6e3735efe4bd8b246c..80f86a7edb84f2dcfac1a0f47f3d3adf030c57ff 100644
+--- a/src/utils/backup.js
++++ b/src/utils/backup.js
+@@ -1,5 +1,7 @@
+ import { zip, unzip } from 'fflate';
+ import { buildPDFBytes } from './pdfExport.js';
++import { normalizeCharacterRecord } from './storage.js';
++
+ 
+ function safeName(ch) {
+   return (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_\- ]/gi, '_');
+@@ -7,24 +9,38 @@ function safeName(ch) {
+ 
+ // ── Export ─────────────────────────────────────────────────────────────────
+ 
+-// Builds a ZIP containing one PDF per character and triggers a browser download.
+-export async function exportAllAsPDFZip(chars) {
+-  const entries = Object.values(chars);
+-  if (!entries.length) throw new Error('No characters to export.');
++// Manual and automatic backups must allocate filenames from the whole archive.
++// An existing name such as "Ada_2" can also be the suffix of a duplicate "Ada".
++export async function buildPDFZipBytes(chars) {
++  const entries = Object.entries(chars)
++    .map(([id, record]) => normalizeCharacterRecord(record, id))
++    .filter((record) => record?.sheet);
++  if (!entries.length) throw new Error('No valid characters to export.');
+ 
+   const files = {};
+-  const usedNames = {};
++  const used = new Set();
++  const nextSuffix = new Map();
+   for (const ch of entries) {
+-    const base  = safeName(ch);
+-    const count = usedNames[base] = (usedNames[base] || 0) + 1;
+-    const key   = count > 1 ? `${base}_${count}.pdf` : `${base}.pdf`;
+-    files[key]  = buildPDFBytes(ch);
++    const base = safeName(ch);
++    const key = base.toLowerCase();
++    let n = nextSuffix.get(key) ?? 1;
++    let filename;
++    do {
++      filename = (n === 1 ? base : base + '_' + n) + '.pdf';
++      n += 1;
++    } while (used.has(filename.toLowerCase()));
++    used.add(filename.toLowerCase());
++    nextSuffix.set(key, n);
++    files[filename] = buildPDFBytes(ch);
+   }
+ 
+-  const zipBytes = await new Promise((resolve, reject) => {
++  return new Promise((resolve, reject) => {
+     zip(files, { level: 6 }, (err, data) => (err ? reject(err) : resolve(data)));
+   });
++}
+ 
++export async function exportAllAsPDFZip(chars) {
++  const zipBytes = await buildPDFZipBytes(chars);
+   const ts       = new Date().toISOString().slice(0, 10);
+   const filename = `mage_backup_${ts}.zip`;
+   const blob     = new Blob([zipBytes], { type: 'application/zip' });
+diff --git a/src/utils/backupLocation.js b/src/utils/backupLocation.js
+index e9172324755c4696fe65e56cf88b9316d34c78a4..a97e9f23ecfcd4477bb87c34741d4c303f95e722 100644
+--- a/src/utils/backupLocation.js
++++ b/src/utils/backupLocation.js
+@@ -1,3 +1,4 @@
++import { accountKey, currentScope, checkScope } from './accountScope.js';
+ // ── Native (Capacitor) directory options ────────────────────────────────────
+ 
+ export const NATIVE_DIRS = [
+@@ -14,11 +15,11 @@ export const NATIVE_DIRS = [
+ ];
+ 
+ export function getNativeDir() {
+-  return localStorage.getItem('mage_backup_native_dir') || 'Documents';
++  return localStorage.getItem(accountKey('mage_backup_native_dir')) || 'Documents';
+ }
+ 
+ export function setNativeDir(id) {
+-  localStorage.setItem('mage_backup_native_dir', id);
++  localStorage.setItem(accountKey('mage_backup_native_dir'), id);
+ }
+ 
+ // ── Web: File System Access API ─────────────────────────────────────────────
+@@ -67,15 +68,15 @@ async function idbDel(key) {
+ const HANDLE_KEY = 'backup_dir_handle';
+ 
+ export async function getStoredDirHandle() {
+-  try { return await idbGet(HANDLE_KEY); } catch { return null; }
++  try { return await idbGet(accountKey(HANDLE_KEY)); } catch { return null; }
+ }
+ 
+ export async function storeDirHandle(handle) {
+-  await idbPut(HANDLE_KEY, handle);
++  await idbPut(accountKey(HANDLE_KEY), handle);
+ }
+ 
+ export async function clearDirHandle() {
+-  await idbDel(HANDLE_KEY);
++  await idbDel(accountKey(HANDLE_KEY));
+ }
+ 
+ // Returns the stored handle if read/write permission is still granted, else null.
+@@ -91,7 +92,9 @@ export async function getPermittedHandle() {
+ 
+ // Opens the OS folder picker and persists the chosen directory.
+ export async function pickBackupFolder() {
++  const owner = currentScope();
+   const h = await window.showDirectoryPicker({ mode: 'readwrite', startIn: 'downloads' });
++  checkScope(owner);
+   await storeDirHandle(h);
+   return h;
+ }
+diff --git a/src/utils/canEditLegacy.js b/src/utils/canEditLegacy.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..3cc52d6ff68fc43ec4dd50f5f8ebd0bd55109f33
+--- /dev/null
++++ b/src/utils/canEditLegacy.js
+@@ -0,0 +1,15 @@
++import { UNCONFIRMED_EDITION_ID } from './editionMetadata.js';
++
++export function canEditLegacy(ch) {
++  const s = ch?.sheet;
++  if (!s || typeof s !== 'object' || Array.isArray(s) || (ch.editionId && ch.editionId !== UNCONFIRMED_EDITION_ID) ||
++      (ch.schemaVersion != null && ch.schemaVersion !== 1)) return false;
++  if (['identity','mental','physical','social'].some(k => k in s &&
++      (!s[k] || typeof s[k] !== 'object' || Array.isArray(s[k])))) return false;
++  if (['name','tradition'].some(k => s.identity?.[k] != null && typeof s.identity[k] !== 'string')) return false;
++  if (['physSkills','socSkills','mentSkills','spheres','backgrounds','weapons','merits','flaws','havenRows','havenMerits','havenFlaws']
++    .some(k => Array.isArray(s[k]) && s[k].some(row => !row || typeof row !== 'object' || Array.isArray(row)))) return false;
++  return ['arete', 'paradox', 'health', 'willpower', 'quint', 'physSkills', 'socSkills', 'mentSkills',
++    'spheres', 'backgrounds', 'weapons', 'merits', 'flaws', 'havenRows', 'havenMerits', 'havenFlaws',
++    'gearCarried', 'equipmentOwned', 'vehicles', 'touchstones', 'chronicleTenets', 'tradTenets'].every(key => !(key in s) || Array.isArray(s[key]));
++}
+diff --git a/src/utils/canEditLegacy.test.js b/src/utils/canEditLegacy.test.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..24cf76dea4f8da7ec31a0754075a40913d5657a8
+--- /dev/null
++++ b/src/utils/canEditLegacy.test.js
+@@ -0,0 +1,17 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { canEditLegacy } from './canEditLegacy.js';
++test('the legacy roster keeps foreign editions and numeric Arete read-only', () => {
++  const sheet = { arete: [true] };
++  assert.ok(canEditLegacy({ sheet }));
++  assert.ok(!canEditLegacy({ sheet: { arete: 2 } }));
++  assert.ok(!canEditLegacy({ sheet, editionId: 'mage-ascension-m20' }));
++  assert.ok(!canEditLegacy({ sheet, schemaVersion: 10 }));
++});
++
++test('malformed legacy tracks and row collections stay outside the editor', () => {
++  for (const sheet of [{ spheres: [null] }, { identity: { name: {} } }, { health: 3 },
++    { identity: [] }, { gearCarried: 'abc' }, { merits: [2] }]) {
++    assert.equal(canEditLegacy({ sheet }), false);
++  }
++});
+diff --git a/src/utils/editionMetadata.js b/src/utils/editionMetadata.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..df7fbec62711c516443be05f000816e8584a7f51
+--- /dev/null
++++ b/src/utils/editionMetadata.js
+@@ -0,0 +1,14 @@
++// Stable per-character edition identity helpers.
++//
++// The current in-app sheet's exact published Mage: The Ascension rules edition
++// has not been confirmed. This reserved ID deliberately records that
++// uncertainty; it must not be presented as a specific published edition.
++export const UNCONFIRMED_EDITION_ID = 'mage-ascension-unconfirmed';
++
++// Edition IDs are permanent machine identifiers, not display names.
++// Keep them lowercase kebab-case; the edition registry owns labels and rules.
++export const isValidEditionId = (value) =>
++  typeof value === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
++
++export const resolveEditionId = (value) =>
++  isValidEditionId(value) ? value : UNCONFIRMED_EDITION_ID;
+diff --git a/src/utils/legacyBackups.test.js b/src/utils/legacyBackups.test.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..c180a63b2bf117ea4272ec8f6d33e69c6b0799d1
+--- /dev/null
++++ b/src/utils/legacyBackups.test.js
+@@ -0,0 +1,26 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { createCharacterBackup, parseCharacterBackup } from './storage.js';
++import { buildPDFZipBytes, importFromPDFZip, importFromPDF } from './backup.js';
++import { buildPDFBytes } from './pdfExport.js';
++import { canEditLegacy } from './canEditLegacy.js';
++
++test('read-only editions round-trip through JSON, embedded PDFs and mixed ZIP backups', async () => {
++  const rows = ['mage-ascension-2e', 'mage-ascension-m20', 'future'].map((editionId, i) => ({
++    id: 'r' + i, editionId, schemaVersion: i === 2 ? 9 : 1, updatedAt: 32, createdAt: 14,
++    sheet: { identity: { name: 'Ada' }, arete: 3, health: [1, 2, 0],
++      spheres: { Time: i }, notes: 'Étoile 漢字', extra: { values: [false, 0, null] } },
++  }));
++  const original = structuredClone(rows);
++  const roster = Object.fromEntries(rows.map(row => [row.id, row]));
++  const backup = JSON.parse(JSON.stringify(createCharacterBackup(roster)));
++  assert.deepEqual(parseCharacterBackup(backup), roster);
++  for (const row of rows) {
++    assert.equal(canEditLegacy(row), false);
++    assert.deepEqual(await importFromPDF(new Blob([buildPDFBytes(row)])), row);
++  }
++  const result = await importFromPDFZip(new Blob([await buildPDFZipBytes(roster)]));
++  assert.deepEqual(result.skipped, []);
++  assert.deepEqual(Object.fromEntries(result.chars.map(row => [row.id, row])), roster);
++  assert.deepEqual(rows, original);
++});
+diff --git a/src/utils/pdfExport.js b/src/utils/pdfExport.js
+index d3cf5dec4ea502832a6eb75185a1ca083a788a5f..fd04ba472350ec28e39948ccbf38e84deab89abd 100644
+--- a/src/utils/pdfExport.js
++++ b/src/utils/pdfExport.js
+@@ -1,6 +1,8 @@
++import { canEditLegacy } from './canEditLegacy.js';
+ import { jsPDF } from 'jspdf';
++import { normalizeCharacterRecord } from './storage.js';
+ 
+-// ── HTML renderer (used for browser window.print path) ──────────────────────
++// ── Legacy HTML renderer (retained for a future print-only export path) ────
+ function boolTrack(arr) {
+   return arr.map((v) => (v ? '●' : '○')).join(' ');
+ }
+@@ -142,12 +144,14 @@ function buildPDFDoc(ch) {
+   try {
+     doc.setProperties({
+       title:    `Mage: The Ascension — ${id.name || 'Character Sheet'}`,
+-      subject:  'Mage: The Ascension 2nd Edition Character Sheet',
++      subject:  'Mage: The Ascension Character Sheet',
+       author:   'Mage Companion App',
+       keywords: 'MAGE_DATA:' + chToBase64(ch),
+       creator:  'Mage Companion',
+     });
+-  } catch { /* non-critical */ }
++  } catch (error) {
++    throw new Error('Unable to embed character backup.', { cause: error });
++  }
+ 
+   const colW = (PAGE_W - 2*M - 16) / 3;
+   let y = M;
+@@ -185,6 +189,34 @@ function buildPDFDoc(ch) {
+   doc.line(M, y, PAGE_W - M, y);
+   y += 10;
+ 
++  if (!canEditLegacy(ch)) {
++    title(ch.editionId || 'Read-only data');
++    const write = (value, path) => {
++      if (value && typeof value === 'object') {
++        for (const [k, child] of Object.entries(value)) write(child, [...path, k]);
++        return;
++      }
++      if (value === '' || value == null) return;
++      doc.setFont('helvetica', 'normal');
++      doc.setFontSize(9);
++      doc.setTextColor(40, 32, 16);
++      const lines = doc.splitTextToSize(path.join(' / ') + ': ' + String(value), PAGE_W - 2*M - 4);
++      for (const line of lines) {
++        ensure(14);
++        doc.text(line, M, y + 9);
++        y += 13;
++      }
++    };
++    for (const [key, value] of Object.entries(s)) {
++      if (value && typeof value === 'object') {
++        ensure(34);
++        title(key);
++        for (const [part, child] of Object.entries(value)) write(child, [part]);
++      } else write(value, [key]);
++    }
++    return doc;
++  }
++
+   // Identity meta (2 columns)
+   doc.setFontSize(8.5);
+   const meta = [
+@@ -349,31 +381,35 @@ async function detectNative() {
+ }
+ 
+ // Returns raw PDF bytes (Uint8Array) without any side effects.
+-export function buildPDFBytes(ch) {
+-  return buildPDFDoc(ch).output('uint8array');
++export function buildPDFBytes(character) {
++  const ch = normalizeCharacterRecord(character, character?.id);
++  if (!ch?.sheet) throw new Error('Cannot export a character without valid sheet data.');
++  return new Uint8Array(buildPDFDoc(ch).output('arraybuffer'));
+ }
+ 
+ // Download a single character as a PDF file in the browser.
+-export async function exportCharAsPDF(ch) {
+-  const safeName = (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_\- ]/gi, '_');
++export async function exportCharAsPDF(character) {
++  const ch = normalizeCharacterRecord(character, character?.id);
++  if (!ch?.sheet) throw new Error('Cannot export a character without valid sheet data.');
++  const safeName = (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_ -]/gi, '_');
+   const isNative = await detectNative();
+ 
+   if (isNative) {
+     return exportToPDF(ch);
+   }
+ 
++  // Use the same metadata-bearing PDF generator in the browser and on Android.
++  // The print-dialog route cannot reliably preserve the MAGE_DATA restore payload.
+   const blob = new Blob([buildPDFDoc(ch).output('arraybuffer')], { type: 'application/pdf' });
+   const filename = `${safeName}.pdf`;
+ 
+-  // Try the user's chosen folder first (File System Access API)
+   try {
+     const { saveToDirHandle } = await import('./backupLocation.js');
+     if (await saveToDirHandle(filename, blob)) return { method: 'pdf-dir-write' };
+   } catch { /* fall through to download */ }
+ 
+-  // Fall back to browser download
+   const url = URL.createObjectURL(blob);
+-  const a   = Object.assign(document.createElement('a'), { href: url, download: filename });
++  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+   document.body.appendChild(a);
+   a.click();
+   document.body.removeChild(a);
+@@ -382,7 +418,9 @@ export async function exportCharAsPDF(ch) {
+ }
+ 
+ // ── Public entry point ─────────────────────────────────────────────────────
+-export async function exportToPDF(ch) {
++export async function exportToPDF(character) {
++  const ch = normalizeCharacterRecord(character, character?.id);
++  if (!ch?.sheet) throw new Error('Cannot export a character without valid sheet data.');
+   const safeName = (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_\- ]/gi, '_');
+   const isNative = await detectNative();
+ 
+@@ -415,50 +453,7 @@ export async function exportToPDF(ch) {
+     return { method: 'native-pdf', uri };
+   }
+ 
+-  // Web/PWA: render rich HTML in a hidden iframe and trigger print dialog
+-  // (every browser's print dialog includes "Save as PDF")
+-  const html = buildCharacterHTML(ch);
+-  return new Promise((resolve, reject) => {
+-    const iframe = document.createElement('iframe');
+-    iframe.setAttribute('aria-hidden', 'true');
+-    iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+-
+-    let settled = false;
+-    const cleanup = () => { try { document.body.removeChild(iframe); } catch {} };
+-    const fail = (err) => { if (settled) return; settled = true; cleanup(); reject(err); };
+-    const succeed = () => { if (settled) return; settled = true; setTimeout(cleanup, 1500); resolve({ method: 'print-dialog' }); };
+-
+-    iframe.onload = () => {
+-      try {
+-        const w = iframe.contentWindow;
+-        // Give the iframe a moment to apply styles before triggering print
+-        setTimeout(() => {
+-          try { w.focus(); w.print(); succeed(); }
+-          catch (e) { fail(e); }
+-        }, 80);
+-      } catch (e) { fail(e); }
+-    };
+-    iframe.onerror = (e) => fail(e);
+-
+-    try {
+-      iframe.srcdoc = html;
+-      document.body.appendChild(iframe);
+-    } catch (e) {
+-      // Older browsers without srcdoc: fall back to document.write
+-      try {
+-        document.body.appendChild(iframe);
+-        const d = iframe.contentDocument;
+-        d.open(); d.write(html); d.close();
+-        setTimeout(() => {
+-          try { iframe.contentWindow.focus(); iframe.contentWindow.print(); succeed(); }
+-          catch (err) { fail(err); }
+-        }, 120);
+-      } catch (err) { fail(err); }
+-    }
+-
+-    // Hard timeout safety net (in case onload never fires)
+-    setTimeout(() => {
+-      if (!settled) fail(new Error('Print dialog timed out'));
+-    }, 8000);
+-  });
++  // Browser/PWA exports must use the metadata-bearing PDF path as well,
++  // otherwise the app cannot restore its own exported PDF.
++  return exportCharAsPDF(ch);
+ }
+diff --git a/src/utils/restore.js b/src/utils/restore.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..a69ff494087d65c7f0988b507104c85289a723fb
+--- /dev/null
++++ b/src/utils/restore.js
+@@ -0,0 +1,35 @@
++import { newId, readRosterForUpdate, saveAll } from './storage.js';
++
++// Plan the whole import before writing anything. A duplicate in an archive
++// must not replace another row from that same archive either.
++export function restoreRecords(records, confirmCopies = message => window.confirm(message), cloudIds = []) {
++  const original = readRosterForUpdate();
++  const used = new Set([...Object.keys(original), ...cloudIds]);
++  const reserved = new Set(records.map(r => r.id));
++  const conflicts = [];
++  const additions = records.map(record => {
++    let id = record.id;
++    if (!id || typeof id !== 'string' || !record.sheet) throw new Error('Invalid character record.');
++    if (used.has(id)) {
++      const name = record.sheet.identity?.name || 'Unnamed Mage';
++      const date = ms => ms ? new Date(ms).toLocaleString() : 'unknown';
++      conflicts.push(name + ' • backup ' + date(record.updatedAt) + ' • local ' + date(original[id]?.updatedAt));
++      do { id = newId(); } while (used.has(id) || reserved.has(id));
++    }
++    used.add(id);
++    return [id, { ...record, id, updatedAt: Date.now() }];
++  });
++  if (conflicts.length) {
++    const message = [
++      'This backup contains ' + conflicts.length + ' character(s) with an ID already in use.',
++      ...conflicts.slice(0, 3),
++      'Restore these as separate copies? Originals will stay unchanged. New copies can sync to your vault. Cancel to skip the entire import.',
++    ].join('\n\n');
++    if (!confirmCopies(message)) return false;
++  }
++  if (JSON.stringify(original) !== JSON.stringify(readRosterForUpdate())) {
++    throw new Error('Roster changed during import. Review the changes and try again.');
++  }
++  saveAll({ ...original, ...Object.fromEntries(additions) });
++  return true;
++}
+diff --git a/src/utils/restore.test.js b/src/utils/restore.test.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..369b81f81ed6c4b53916a7b7456103b5b7bbcea5
+--- /dev/null
++++ b/src/utils/restore.test.js
+@@ -0,0 +1,53 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { restoreRecords } from './restore.js';
++import { readRosterForUpdate } from './storage.js';
++
++const character = (id, notes, updatedAt = 1) => ({
++  id, sheet: { identity: { name: 'Ada' }, notes }, updatedAt, editionId: 'mage-ascension-m20', schemaVersion: 1,
++});
++
++function fixture(t) {
++  const prior = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
++  let roster = JSON.stringify({ a: character('a', 'current', 50) });
++  let writes = 0;
++  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
++    getItem: () => roster, setItem: (_, raw) => { writes++; roster = raw; },
++  } });
++  t.after(() => prior ? Object.defineProperty(globalThis, 'localStorage', prior) : delete globalThis.localStorage);
++  return () => writes;
++}
++
++test('cancelling an import with a collision writes no characters', t => {
++  const writes = fixture(t);
++  assert.equal(restoreRecords([character('b', 'unique'), character('a', 'stale')], () => false), false);
++  assert.equal(writes(), 0);
++});
++
++test('restore creates distinct copies without changing the original timestamps, notes or keys', t => {
++  const writes = fixture(t);
++  const original = readRosterForUpdate().a;
++  assert.equal(restoreRecords([character('a', 'stale'), character('b', 'one'), character('b', 'two')], () => true), true);
++  const all = readRosterForUpdate();
++  assert.deepEqual(all.a, original);
++  assert.equal(writes(), 1);
++  assert.deepEqual(Object.values(all).map(x => x.sheet.notes).sort(), ['current', 'one', 'stale', 'two']);
++  for (const [id, ch] of Object.entries(all)) assert.equal(id, ch.id);
++});
++
++test('a concurrent change during confirmation cancels the import', t => {
++  fixture(t);
++  assert.throws(() => restoreRecords([character('a', 'older')], () => {
++    localStorage.setItem('mage_chars', JSON.stringify({ a: character('a', 'edited') }));
++    return true;
++  }), /changed/);
++  assert.equal(readRosterForUpdate().a.sheet.notes, 'edited');
++});
++
++test('an ID hidden on the device but present in the vault is also protected', t => {
++  fixture(t);
++  restoreRecords([character('cloud', 'backup')], () => true, new Set(['cloud']));
++  const all = readRosterForUpdate();
++  assert.ok(!all.cloud);
++  assert.ok(Object.values(all).some(record => record.sheet.notes === 'backup'));
++});
+diff --git a/src/utils/rosterEdits.js b/src/utils/rosterEdits.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..152ab89ab2b5112b2b0d1e82e9660198ca9818be
+--- /dev/null
++++ b/src/utils/rosterEdits.js
+@@ -0,0 +1,21 @@
++import { canEditLegacy } from './canEditLegacy.js';
++import { normalizeCharacterRecord, readRosterForUpdate, saveAll } from './storage.js';
++
++export function insertCharacter(character) {
++  const roster = readRosterForUpdate();
++  if (Object.hasOwn(roster, character.id)) throw new Error('That character ID is already in use. Retry creation.');
++  saveAll({ ...roster, [character.id]: character });
++}
++
++// Compare the raw source, not the merged editor defaults. The vault may have
++// updated this character while the editor was open; other saves may be benign.
++export function saveCharacterEdits(id, original, sheet) {
++  const roster = readRosterForUpdate();
++  const record = normalizeCharacterRecord(original, id);
++  if (!canEditLegacy(record) || JSON.stringify(roster[id]) !== JSON.stringify(original)) {
++    throw new Error('The character changed or was removed elsewhere. Copy your edits before leaving.');
++  }
++  const updated = { ...record, sheet, updatedAt: Date.now() };
++  saveAll({ ...roster, [id]: updated }, { id, previous: record });
++  return updated;
++}
+diff --git a/src/utils/schemaVersion.js b/src/utils/schemaVersion.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..056e1c4d79f4a7f58ee5d8a112e390d0156baeec
+--- /dev/null
++++ b/src/utils/schemaVersion.js
+@@ -0,0 +1,15 @@
++// Version of the serialized, edition-specific `sheet` payload.
++// This is deliberately separate from editionId and from the JSON backup
++// envelope's own `version` field. The edition registry will declare which
++// versions each edition can read/write and which migrations are available.
++export const DEFAULT_SCHEMA_VERSION = 1;
++
++// Schema versions are positive safe integers so they can be compared and
++// incremented without floating-point ambiguity.
++export const isValidSchemaVersion = (value) =>
++  Number.isSafeInteger(value) && value >= 1;
++
++// Keep valid future versions intact. Older clients must not silently downgrade
++// a record merely because they do not yet recognise its schema version.
++export const resolveSchemaVersion = (value) =>
++  isValidSchemaVersion(value) ? value : DEFAULT_SCHEMA_VERSION;
+diff --git a/src/utils/storage.js b/src/utils/storage.js
+index 602c4692e89ff57f870cb9dc7cb40154f6428ffc..beb335a62242757511002a82fc0d5a3ec3d7240e 100644
+--- a/src/utils/storage.js
++++ b/src/utils/storage.js
+@@ -1,10 +1,19 @@
+-const LS_KEY = 'mage_chars';
++import { accountKey } from './accountScope.js';
+ 
+ export const loadAll = () => {
+-  try { return JSON.parse(localStorage.getItem(LS_KEY) || '{}'); }
++  try { return JSON.parse(localStorage.getItem(accountKey('mage_chars')) || '{}'); }
+   catch { return {}; }
+ };
+ 
++// A failed read must never look like an empty roster on a write path.
++export function readRosterForUpdate() {
++  const raw = localStorage.getItem(accountKey('mage_chars'));
++  if (raw === null) return {};
++  const roster = JSON.parse(raw);
++  if (!isRecordObject(roster)) throw new Error('The saved roster is unreadable.');
++  return roster;
++}
++
+ // Subscribers are notified every time saveAll runs. Used by dmSync to push
+ // linked characters to Supabase without coupling the editor to network code.
+ const subscribers = new Set();
+@@ -13,40 +22,197 @@ export const subscribe = (fn) => {
+   return () => subscribers.delete(fn);
+ };
+ 
+-export const saveAll = (data) => {
+-  localStorage.setItem(LS_KEY, JSON.stringify(data));
++export const saveAll = (data, edit = null) => {
++  localStorage.setItem(accountKey('mage_chars'), JSON.stringify(data));
+   for (const fn of subscribers) {
+-    try { fn(data); } catch { /* swallow — sync must not break saves */ }
++    try { fn(data, edit); } catch { /* swallow — sync must not break saves */ }
+   }
+ };
+ 
+ export const newId = () =>
+   Math.random().toString(36).slice(2) + Date.now().toString(36);
+ 
+-export const exportCharsToJson = async () => {
+-  const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem').catch(() => null) || {};
+-  const data = loadAll();
+-  const json = JSON.stringify(data, null, 2);
+-
+-  if (Filesystem) {
+-    try {
+-      const result = await Filesystem.writeFile({
+-        path: 'mage_characters.json',
+-        data: json,
+-        directory: Directory.Documents,
+-        encoding: Encoding.UTF8,
+-      });
+-      return result.uri || 'Documents/mage_characters.json';
+-    } catch (e) {
+-      // Fall through to blob download
++import { resolveEditionId } from './editionMetadata.js';
++import { resolveSchemaVersion } from './schemaVersion.js';
++export { UNCONFIRMED_EDITION_ID, isValidEditionId, resolveEditionId } from './editionMetadata.js';
++export { DEFAULT_SCHEMA_VERSION, isValidSchemaVersion, resolveSchemaVersion } from './schemaVersion.js';
++
++// Character records use one wrapper shape throughout the app:
++// { id, createdAt, updatedAt, editionId, schemaVersion, sheet }.
++// schemaVersion describes the serialized sheet payload within editionId.
++const isRecordObject = (value) =>
++  value !== null && typeof value === 'object' && !Array.isArray(value);
++
++export const createCharacterRecord = (sheet, metadata = {}) => {
++  const now = Date.now();
++  const {
++    id,
++    createdAt,
++    updatedAt,
++    editionId,
++    schemaVersion,
++    ...rest
++  } = metadata;
++
++  return {
++    ...rest,
++    id: id || newId(),
++    createdAt: Number.isFinite(createdAt) ? createdAt : now,
++    updatedAt: Number.isFinite(updatedAt) ? updatedAt : now,
++    editionId: resolveEditionId(editionId),
++    schemaVersion: resolveSchemaVersion(schemaVersion),
++    sheet: isRecordObject(sheet) ? sheet : null,
++  };
++};
++
++// Older guided-creation builds stored the sheet object directly in mage_chars.
++// Read those legacy records as wrapped characters without mutating the source.
++// The storage-map key is authoritative for the local character id.
++export const normalizeCharacterRecord = (record, fallbackId) => {
++  if (!isRecordObject(record)) return null;
++
++  const hasWrapper = Object.prototype.hasOwnProperty.call(record, 'sheet');
++  // Older blank-sheet creation stored an explicit null payload. Preserve the
++  // character as an empty sheet so callers can merge the current defaults.
++  const sheet = hasWrapper ? (record.sheet === null ? {} : record.sheet) : record;
++  const createdAt = Number.isFinite(record.createdAt)
++    ? record.createdAt
++    : Number.isFinite(record.updatedAt) ? record.updatedAt : 0;
++  const updatedAt = Number.isFinite(record.updatedAt) ? record.updatedAt : createdAt;
++
++  return {
++    ...(hasWrapper ? record : {}),
++    id: fallbackId || record.id || newId(),
++    createdAt,
++    updatedAt,
++    // Never infer an edition from sheet fields. Only an explicit wrapper
++    // metadata value is accepted; raw legacy sheets receive the sentinel.
++    editionId: resolveEditionId(hasWrapper ? record.editionId : null),
++    // Raw legacy sheet fields are payload data, not wrapper metadata.
++    schemaVersion: resolveSchemaVersion(hasWrapper ? record.schemaVersion : null),
++    sheet: isRecordObject(sheet) ? sheet : null,
++  };
++};
++
++// JSON backups use a versioned envelope. The importer below also accepts the
++// original unversioned library map and historical single-character JSON files.
++export const CHARACTER_BACKUP_FORMAT = 'mage-character-backup';
++export const CHARACTER_BACKUP_VERSION = 1;
++
++const SHEET_KEYS = [
++  'identity', 'physical', 'social', 'mental', 'physSkills', 'socSkills',
++  'mentSkills', 'spheres', 'arete', 'quint', 'health', 'willpower',
++  'chronicleTenets', 'touchstones', 'tradTenets', 'powerBonus', 'areteReroll',
++  'paradox', 'backgrounds', 'merits', 'flaws', 'noHaven', 'havenRating',
++  'havenName', 'havenRows', 'havenMerits', 'havenFlaws', 'havenLocation',
++  'havenDescription', 'gearCarried', 'equipmentOwned', 'vehicles', 'xpTotal',
++  'xpSpent', 'weapons', 'trueAge', 'apparentAge', 'dob', 'awakening',
++  'appearance', 'distFeatures', 'history', 'possessions', 'notes',
++];
++
++const isCharacterSheet = (value) =>
++  isRecordObject(value) && SHEET_KEYS.some((key) =>
++    Object.prototype.hasOwnProperty.call(value, key),
++  );
++
++const isCharacterRecord = (value) => {
++  if (!isRecordObject(value)) return false;
++  if (Object.prototype.hasOwnProperty.call(value, 'sheet')) {
++    return value.sheet === null || isRecordObject(value.sheet);
++  }
++  return isCharacterSheet(value);
++};
++
++// Produce a portable backup without changing the objects held in localStorage.
++// Pass a one-entry map to create a single-character JSON backup.
++export const createCharacterBackup = (characters) => {
++  if (!isRecordObject(characters)) {
++    throw new Error('No character records were supplied for backup.');
++  }
++
++  const entries = Object.entries(characters)
++    .filter(([, record]) => isCharacterRecord(record))
++    .map(([id, record]) => [id, normalizeCharacterRecord(record, id)])
++    .filter(([, record]) => record && isRecordObject(record.sheet));
++
++  if (!entries.length) throw new Error('No valid characters to export.');
++
++  return {
++    format: CHARACTER_BACKUP_FORMAT,
++    version: CHARACTER_BACKUP_VERSION,
++    exportedAt: new Date().toISOString(),
++    characters: Object.fromEntries(entries),
++  };
++};
++
++// Accept current versioned backups, older whole-library maps, and direct
++// single-character records/sheets. IDs in a collection map remain authoritative.
++export const parseCharacterBackup = (data) => {
++  if (!isRecordObject(data)) {
++    throw new Error('The selected JSON file is not a character backup.');
++  }
++
++  let entries;
++  if (Object.prototype.hasOwnProperty.call(data, 'format')) {
++    if (data.format !== CHARACTER_BACKUP_FORMAT) {
++      throw new Error('This JSON file uses an unsupported backup format.');
++    }
++    if (data.version !== CHARACTER_BACKUP_VERSION) {
++      throw new Error(`Unsupported character backup version: ${String(data.version)}.`);
++    }
++    if (!isRecordObject(data.characters)) {
++      throw new Error('The character backup does not contain a valid character collection.');
++    }
++    entries = Object.entries(data.characters);
++  } else if (isCharacterRecord(data)) {
++    entries = [[data.id || newId(), data]];
++  } else {
++    entries = Object.entries(data);
++    if (!entries.length || !entries.every(([, record]) => isCharacterRecord(record))) {
++      throw new Error('No recognised character records were found in this JSON file.');
++    }
++  }
++
++  const imported = {};
++  for (const [key, record] of entries) {
++    if (!isCharacterRecord(record)) {
++      throw new Error(`Invalid character record in backup: ${key}.`);
++    }
++    const character = normalizeCharacterRecord(record, key || record.id || newId());
++    if (!character || !isRecordObject(character.sheet)) {
++      throw new Error(`Character record has no valid sheet data: ${key}.`);
+     }
++    imported[character.id] = character;
++  }
++
++  if (!Object.keys(imported).length) {
++    throw new Error('The JSON backup contains no restorable characters.');
++  }
++  return imported;
++};
++
++export const exportCharsToJson = async (characters = loadAll(), filename = 'mage_characters.json') => {
++  const backup = createCharacterBackup(characters);
++  const json = JSON.stringify(backup, null, 2);
++  const safeFilename = String(filename || 'mage_characters.json').replace(/[^a-z0-9_. -]/gi, '_');
++
++  // Capacitor's web filesystem writes to IndexedDB, not the user's Downloads.
++  const { Capacitor } = await import('@capacitor/core');
++  if (Capacitor.isNativePlatform()) {
++    const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
++    const result = await Filesystem.writeFile({
++      path: safeFilename,
++      data: json,
++      directory: Directory.Documents,
++      encoding: Encoding.UTF8,
++    });
++    return result.uri || 'Documents/' + safeFilename;
+   }
+ 
+-  // Fallback for browser
+   const blob = new Blob([json], { type: 'application/json' });
+   const url = URL.createObjectURL(blob);
+   const a = Object.assign(document.createElement('a'), {
+-    href: url, download: 'mage_characters.json',
++    href: url, download: safeFilename,
+   });
+   document.body.appendChild(a);
+   a.click();

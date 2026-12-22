@@ -1,3 +1,5 @@
+import AppUpdates from '../components/AppUpdates.jsx';
+import PairedVersion from '../components/PairedVersion.jsx';
 import { useState, useEffect } from 'react';
 import { useTheme, useSetTheme, THEMES, buildCustomTheme } from '../context/ThemeContext.jsx';
 import { PROVIDERS, WEB_PROVIDERS, getStoredProvider, getStoredKey, getStoredMode, storeMode, getStoredWebProvider, storeWebProvider } from '../utils/aiProvider.js';
@@ -405,7 +407,7 @@ function CloudBackupSection() {
   );
 }
 
-export default function SettingsScreen() {
+export default function SettingsScreen({updates}) {
   const G = useTheme();
   const [provider, setProvider] = useState(() => getStoredProvider());
   const [aiMode,    setAiMode]    = useState(() => getStoredMode());
@@ -586,6 +588,7 @@ export default function SettingsScreen() {
           </div>
         </Section>
 
+        <AppUpdates updates={updates}/>
         <Section title="About">
           <div style={{ fontSize: 13, color: G.textDim, lineHeight: 1.9 }}>
             <div style={{ fontFamily: 'Cinzel,serif', fontSize: 12, color: G.gold, marginBottom: 2 }}>
@@ -593,6 +596,9 @@ export default function SettingsScreen() {
             </div>
             <div style={{ fontSize: 11, color: G.muted, marginBottom: 12 }}>
               2nd Edition · Character Manager & Reference
+            </div>
+            <div style={{ marginBottom: 12 }}>
+              <PairedVersion app="Mage Player" partner="Mage DM" />
             </div>
             <div style={{ fontSize: 11, color: G.muted, lineHeight: 1.7 }}>
               Mage: The Ascension is a trademark of Paradox Interactive AB. This is an unofficial fan companion app, not affiliated with or endorsed by Paradox Interactive or White Wolf Publishing.

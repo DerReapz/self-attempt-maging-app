@@ -1,3 +1,4 @@
+import { accountKey, currentScope, checkScope } from './accountScope.js';
 // ── Native (Capacitor) directory options ────────────────────────────────────
 
 export const NATIVE_DIRS = [
@@ -14,11 +15,11 @@ export const NATIVE_DIRS = [
 ];
 
 export function getNativeDir() {
-  return localStorage.getItem('mage_backup_native_dir') || 'Documents';
+  return localStorage.getItem(accountKey('mage_backup_native_dir')) || 'Documents';
 }
 
 export function setNativeDir(id) {
-  localStorage.setItem('mage_backup_native_dir', id);
+  localStorage.setItem(accountKey('mage_backup_native_dir'), id);
 }
 
 // ── Web: File System Access API ─────────────────────────────────────────────
@@ -67,15 +68,15 @@ async function idbDel(key) {
 const HANDLE_KEY = 'backup_dir_handle';
 
 export async function getStoredDirHandle() {
-  try { return await idbGet(HANDLE_KEY); } catch { return null; }
+  try { return await idbGet(accountKey(HANDLE_KEY)); } catch { return null; }
 }
 
 export async function storeDirHandle(handle) {
-  await idbPut(HANDLE_KEY, handle);
+  await idbPut(accountKey(HANDLE_KEY), handle);
 }
 
 export async function clearDirHandle() {
-  await idbDel(HANDLE_KEY);
+  await idbDel(accountKey(HANDLE_KEY));
 }
 
 // Returns the stored handle if read/write permission is still granted, else null.
@@ -91,7 +92,9 @@ export async function getPermittedHandle() {
 
 // Opens the OS folder picker and persists the chosen directory.
 export async function pickBackupFolder() {
+  const owner = currentScope();
   const h = await window.showDirectoryPicker({ mode: 'readwrite', startIn: 'downloads' });
+  checkScope(owner);
   await storeDirHandle(h);
   return h;
 }

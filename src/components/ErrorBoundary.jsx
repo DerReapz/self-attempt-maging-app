@@ -1,3 +1,4 @@
+import { accountKey, currentScope } from '../utils/accountScope.js';
 import React from 'react';
 
 // Render-time safety net. Without this, a single uncaught render error
@@ -5,7 +6,7 @@ import React from 'react';
 // background — the "black screen, no error" the player has been hitting
 // after the app sat in the background long enough for a stale state path
 // to surface on cold start. Shows the actual error and offers two
-// escape hatches: a soft reload, and a hard "wipe local app data"
+// escape hatches: a soft reload, and a current-roster reset
 // option for the rare case where corrupted localStorage is the cause.
 
 export default class ErrorBoundary extends React.Component {
@@ -19,6 +20,7 @@ export default class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, info) {
+    this.owner = currentScope();
     this.setState({ info });
     // eslint-disable-next-line no-console
     console.error('[mage] render error', error, info);
@@ -30,20 +32,13 @@ export default class ErrorBoundary extends React.Component {
 
   resetAppData = () => {
     if (!window.confirm(
-      'This will clear ALL locally-stored Mage app data, including characters, ' +
-      'preferences, and any cached cloud session. Your cloud-vault characters ' +
-      'remain in the cloud and can be restored after you sign back in. Continue?'
+      'Clear the current local roster and its chronicle links? Unsynced changes will be lost. ' +
+      'Cloud copies and other accounts will remain unchanged.'
     )) return;
     try {
-      const toKeep = ['mage_theme_mode', 'mage_custom_bg', 'mage_custom_acc'];
-      const preserved = {};
-      for (const k of toKeep) {
-        const v = localStorage.getItem(k);
-        if (v != null) preserved[k] = v;
-      }
-      localStorage.clear();
-      for (const [k, v] of Object.entries(preserved)) localStorage.setItem(k, v);
-      try { sessionStorage.clear(); } catch { /* ignore */ }
+      if (this.owner !== currentScope()) return this.reload();
+      localStorage.removeItem(accountKey('mage_chars'));
+      localStorage.removeItem(accountKey('mage_session_links'));
     } catch { /* ignore */ }
     this.reload();
   };
@@ -84,7 +79,7 @@ export default class ErrorBoundary extends React.Component {
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 22 }}>
             <button onClick={this.reload} style={btn('#c8a84b')}>↻ RELOAD</button>
-            <button onClick={this.resetAppData} style={btn('#c03030')}>⚠ RESET APP DATA</button>
+            <button onClick={this.resetAppData} style={btn('#c03030')}>⚠ RESET CURRENT ROSTER</button>
           </div>
 
           {(stack || compStack) && (

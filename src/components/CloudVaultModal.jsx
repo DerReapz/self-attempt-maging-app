@@ -27,8 +27,11 @@ export default function CloudVaultModal({ onClose, onToast }) {
 
   const doRestore = async (row) => {
     if (busyId) return;
+    if (localIds.has(row.char_id) && !window.confirm(
+      'Replace the local copy with the cloud copy? Export your local character first to keep both versions.'
+    )) return;
     setBusyId(row.char_id);
-    const { error, name } = await restoreOneFromCloud(row.char_id);
+    const { error, name } = await restoreOneFromCloud(row.char_id, row.vault_revision);
     setBusyId('');
     if (error) { onToast?.(`Restore failed: ${error}`, 6000); return; }
     onToast?.(`Restored "${name}" ✓`, 3000);
@@ -50,7 +53,7 @@ export default function CloudVaultModal({ onClose, onToast }) {
     setConfirmDel(null);
     if (!row) return;
     setBusyId(row.char_id);
-    const { error } = await deleteFromCloud(row.char_id);
+    const { error } = await deleteFromCloud(row.char_id, row.vault_revision);
     setBusyId('');
     if (error) { onToast?.(`Delete failed: ${error}`, 6000); return; }
     onToast?.('Deleted from cloud', 2500);
@@ -89,7 +92,7 @@ export default function CloudVaultModal({ onClose, onToast }) {
               Restore a copy to this device, or delete from the cloud.
             </div>
           </div>
-          <button onClick={onClose} style={{
+          <button data-back onClick={onClose} style={{
             fontFamily: 'Cinzel,serif', fontSize: 16, lineHeight: 1, color: G.goldDim,
             border: `1px solid ${G.gold}44`, borderRadius: 3, background: 'transparent',
             padding: '4px 10px', cursor: 'pointer', flexShrink: 0,
@@ -222,7 +225,7 @@ export default function CloudVaultModal({ onClose, onToast }) {
               )}
             </div>
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 18 }}>
-              <button onClick={() => setConfirmDel(null)} style={{
+              <button data-back onClick={() => setConfirmDel(null)} style={{
                 fontFamily: 'Cinzel,serif', fontSize: 10, letterSpacing: '.12em',
                 border: `1px solid ${G.border}`, borderRadius: 3, background: 'transparent',
                 color: G.muted, padding: '8px 14px', cursor: 'pointer',

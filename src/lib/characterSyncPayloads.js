@@ -1,5 +1,5 @@
 import { normalizeCharacterRecord } from '../utils/storage.js';
-import { resolveEditionId, isValidEditionId, UNCONFIRMED_EDITION_ID } from '../utils/editionMetadata.js';
+import { resolveEditionId, isValidEditionId } from '../utils/editionMetadata.js';
 import { resolveSchemaVersion, isValidSchemaVersion } from '../utils/schemaVersion.js';
 
 const isRecordObject = (value) =>
@@ -90,18 +90,4 @@ export function buildSessionCharacterRow(sessionId, playerId, source, localId) {
     edition_id: character.editionId,
     schema_version: character.schemaVersion,
   };
-}
-
-
-// A legacy table can represent only the original unconfirmed v1 profile.
-// Never retry permission, network, or data failures as metadata-free writes.
-export async function upsertCharacter(table, payload, onConflict) {
-  const write = row => table.upsert(row, { onConflict });
-  const result = await write(payload);
-  const { error } = result;
-  if (!['PGRST204', '42703'].includes(error?.code) ||
-      !/\b(edition_id|schema_version|source_char_id)\b/.test(error.message) ||
-      payload.edition_id !== UNCONFIRMED_EDITION_ID || payload.schema_version !== 1) return result;
-  const { edition_id, schema_version, source_char_id, ...legacy } = payload;
-  return write(legacy);
 }

@@ -1,0 +1,22 @@
+.pdf-review { flex: 1; overflow-y: auto; line-height: 1.5; overflow-wrap: anywhere; }
+.pdf-review > div { max-width: 720px; margin: auto; padding: 0 18px 48px; }
+.pdf-review header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 22px 0 10px; }
+.pdf-review :is(h1,h2,h3,summary) { color: var(--accent); font: 16px Cinzel, serif; }
+.pdf-review h1 { font-size: 21px; }
+.pdf-review h2 { margin: 24px 0 10px; }
+.pdf-review h3 { margin-top: 12px; font-size: 14px; }
+.pdf-review p { color: var(--subtle); margin: 8px 0; }
+.pdf-review button { cursor: pointer; border: 1px solid var(--accent); border-radius: 4px; background: transparent; padding: 10px 15px; color: var(--accent); }
+.pdf-review details { margin-top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 0 14px; }
+.pdf-review details[open] { padding-bottom: 14px; }
+.pdf-review summary { cursor: pointer; padding: 14px 0; }
+.pdf-review .pdf-row { display: grid; grid-template-columns: 2fr 3fr; gap: 12px; border-bottom: 1px solid var(--line); padding: 10px 0; }
+.pdf-review .pdf-row span { color: var(--subtle); }
+.pdf-review strong { white-space: pre-wrap; }
+.pdf-review :is(input,textarea,select) { width: 100%; background: var(--panel); color: inherit; font: inherit; padding: 8px; border: 1px solid var(--subtle); border-radius: 3px; }
+.pdf-review .pdf-row > div { min-width: 0; }
+.pdf-review .undo { font-size: 14px; padding: 4px 8px; }
+.pdf-review [role=alert] { color: var(--accent); margin: 4px 0; }
+.pdf-review .confirm { display: flex; gap: 12px; margin: 18px 0; cursor: pointer; }
+.pdf-review .confirm input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent); }
+.pdf-review button:disabled { opacity: .55; cursor: default; }

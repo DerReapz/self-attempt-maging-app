@@ -1,11 +1,9 @@
+import { accountKey, selectAccount, currentScope, checkScope } from '../utils/accountScope.js';
 // Per-player character vault.
 //
-// When the user is signed in, every locally-saved character is mirrored
+// When the user is signed in, only characters in that account’s roster are mirrored
 // into public.player_characters under their auth user id. On a fresh
-// install or new device, signing in pulls the vault back down, merging
-// row-by-row against any local state via last-write-wins on the
-// client-side updatedAt timestamp. Realtime keeps two signed-in devices
-// of the same account converged live.
+// install, sync compares server revisions, never device clocks.
 //
 // Deletion model: the cloud is a DURABLE BACKUP. Deleting a character on
 // a device does NOT delete the cloud copy. Instead the id is recorded in
@@ -15,8 +13,8 @@
 // user delete a character locally and recover it from the cloud later.
 
 import { supabase, isConfigured } from './supabase.js';
-import { loadAll, readRosterForUpdate, saveAll, subscribe } from '../utils/storage.js';
-import { upsertCharacter, buildPlayerVaultRow, mapPlayerVaultRowToLocal } from './characterSyncPayloads.js';
+import { normalizeCharacterRecord, loadAll, readRosterForUpdate, saveAll, subscribe } from '../utils/storage.js';
+import { buildPlayerVaultRow, mapPlayerVaultRowToLocal } from './characterSyncPayloads.js';
 
 const PUSH_DEBOUNCE_MS = 700;
 
@@ -25,7 +23,7 @@ let pending          = new Map();        // char_id → ch (live upserts only)
 let pushTimer        = null;
 let realtimeCh       = null;
 let userId           = null;
-let started          = false;
+let startup;
 let applyingRemote   = false;            // suppress push handler during merges
 let knownCloudIds = new Set();
 export const getKnownVaultIds = () => new Set(knownCloudIds);
@@ -99,16 +97,19 @@ function recomputeHidden() {
 // (the vault card, the Characters screen) sees a fresh count.
 export async function fetchCloudCount() {
   if (!userId) { setCloudCount(null); return null; }
+  const owner = currentScope();
   try {
     const { count, error } = await supabase
       .from('player_characters')
       .select('char_id', { count: 'exact', head: true })
       .eq('player_id', userId)
       .is('deleted_at', null);
+    checkScope(owner);
     if (error) throw error;
     setCloudCount(count ?? 0);
     return count ?? 0;
   } catch (e) {
+    if (owner !== currentScope()) return null;
     console.warn('[vault] count failed', e?.message || e);
     setCloudCount(null);
     return null;
@@ -117,33 +118,79 @@ export async function fetchCloudCount() {
 
 // ── Push path ─────────────────────────────────────────────────────────────
 
-// Serialize manual and debounced writes. A failed M20 row (for example on
-// a pre-012 vault) must not prevent later legacy characters from backing up.
-let writeTail = Promise.resolve();
+// Persist the exact acknowledged content separately from editable/exported
+// records. JSONB object keys can arrive in a different order on each read.
+const conflict = 'Vault conflict. Local copy kept. Export it before restoring the cloud copy.';
+const upgrade = 'Cloud backup requires database migration 015. Local copy kept.';
+const baseKey = id => accountKey('mage_vault_base') + ':' + id;
+const bases = new Map();
+const unresolved = new Map();
+function conflictMessage() {
+  return [...unresolved.values()].join(', ') + ': ' + conflict;
+}
+function forget(id) {
+  unresolved.delete(id);
+  bases.delete(id);
+  localStorage.removeItem(baseKey(id));
+}
+function baseline(id) {
+  if (!bases.has(id)) bases.set(id, JSON.parse(localStorage.getItem(baseKey(id)) || 'null'));
+  return bases.get(id);
+}
+function content(ch) {
+  const { sheet, editionId, schemaVersion } = normalizeCharacterRecord(ch, 'snapshot');
+  return JSON.stringify([sheet, editionId, schemaVersion], (_, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value);
+}
+function remember(id, revision, ch) {
+  const base = { revision, content: content(ch) };
+  localStorage.setItem(baseKey(id), JSON.stringify(base));
+  bases.set(id, base);
+  unresolved.delete(id);
+}
 
-function queuePush(label) {
-  const uid = userId;
-  const run = writeTail.then(() => pushBatch(uid, label));
+// Serialize pulls with writes so an old response cannot roll back a save.
+let writeTail = Promise.resolve();
+function serialize(task) {
+  const run = writeTail.then(task);
   writeTail = run.catch(() => {});
   return run;
 }
 
-async function pushBatch(uid, label) {
+function queuePush(label) {
+  const uid = userId;
+  const owner = currentScope();
+  return serialize(() => pushBatch(uid, label, owner));
+}
+
+async function pushBatch(uid, label, owner) {
   const cancelled = { pushed: 0, cloudTotal: null, error: 'Account changed during backup' };
-  if (!uid || uid !== userId) return cancelled;
+  if (!uid || uid !== userId || owner !== currentScope()) return cancelled;
   const batch = [...pending.entries()];
   let pushed = 0, failed = 0, firstError = '';
   setStatus('pushing');
   for (const [id, ch] of batch) {
-    if (uid !== userId) return cancelled;
+    if (uid !== userId || owner !== currentScope()) return cancelled;
     // A newer edit, restore or delete can supersede a queued upload.
     if (pending.get(id) !== ch) continue;
     try {
       const payload = buildPlayerVaultRow(uid, id, ch);
       if (!payload) throw new Error('Invalid character sheet data');
-      const { error } = await upsertCharacter(supabase.from('player_characters'), payload, 'player_id,char_id');
+      const current = readRosterForUpdate()[id];
+      if (!current || content(current) !== content(ch)) throw new Error(conflict);
+      const { data, error } = await supabase.rpc('save_vault_character', {
+        p_row: payload, p_expected: baseline(id)?.revision ?? null,
+      });
+      checkScope(owner);
+      if (error?.code === 'PGRST202') throw new Error(upgrade);
+      if (error?.message === 'Vault conflict') {
+        unresolved.set(id, payload.name);
+        throw new Error(conflictMessage());
+      }
       if (error) throw error;
-      if (uid !== userId) return cancelled;
+      if (!data) throw new Error(upgrade);
+      if (readRosterForUpdate()[id]) remember(id, data, ch);
       if (pending.get(id) === ch) pending.delete(id);
       knownCloudIds.add(id);
       lastCloudLiveIds.add(id);
@@ -155,8 +202,8 @@ async function pushBatch(uid, label) {
       firstError ||= e?.message || String(e);
     }
   }
-  if (uid !== userId) return cancelled;
-  const error = failed ? `${pushed} saved, ${failed} failed: ${firstError}` : null;
+  if (uid !== userId || owner !== currentScope()) return cancelled;
+  const error = failed ? `${pushed} saved, ${failed} failed: ${firstError}` : unresolved.size ? conflictMessage() : null;
   setStatus(error ? 'error' : pending.size ? 'pending' : 'idle', error ? `${label}: ${error}` : '');
   const cloudTotal = await fetchCloudCount();
   return { pushed, cloudTotal, error };
@@ -178,7 +225,7 @@ function onLocalChange(allChars) {
   let graveyardChanged = false;
 
   for (const [id, ch] of Object.entries(allChars)) {
-    if (!prev[id] || prev[id].updatedAt !== ch.updatedAt) {
+    if (!prev[id] || JSON.stringify(prev[id]) !== JSON.stringify(ch)) {
       pending.set(id, ch);
     }
     // A character that's present locally again (re-created, re-imported) is no
@@ -192,6 +239,7 @@ function onLocalChange(allChars) {
   for (const id of Object.keys(prev)) {
     if (!(id in allChars)) {
       pending.delete(id);
+      forget(id);
       if (!graveyard.has(id)) { graveyard.add(id); graveyardChanged = true; }
     }
   }
@@ -203,20 +251,10 @@ function onLocalChange(allChars) {
 
 // ── Pull / merge ──────────────────────────────────────────────────────────
 
-function mergeRowInto(next, row, { force = false } = {}) {
-  // Tombstoned rows are legacy artifacts from the old propagate-deletes
-  // behavior. The cloud is now a durable backup: never delete a local
-  // character because of a cloud tombstone — just ignore them.
-  if (row.deleted_at) return;
-
-  const localCh  = next[row.char_id];
-  const remoteTs = row.client_updated_at ? new Date(row.client_updated_at).getTime() : 0;
-  const localTs  = localCh?.updatedAt || 0;
-  if (force || !localCh || remoteTs > localTs) {
-    const restored = mapPlayerVaultRowToLocal(row, localCh);
-    if (!restored) return;
-    next[row.char_id] = restored;
-  }
+export function pullVaultNow(options = {}) {
+  const owner = currentScope();
+  const original = options.force && JSON.stringify(loadAll());
+  return serialize(() => owner === currentScope() ? pull(options, original) : { error: 'Account changed' });
 }
 
 // Options:
@@ -224,9 +262,10 @@ function mergeRowInto(next, row, { force = false } = {}) {
 //                     (make local an exact mirror of the cloud).
 //   ignoreGraveyard — explicit user restore: forget all local deletions so
 //                     previously-deleted characters come back and stay.
-export async function pullVaultNow({ force = false, ignoreGraveyard = false } = {}) {
+async function pull({ force = false, ignoreGraveyard = false }, original) {
   if (!userId) return { added: 0, updated: 0, deleted: 0, total: 0, skipped: 0, error: 'Not signed in' };
   const uid = userId;
+  const owner = currentScope();
   setStatus('pulling');
   try {
     const { data, error } = await supabase
@@ -235,9 +274,11 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } = 
       .eq('player_id', userId);
     if (error) throw error;
 
-    if (uid !== userId) throw new Error('Account changed during restore');
+    checkScope(owner);
     if (!Array.isArray(data)) throw new Error('No vault data received');
+    if (data.some(row => row.player_id && row.player_id !== uid)) throw new Error('Unexpected vault owner.');
     const before = readRosterForUpdate();
+    if (force && original !== JSON.stringify(before)) throw new Error(conflict);
     let graveyard = loadGraveyard();
     if (force || ignoreGraveyard) graveyard = new Set();
 
@@ -248,7 +289,9 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } = 
 
     const next   = { ...before };
     const cloudLiveIds = new Set();
-    const newerLocal = new Set();
+    const accepted = new Map();
+    const conflicts = new Set();
+    const dirty = new Set();
     const resurrect    = [];              // tombstoned ids being brought back
     let added = 0, updated = 0, deleted = 0, totalLive = 0, skipped = 0;
 
@@ -261,19 +304,23 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } = 
 
       if (!explicit && graveyard.has(row.char_id)) { skipped++; continue; }
 
-      const hadLocal  = !!next[row.char_id];
-      const cloudTime = Date.parse(row.client_updated_at);
-      if (!force && hadLocal && Number.isFinite(cloudTime) && next[row.char_id].updatedAt > cloudTime) {
-        newerLocal.add(row.char_id);
+      const id = row.char_id;
+      const local = before[id];
+      const remote = mapPlayerVaultRowToLocal(row, local);
+      if (!remote || !row.vault_revision) throw new Error(remote ? upgrade : 'Invalid cloud record');
+      const base = baseline(id);
+      if (!force && local && content(local) !== content(remote)) {
+        if (!base?.revision || base.content !== content(local)) {
+          if (base?.revision === row.vault_revision && !isTomb) dirty.add(id);
+          else conflicts.add(id);
+          continue;
+        }
       }
-      const localJson = hadLocal ? JSON.stringify(next[row.char_id]) : null;
-      // Merge as live, dropping the deleted flag so resurrection works.
-      mergeRowInto(next, isTomb ? { ...row, deleted_at: null } : row, { force });
-      const hasLocal  = !!next[row.char_id];
-
-      if (isTomb && hasLocal) resurrect.push(row.char_id);
-      if (!hadLocal && hasLocal) added++;
-      else if (hadLocal && hasLocal && JSON.stringify(next[row.char_id]) !== localJson) updated++;
+      if (!local) added++;
+      else if (content(local) !== content(remote)) updated++;
+      if (force || !local || content(local) !== content(remote)) next[id] = remote;
+      accepted.set(id, row.vault_revision);
+      if (isTomb) resurrect.push(id);
     }
 
     // Force restore: drop local-only entries so local mirrors the cloud.
@@ -283,12 +330,16 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } = 
       }
     }
 
-    applyingRemote = true;
-    try { saveAll(next); } finally { applyingRemote = false; }
-    // Cancel superseded writes only once the local restore has succeeded.
-    for (const id of pending.keys()) {
-      if (next[id] !== before[id]) pending.delete(id);
+    if (added || updated || deleted || force) {
+      applyingRemote = true;
+      try { saveAll(next); } finally { applyingRemote = false; }
     }
+    for (const [id, revision] of accepted) {
+      pending.delete(id);
+      remember(id, revision, next[id]);
+    }
+    for (const id of pending.keys()) if (!next[id] || conflicts.has(id)) pending.delete(id);
+    for (const id of Object.keys(before)) if (!next[id]) forget(id);
     if (explicit) saveGraveyard(graveyard);
     snapshot = next;
     lastCloudLiveIds = cloudLiveIds;
@@ -308,23 +359,28 @@ export async function pullVaultNow({ force = false, ignoreGraveyard = false } = 
       if (next[id]) pending.set(id, next[id]);
     }
 
-    // A local edit made while signed out also needs to reach an existing
-    // older cloud row. Do not echo equal or newer incoming versions.
+    // Only retry edits based on the current revision or first-time inserts.
     if (!force) {
       for (const [id, ch] of Object.entries(next)) {
-        if (!cloudLiveIds.has(id) || newerLocal.has(id)) pending.set(id, ch);
+        if (dirty.has(id) || (!knownCloudIds.has(id) && !baseline(id))) pending.set(id, ch);
       }
     }
     if (pending.size) scheduleFlush();
 
     setCloudCount(totalLive);
     recomputeHidden();
+    for (const id of conflicts) unresolved.set(id, next[id].sheet?.identity?.name || id);
+    if (unresolved.size) {
+      const error = conflictMessage();
+      setStatus('error', error);
+      return { added, updated, deleted, total: totalLive, skipped: skipped + conflicts.size, error };
+    }
     if (!pending.size) setStatus('idle');
     return { added, updated, deleted, total: totalLive, skipped, error: null };
   } catch (e) {
     const msg = e?.message || String(e);
     console.warn('[vault] pull failed', msg);
-    if (uid === userId) setStatus('error', `Pull: ${msg}`);
+    if (owner === currentScope()) setStatus('error', `Pull: ${msg}`);
     return { added: 0, updated: 0, deleted: 0, total: 0, skipped: 0, error: msg };
   }
 }
@@ -356,14 +412,16 @@ export async function pushAllVault() {
 
 export async function listCloudCharacters() {
   if (!userId) return { rows: [], error: 'Not signed in' };
+  const owner = currentScope();
   try {
     const { data, error } = await supabase
       .from('player_characters')
       .select('*')
       .eq('player_id', userId)
       .order('client_updated_at', { ascending: false });
+    checkScope(owner);
     if (error) throw error;
-    return { rows: data || [], error: null };
+    return { rows: (data || []).filter(row => !row.player_id || row.player_id === userId), error: null };
   } catch (e) {
     return { rows: [], error: e?.message || String(e) };
   }
@@ -371,8 +429,16 @@ export async function listCloudCharacters() {
 
 // Pull a single character down to the device. Clears any graveyard entry and,
 // if the cloud row was tombstoned, re-pushes it live to clear the tombstone.
-export async function restoreOneFromCloud(charId) {
+export function restoreOneFromCloud(charId, expected) {
+  const owner = currentScope();
+  const original = JSON.stringify(loadAll()[charId]);
+  return serialize(() => owner === currentScope()
+    ? restore(charId, expected, original) : { error: 'Account changed' });
+}
+
+async function restore(charId, expected, original) {
   if (!userId) return { error: 'Not signed in' };
+  const owner = currentScope();
   try {
     const { data, error } = await supabase
       .from('player_characters')
@@ -380,17 +446,24 @@ export async function restoreOneFromCloud(charId) {
       .eq('player_id', userId)
       .eq('char_id', charId)
       .maybeSingle();
+    checkScope(owner);
     if (error) throw error;
-    if (!data) return { error: 'Not found in cloud' };
+    if (!data || (data.player_id && data.player_id !== userId)) return { error: 'Not found in cloud' };
 
     const next = readRosterForUpdate();
+    if (!data.vault_revision) throw new Error(upgrade);
+    if ((expected && expected !== data.vault_revision) || JSON.stringify(next[charId]) !== original)
+      throw new Error(conflict);
     const restored = mapPlayerVaultRowToLocal({ ...data, deleted_at: null }, next[charId]);
     if (!restored) return { error: 'Cloud record contains invalid character sheet data' };
     next[charId] = restored;
     applyingRemote = true;
     try { saveAll(next); } finally { applyingRemote = false; }
     snapshot = next;
+    remember(charId, data.vault_revision, restored);
     pending.delete(charId);
+    if (unresolved.size) setStatus('error', conflictMessage());
+    else if (!pending.size) setStatus('idle');
 
     const g = loadGraveyard();
     if (g.delete(charId)) saveGraveyard(g);
@@ -409,18 +482,32 @@ export async function restoreOneFromCloud(charId) {
 }
 
 // Hard-delete a row from the cloud vault. Explicit, destructive, owner-only.
-export async function deleteFromCloud(charId) {
+export function deleteFromCloud(charId, expected) {
+  const owner = currentScope();
+  return serialize(() => owner === currentScope()
+    ? removeCloudRow(charId, expected) : { error: 'Account changed' });
+}
+
+async function removeCloudRow(charId, expected) {
   if (!userId) return { error: 'Not signed in' };
+  const owner = currentScope();
   try {
-    const { error } = await supabase
-      .from('player_characters')
-      .delete()
-      .eq('player_id', userId)
-      .eq('char_id', charId);
+    if (!expected) throw new Error(upgrade);
+    const { data, error } = await supabase.rpc('delete_vault_character', {
+      p_owner: userId, p_char: charId, p_expected: expected,
+    });
+    checkScope(owner);
     if (error) throw error;
+    if (data !== true) throw new Error(conflict);
+    // Suppress re-creation on sign-in. The next deliberate save on this
+    // device may only insert, never replace a remotely re-created row.
+    const local = readRosterForUpdate()[charId];
+    if (local) remember(charId, null, local);
+    else forget(charId);
     knownCloudIds.delete(charId);
     lastCloudLiveIds.delete(charId);
-    pending.delete(charId);   // don't immediately re-upload it from a queued edit
+    pending.delete(charId);
+    if (!pending.size && !unresolved.size) setStatus('idle');
     recomputeHidden();
     fetchCloudCount();
     return { error: null };
@@ -429,37 +516,21 @@ export async function deleteFromCloud(charId) {
   }
 }
 
-function applyRemoteRow(row) {
-  if (!row) return;
-  if (row.deleted_at) return;                 // ignore tombstones; cloud is a backup
-  knownCloudIds.add(row.char_id);
-  if (loadGraveyard().has(row.char_id)) return; // deleted here — don't resurrect
-
-  const next = readRosterForUpdate();
-  const before = JSON.stringify(next[row.char_id]);
-  mergeRowInto(next, row);
-  lastCloudLiveIds.add(row.char_id);
-  if (JSON.stringify(next[row.char_id]) === before) return;
-
-  applyingRemote = true;
-  try { saveAll(next); } finally { applyingRemote = false; }
-  snapshot = next;
-  pending.delete(row.char_id);
-  fetchCloudCount();
-}
-
 // ── Auth lifecycle ────────────────────────────────────────────────────────
 
 function subscribeRealtime(uid) {
+  const owner = currentScope();
   if (realtimeCh) { supabase.removeChannel(realtimeCh); realtimeCh = null; }
   realtimeCh = supabase
     .channel(`vault-${uid}`)
     .on('postgres_changes',
       { event: '*', schema: 'public', table: 'player_characters', filter: `player_id=eq.${uid}` },
       (payload) => {
-        if (uid !== userId || payload.eventType === 'DELETE') return;
-        try { applyRemoteRow(payload.new); }
-        catch (e) { setStatus('error', `Realtime: ${e?.message || String(e)}`); }
+        if (owner !== currentScope() || uid !== userId || payload.eventType === 'DELETE') return;
+        if (payload.new?.player_id && payload.new.player_id !== uid) return;
+        // Read the current row instead of trusting a delayed event payload.
+        if (!payload.new?.vault_revision || payload.new.vault_revision !== bases.get(payload.new.char_id)?.revision)
+          void pullVaultNow();
       })
     .subscribe();
 }
@@ -468,50 +539,58 @@ function unsubscribeRealtime() {
   if (realtimeCh) { supabase.removeChannel(realtimeCh); realtimeCh = null; }
 }
 
-async function onSignedIn(uid) {
-  if (userId === uid) return;
-  if (userId) onSignedOut();
+// Invalidate work synchronously inside the Auth callback. Only network
+// work is deferred, so a sign-out cannot race a queued sign-in timer.
+function activate(uid, defer) {
+  if (uid === userId) {
+    if (!uid) setStatus('unauth');
+    return;
+  }
   userId = uid;
-  snapshot = loadAll();
-  subscribeRealtime(uid);
-  await pullVaultNow();
-}
-
-function onSignedOut() {
-  userId = null;
+  clearTimeout(pushTimer);
+  pending.clear();
+  bases.clear();
+  unresolved.clear();
+  writeTail = Promise.resolve();
   unsubscribeRealtime();
-  setCloudCount(null);
-  setHiddenCount(0);
   knownCloudIds.clear();
   lastCloudLiveIds = new Set();
-  pending.clear();
-  clearTimeout(pushTimer);
-  setStatus('unauth');
+  selectAccount(uid);
+  snapshot = loadAll();
+  setCloudCount(null);
+  setHiddenCount(0);
+  setStatus(uid ? 'pulling' : 'unauth');
+  if (!uid) return;
+  const owner = currentScope();
+  const connect = () => {
+    if (owner !== currentScope()) return;
+    subscribeRealtime(uid);
+    return pullVaultNow();
+  };
+  if (defer) setTimeout(connect, 0);
+  else return connect();
 }
 
-export async function startVaultAutoSync() {
-  if (started) return;
+async function initialize() {
   if (!isConfigured()) { setStatus('offline'); return; }
-  started = true;
-
   subscribe(onLocalChange);
-  snapshot = loadAll();
-
-  // Return immediately from the Auth callback so requests can acquire
-  // the session lock. Ignore work superseded by a later account change.
-  let generation = 0;
-  supabase.auth.onAuthStateChange((evt, session) => {
-    if (evt === 'SIGNED_IN' && session?.user) {
-      const ticket = ++generation;
-      setTimeout(() => { if (ticket === generation) onSignedIn(session.user.id); }, 0);
-    } else if (evt === 'SIGNED_OUT') {
-      generation++;
-      onSignedOut();
-    }
+  let changed = false;
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event !== 'SIGNED_IN' && event !== 'SIGNED_OUT' && event !== 'INITIAL_SESSION') return;
+    changed = true;
+    activate(event === 'SIGNED_OUT' ? null : session?.user?.id || null, true);
   });
+  // A cached Supabase session identifies the local partition offline.
+  // Server access is still subject to the authenticated session and RLS.
+  const auth = supabase.auth;
+  const { data, error } = auth.getSession ? await auth.getSession() : await auth.getUser();
+  if (changed) return;
+  if (error) throw error;
+  const uid = data?.session?.user?.id || data?.user?.id || null;
+  if (!uid) setStatus('unauth');
+  return activate(uid, !!auth.getSession);
+}
 
-  const { data } = await supabase.auth.getUser();
-  if (generation) return;
-  if (data?.user) await onSignedIn(data.user.id);
-  else            setStatus('unauth');
+export function startVaultAutoSync() {
+  return startup ??= initialize();
 }

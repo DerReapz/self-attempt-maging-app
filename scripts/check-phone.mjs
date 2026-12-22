@@ -1,0 +1,183 @@
+// Run against a synthetic local roster, never a real vault or campaign.
+import { createServer } from 'vite';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright-core');
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+
+const dir = await mkdtemp('phone-fixture-');
+let vite, browser;
+try {
+  await writeFile(dir+'/index.html', `<meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>*{box-sizing:border-box;margin:0;padding:0}html,body,#root{height:100%}</style>
+    <div id="root"></div><script type="module" src="./entry.jsx"></script>`);
+  await writeFile(dir+'/entry.jsx', `
+    import {createRoot} from 'react-dom/client';
+    import {ThemeProvider} from '/src/context/ThemeContext.jsx';
+    import Sheet from '/src/editions/mage-ascension-2e/Sheet.jsx';
+    import {blank, ID} from '/src/editions/mage-ascension-2e/schema.js';
+    import {createCharacterRecord, loadAll, saveAll} from '/src/utils/storage.js';
+    const sheet=blank();
+    sheet.identity.name='Long Character Name For Mobile Layout Testing';
+    sheet.weapons[0].Weapon='Test blade';
+    sheet.gearCarried[0]='Brass lantern';
+    sheet.page4.hair='Auburn';
+    if(!loadAll().demo) saveAll({demo:createCharacterRecord(sheet,{id:'demo',editionId:ID,schemaVersion:1})});
+    createRoot(document.querySelector('#root')).render(<ThemeProvider><Sheet charId="demo"/></ThemeProvider>);
+  `);
+  vite=await createServer({server:{host:'127.0.0.1',port:5173}});
+  await vite.listen();
+  browser=await chromium.launch({channel:'chrome'});
+  const page=await browser.newPage({isMobile:true,hasTouch:true});
+  page.setDefaultTimeout(8000);
+  await page.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+  page.on('pageerror',error=>console.error(error.message));
+  await page.setViewportSize({width:360,height:760});
+  await page.goto(vite.resolvedUrls.local[0]+dir+'/index.html');
+  const menu=page.getByLabel('Sheet section');
+  for (const width of [320,360,390,430]) {
+    await page.setViewportSize({width,height:760});
+    await menu.selectOption('map:0');
+    const map=page.locator('.sheet-map');
+    await map.waitFor();
+    assert.equal(await map.locator('.map-section').count(),6);
+    assert.equal(await map.getByRole('textbox').count(),0);
+    const view=page.locator('.player-sheet');
+    assert.ok(await view.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    const target=map.getByRole('button',{name:'Zoom into Advantages & health'});
+    await target.evaluate(el=>el.scrollIntoView({block:'center'}));
+    const offset=await view.evaluate(el=>el.scrollTop);
+    await target.tap();
+    await page.getByRole('button',{name:'Willpower 3',exact:true}).waitFor();
+    assert.ok((await page.locator('.arete .dots button').first().boundingBox()).width>=44);
+    await page.getByRole('button',{name:'Back to sheet'}).tap();
+    await map.waitFor();
+    const restored=await view.evaluate(el=>el.scrollTop);
+    assert.ok(Math.abs(restored-offset)<3,'Restore overview position at '+width+'px from '+offset+' to '+restored);
+    await page.getByRole('button',{name:'Sheet II',exact:true}).tap();
+    await map.getByRole('button',{name:'Zoom into Weapons & armour'}).tap();
+    await page.getByLabel('Weapons 1 Damage').waitFor();
+    await page.keyboard.press('Escape');
+    await map.getByRole('button',{name:'Zoom into Weapons & armour'}).waitFor();
+    assert.ok(await view.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    for (const [leaf,zone,section] of [['III','Possessions','2:possessions'],['IV','Description','3:description']]) {
+      await page.getByRole('button',{name:'Sheet '+leaf,exact:true}).tap();
+      await map.getByRole('button',{name:'Zoom into '+zone}).tap();
+      await page.waitForFunction(v=>document.querySelector('.phone-nav select')?.value===v,section);
+      await page.getByRole('button',{name:'Back to sheet'}).tap();
+      await map.getByRole('button',{name:'Zoom into '+zone}).waitFor();
+    }
+    for (const value of ['0:identity','0:attributes','0:abilities','0:spheres','0:backgrounds','1:merits','1:effects','1:weapons','1:talismans','2','3','4','5','0:advantages']) {
+      await menu.selectOption(value);
+      await page.waitForFunction(v=>document.querySelector('.phone-nav select')?.value===v,value);
+      const overflow=await page.locator('.player-sheet').evaluate(el=>el.scrollWidth-el.clientWidth);
+      assert.ok(overflow<=1, width+'px '+value+' overflows by '+overflow);
+      if (value==='1:weapons') assert.ok(await page.getByLabel('Weapons 1 Damage').isVisible());
+    }
+    console.log('Phone layout passed at '+width+'px');
+  }
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const active=()=>page.locator('.will:not(:disabled)').count();
+  await button('Willpower 3').tap();
+  assert.equal(await active(),3);
+  await button('Willpower box 2 available').tap();
+  await button('Willpower 7').tap();
+  assert.equal(await active(),7);
+  assert.ok(await button('Willpower box 2 spent').isVisible());
+  await button('Quintessence 6').tap();
+  await page.getByText('Quintessence · 6',{exact:true}).waitFor();
+  await page.getByText('2nd Edition · Saved',{exact:true}).waitFor();
+  await page.reload();
+  await menu.selectOption('0:advantages');
+  await button('Willpower box 2 spent').waitFor();
+  assert.equal(await active(),7);
+  assert.equal(await button('Quintessence 6').getAttribute('aria-pressed'),'true');
+  assert.equal(await button('Paradox 1').getAttribute('aria-pressed'),'false');
+  await button('Willpower box 2 spent').tap();
+  await button('Willpower box 2 available').waitFor();
+  await button('Quintessence 6').tap();
+  await page.getByText('Quintessence · 5',{exact:true}).waitFor();
+  const [download]=await Promise.all([page.waitForEvent('download'),button('PDF').tap()]);
+  assert.match(download.suggestedFilename(),/\.pdf$/);
+  assert.equal(await download.failure(),null);
+  const {PDFDocument,PDFName}=await import('pdf-lib');
+  const {readFile}=await import('node:fs/promises');
+  const pdf=await PDFDocument.load(await readFile(await download.path()));
+  assert.ok(pdf.getPageCount()>=4);
+  for (const leaf of pdf.getPages().slice(0,4)) {
+    assert.deepEqual(leaf.getSize(),{width:612,height:792});
+    assert.ok(leaf.node.Resources().lookup(PDFName.of('XObject')).keys().length>=2);
+  }
+  console.log('Verified original four-page PDF with field overlays');
+  console.log('Willpower, Quintessence, persistence and PDF download passed');
+  // Exercise the real banner and Settings against a fake native bridge.
+  await writeFile(dir+'/updates.html', `<meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>*{box-sizing:border-box;margin:0;padding:0}</style>
+    <div id="root"></div><script type="module" src="./updates.jsx"></script>`);
+  await writeFile(dir+'/updates.jsx', `
+    import {createRoot} from 'react-dom/client';
+    import {useState} from 'react';
+    import {ThemeProvider} from '/src/context/ThemeContext.jsx';
+    import Settings,{useAppUpdates,UpdateNotice} from '/src/components/AppUpdates.jsx';
+    window.installs=[];
+    window.release='101';
+    const api={
+      ready:async()=>({channel:'mage-player-'+location.search.slice(1)+'-v1',version:100,bundled:100}),
+      check:async ({install})=>{
+        if (!install || install!==window.release) return {available:window.release,name:window.release.startsWith('apk-')?'9.0.0':undefined};
+        window.installs.push(install);
+        if (window.installs.length===1) throw Error('Verification failed');
+        if (install.startsWith('apk-')) return {available:install,opened:true};
+        return {installed:true};
+      }
+    };
+    function Fixture(){
+      const u=useAppUpdates(api);
+      const [home,setHome]=useState(false);
+      return <>
+        <button onClick={()=>setHome(true)}>Open roster</button>
+        <UpdateNotice updates={u} home={home}/>
+        <Settings updates={u}/>
+      </>;
+    }
+    createRoot(document.querySelector('#root')).render(<ThemeProvider><Fixture/></ThemeProvider>);
+  `);
+  for (const track of ['public','staging']) {
+    await page.setViewportSize({width:320,height:680});
+    await page.goto(vite.resolvedUrls.local[0]+dir+'/updates.html?'+track);
+    await button('Install and restart').waitFor();
+    assert.equal(await button('Update now').count(),0);
+    await button('Open roster').tap();
+    const notice=page.getByRole('complementary',{name:'App update'});
+    await notice.waitFor();
+    assert.match(await notice.innerText(),track==='public'?/Mage Player \[full\]/:/Mage Player \[test\]/);
+    assert.ok(await notice.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await button('Later').tap();
+    await button('Check for updates').tap();
+    assert.equal(await button('Update now').count(),0);
+    assert.deepEqual(await page.evaluate(()=>window.installs),[]);
+    // A new APK: Android takes over, and closing its prompt leaves the button usable.
+    await page.evaluate(()=>{window.release='apk-103';window.installs=['earlier'];});
+    await button('Check for updates').tap();
+    assert.match(await notice.innerText(),/9\.0\.0 · Android will ask you to confirm/);
+    for (let tries=1; tries<=2; tries++) {
+      await notice.getByRole('button',{name:'Update now'}).tap();
+      await notice.getByText('Tap Install when Android asks').waitFor();
+      assert.equal(await page.evaluate(()=>window.installs.length),tries+1);
+    }
+    assert.ok(await notice.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await page.screenshot({path:process.env.SHOT||'/dev/null',type:'png'});
+    await page.evaluate(()=>{window.installs=[];});
+    await page.evaluate(()=>{window.release='102';});
+    await button('Check for updates').tap();
+    await button('Update now').tap();
+    await button('Retry update').tap();
+    await page.getByText('Restarting Mage…').first().waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.installs),['102','102']);
+    console.log(track+' notification, defer, newer version, one-tap install, APK handover and retry passed');
+  }
+} finally {
+  await browser?.close();
+  await vite?.close();
+  await rm(dir,{recursive:true,force:true});
+}

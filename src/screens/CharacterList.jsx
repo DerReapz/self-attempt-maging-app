@@ -1,18 +1,21 @@
+import { currentScope, checkScope } from '../utils/accountScope.js';
 import { restoreRecords as mergeBackup } from '../utils/restore.js';
-import { canEditLegacy } from '../utils/canEditLegacy.js';
 import { useEffect, useState, useRef } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { Toast } from '../components/SharedUI.jsx';
 import CloudVaultModal from '../components/CloudVaultModal.jsx';
-import { loadAll, saveAll, newId, parseCharacterBackup, normalizeCharacterRecord, exportCharsToJson, subscribe } from '../utils/storage.js';
+import { loadAll, readRosterForUpdate, saveAll, newId, normalizeCharacterRecord, exportCharsToJson, parseCharacterBackup, subscribe } from '../utils/storage.js';
 import { exportCharAsPDF } from '../utils/pdfExport.js';
-import { exportAllAsPDFZip, importFromPDF, importFromPDFZip } from '../utils/backup.js';
+import { exportAllAsPDFZip, importFromPDFZip } from '../utils/backup.js';
 import { getKnownVaultIds, pushAllVault, subscribeVaultStatus } from '../lib/vault.js';
 import { getUser, subscribeSyncIssue } from '../lib/dmSync.js';
+import { UNCONFIRMED_EDITION_ID, resolveEditionId } from '../utils/editionMetadata.js';
+import { inspectPdf } from '../utils/pdfInspection.js';
+import { mapImportedCharacterPayload } from '../editions/registry.js';
 
-const restoreRecords = records => mergeBackup(records, undefined, getKnownVaultIds());
 
-export default function CharacterList({ onOpen, onStartCreate }) {
+
+export default function CharacterList({ onOpen, onStartCreate, importActionRef, onPreviewPdf }) {
   const G = useTheme();
   const card = { background: G.card, border: `1px solid ${G.border}`, borderRadius: 3, padding: '12px 14px', marginBottom: 12 };
   const btnS = (extra = {}) => ({ fontFamily: 'Cinzel,serif', fontSize: 11, letterSpacing: '.15em', border: `1px solid ${G.gold}`, borderRadius: 3, background: 'transparent', color: G.gold, padding: '9px 18px', cursor: 'pointer', ...extra });
@@ -21,6 +24,7 @@ export default function CharacterList({ onOpen, onStartCreate }) {
   const [chars,       setChars]       = useState(loadAll);
   const [toast,       setToast]       = useState('');
   const [busy,        setBusy]        = useState(false);
+  const [vaultError, setVaultError] = useState('');
   const [vaultStatus, setVaultStatus] = useState('offline');
   const [signedIn,    setSignedIn]    = useState(false);
   const [showCloud,   setShowCloud]   = useState(false);
@@ -28,7 +32,8 @@ export default function CharacterList({ onOpen, onStartCreate }) {
 
   useEffect(() => subscribe((next) => setChars(next)), []);
 
-  useEffect(() => subscribeVaultStatus((s) => {
+  useEffect(() => subscribeVaultStatus((s, error) => {
+    setVaultError(error);
     // When the auto-pull on sign-in finishes, surface a toast so the user
     // knows the cloud round-trip happened (or failed visibly).
     if (lastStatusRef.current === 'pulling' && s === 'idle') {
@@ -47,15 +52,23 @@ export default function CharacterList({ onOpen, onStartCreate }) {
     setTimeout(() => setToast(''), ms);
   };
 
-  const handleNew = () => {
-    const id = newId();
-    const updated = { ...loadAll(), [id]: { id, createdAt: Date.now(), updatedAt: Date.now(), sheet: null } };
-    saveAll(updated);
-    setChars(updated);
-    onOpen(id);
+  const mapEditionImport = (payload, sourceType) => {
+    const hasWrapper = payload && typeof payload === 'object'
+      && Object.prototype.hasOwnProperty.call(payload, 'sheet');
+    const editionId = resolveEditionId(hasWrapper ? payload.editionId : null);
+    const result = mapImportedCharacterPayload(editionId, sourceType, payload);
+    if (!result.ok) {
+      throw new Error(result.message || `Character import rejected (${result.code || 'unknown error'}).`);
+    }
+    return result.character;
   };
 
   const handleImport = async () => {
+    const owner = currentScope();
+    const restoreRecords = records => {
+      checkScope(owner);
+      return mergeBackup(records, undefined, getKnownVaultIds());
+    };
     if (busy) return;
     setBusy(true);
     try {
@@ -63,6 +76,7 @@ export default function CharacterList({ onOpen, onStartCreate }) {
         const inp = Object.assign(document.createElement('input'), {
           type: 'file', accept: '.mage,.json,.pdf,.zip',
         });
+        inp.oncancel = () => rej(new Error('No file'));
         inp.onchange = (e) => {
           const f = e.target.files?.[0];
           f ? res(f) : rej(new Error('No file'));
@@ -75,32 +89,76 @@ export default function CharacterList({ onOpen, onStartCreate }) {
       const name = file.name.toLowerCase();
 
       if (name.endsWith('.pdf')) {
-        const ch      = await importFromPDF(file);
-        const id      = ch.id || newId();
-        if (!restoreRecords([normalizeCharacterRecord(ch, id)])) return;
-        toast2(`Restored "${ch.sheet?.identity?.name || 'Unnamed Mage'}" from PDF ✓`);
+        const pdf = await inspectPdf(new Uint8Array(await file.arrayBuffer()), {
+          extractFields: true, extractText: true,
+        });
+        checkScope(owner);
+        if (pdf.kind === 'ordinary' || pdf.kind === 'acroform') {
+          onPreviewPdf({ filename: file.name, source: pdf });
+          return;
+        }
+        if (pdf.kind === 'xfa') throw new Error('XFA forms cannot be imported. Try a standard AcroForm.');
+        if (pdf.kind !== 'mage-backup') throw new Error(pdf.reason || 'No readable sheet content.');
+        const payload = pdf.payload;
+        const imported = mapEditionImport(payload, 'mage-data-pdf-payload');
+        const record = normalizeCharacterRecord(imported, imported?.id || newId());
+        if (!record?.sheet) throw new Error('The PDF did not contain a valid character sheet.');
+        if (!restoreRecords([record])) return;
+        toast2(`Restored "${record.sheet?.identity?.name || 'Unnamed Mage'}" from PDF ✓`);
 
       } else if (name.endsWith('.zip')) {
-        const { chars, skipped } = await importFromPDFZip(file);
-        if (!restoreRecords(chars.map(ch => normalizeCharacterRecord(ch, ch.id || newId())))) return;
-        const skipNote = skipped.length ? ` (${skipped.length} skipped)` : '';
-        toast2(`Restored ${chars.length} character${chars.length !== 1 ? 's' : ''} from ZIP${skipNote} ✓`, 4000);
+        const { chars: importedChars, skipped } = await importFromPDFZip(file);
+        const records = [];
+        let invalid = 0;
+        for (const payload of importedChars) {
+          let record;
+          try {
+            const imported = mapEditionImport(payload, 'mage-data-pdf-payload');
+            record = normalizeCharacterRecord(imported, imported?.id || newId());
+          } catch {
+            invalid += 1;
+            continue;
+          }
+          if (!record?.sheet) {
+            invalid += 1;
+            continue;
+          }
+          records.push(record);
+        }
+        const restored = records.length;
+        if (!restored) throw new Error('No valid character sheets could be restored from this ZIP.');
+        if (!restoreRecords(records)) return;
+        const skippedCount = skipped.length + invalid;
+        const skipNote = skippedCount ? ` (${skippedCount} skipped)` : '';
+        toast2(`Restored ${restored} character${restored !== 1 ? 's' : ''} from ZIP${skipNote} ✓`, 4000);
 
       } else {
-        const data    = JSON.parse(await file.text());
-        if (!restoreRecords(Object.values(parseCharacterBackup(data)))) return;
-        toast2('Character imported ✓');
+        const data = JSON.parse(await file.text());
+        const imported = parseCharacterBackup(data);
+        const mapped = Object.entries(imported).map(([id, payload]) => {
+          const character = mapEditionImport(payload, 'app-json-backup-record');
+          const record = normalizeCharacterRecord(character, id);
+          if (!record?.sheet) throw new Error(`Character ${id} does not contain valid sheet data.`);
+          return record;
+        });
+        if (!restoreRecords(mapped)) return;
+        const count = mapped.length;
+        toast2(`Restored ${count} character${count !== 1 ? 's' : ''} from JSON ✓`, 4000);
       }
     } catch (e) {
-      if (e.message !== 'No file') toast2('Import failed: ' + e.message);
+      if (e.message !== 'No file') toast2('Import failed: ' + e.message, 6000);
     } finally {
       setBusy(false);
     }
   };
 
+  useEffect(() => {
+    if (importActionRef) importActionRef.current = handleImport;
+  }, [importActionRef, handleImport]);
+
   const handleExportAll = async () => {
     try {
-      const uri = await exportCharsToJson();
+      const uri = await exportCharsToJson(chars);
       toast2(uri ? `Saved to ${uri}` : 'Characters exported ✓', 4000);
     } catch (e) {
       toast2('Export failed: ' + e.message);
@@ -112,8 +170,12 @@ export default function CharacterList({ onOpen, onStartCreate }) {
     setBusy(true);
     try {
       toast2('Building PDF backup…', 60000);
-      await exportAllAsPDFZip(chars);
-      toast2('Backup ZIP downloaded ✓', 4000);
+      const exportable = Object.fromEntries(
+        Object.entries(chars)
+          .map(([id, record]) => [id, normalizeCharacterRecord(record, id)])
+          .filter(([, record]) => record !== null),
+      );
+      toast2(await exportAllAsPDFZip(exportable), 4000);
     } catch (e) {
       toast2('Backup failed: ' + e.message);
     } finally {
@@ -123,16 +185,29 @@ export default function CharacterList({ onOpen, onStartCreate }) {
 
   const handleDelete = (id, name) => {
     if (!window.confirm(`Delete "${name || 'Unnamed Mage'}"?`)) return;
-    const updated = { ...loadAll() };
-    delete updated[id];
-    saveAll(updated);
-    setChars(updated);
+    try {
+      const updated = readRosterForUpdate();
+      delete updated[id];
+      saveAll(updated);
+      setChars(updated);
+    } catch (error) {
+      toast2('Delete failed: ' + error.message, 6000);
+    }
+  };
+
+  const handleExportSingleJson = async (ch) => {
+    try {
+      const safeName = (ch.sheet?.identity?.name || 'mage_character').replace(/[^a-z0-9_ -]/gi, '_');
+      const uri = await exportCharsToJson({ [ch.id]: ch }, `${safeName}.json`);
+      toast2(uri ? `Saved to ${uri}` : 'Character JSON exported ✓', 4000);
+    } catch (e) {
+      toast2('JSON export failed: ' + e.message);
+    }
   };
 
   const handleExportSingle = async (ch) => {
     try {
-      await exportCharAsPDF(ch);
-      toast2('PDF downloaded ✓');
+      toast2(await exportCharAsPDF(ch), 4000);
     } catch (e) {
       toast2('PDF export failed: ' + e.message);
     }
@@ -174,7 +249,10 @@ export default function CharacterList({ onOpen, onStartCreate }) {
     }
   };
 
-  const sorted = Object.entries(chars).map(([id, ch]) => normalizeCharacterRecord(ch, id)).filter(Boolean).sort((a, b) => b.updatedAt - a.updatedAt);
+  const sorted = Object.entries(chars)
+    .map(([id, record]) => normalizeCharacterRecord(record, id))
+    .filter(Boolean)
+    .sort((a, b) => b.updatedAt - a.updatedAt);
 
   return (
     <div style={{ minHeight: '100%', background: G.bg, backgroundImage: 'radial-gradient(ellipse at 20% 10%,#1a1208 0%,transparent 55%)', overflowY: 'auto' }}>
@@ -189,7 +267,7 @@ export default function CharacterList({ onOpen, onStartCreate }) {
 
       <div style={{ padding: '12px 16px 0' }}>
         <button
-          onClick={onStartCreate}
+          disabled={busy} onClick={onStartCreate}
           style={{
             width: '100%', fontFamily: 'Cinzel,serif', fontSize: 12, letterSpacing: '.18em',
             border: `1px solid ${G.gold}`, borderRadius: 3, cursor: 'pointer',
@@ -199,14 +277,12 @@ export default function CharacterList({ onOpen, onStartCreate }) {
           }}
         >
           <span style={{ fontSize: 18 }}>✦</span>
-          GUIDED CHARACTER CREATION
+          {busy ? 'WORKING…' : 'CREATE OR IMPORT CHARACTER'}
           <span style={{ fontSize: 18 }}>✦</span>
         </button>
       </div>
       <div style={{ display: 'flex', gap: 10, padding: '0 16px 12px', flexWrap: 'wrap' }}>
-        <button style={btnS({ fontSize: 10, color: G.goldDim, borderColor: `${G.gold}55` })} onClick={handleNew}>+ Blank Sheet</button>
-        <button style={btnS({ fontSize: 10, color: G.goldDim, borderColor: `${G.gold}55` })} onClick={handleImport} disabled={busy}>{busy ? 'Importing…' : '↑ Import / Restore'}</button>
-        <button style={btnS({ fontSize: 10, color: G.goldDim, borderColor: `${G.gold}55` })} onClick={handleExportAll}>↓ Export .mage</button>
+        <button style={btnS({ fontSize: 10, color: G.goldDim, borderColor: `${G.gold}55` })} onClick={handleExportAll}>↓ Export JSON backup</button>
         <button style={btnS({ fontSize: 10, color: G.teal, borderColor: `${G.teal}55` })} onClick={handleBackupZip} disabled={busy}>{busy ? 'Building…' : '↓ Backup PDF ZIP'}</button>
         {signedIn && (
           <button
@@ -235,7 +311,8 @@ export default function CharacterList({ onOpen, onStartCreate }) {
       </div>
 
       <div style={{ padding: '0 16px 100px', maxWidth: 620, margin: '0 auto' }}>
-        {syncIssue && <p role="alert" style={{ color: G.red }}>{syncIssue}</p>}
+        {vaultError && <p role="alert" style={{ color: G.red }}>{vaultError}</p>}
+        {syncIssue && <p role="alert" style={{ color: G.red, marginBottom: 10 }}>{syncIssue}</p>}
         {sorted.length === 0 && (
           <div style={{ textAlign: 'center', color: G.goldDim, fontSize: 15, fontStyle: 'italic', marginTop: 40 }}>
             No characters yet. Create your first mage above.
@@ -244,15 +321,11 @@ export default function CharacterList({ onOpen, onStartCreate }) {
         {sorted.map((ch) => {
           const s    = ch.sheet;
           const name = s?.identity?.name || 'Unnamed Mage';
-          const trad = s?.identity?.tradition || '—';
-          if (!canEditLegacy(ch)) return (
-            <div key={ch.id} style={card}>
-              <strong>{typeof name === 'string' ? name : 'Shared character'}</strong>
-              <p style={{ color: G.textDim, fontSize: 14 }}>Read-only data · Open the edition-aware Mage app to edit this sheet. JSON backups include it.</p>
-            </div>
-          );
-          const arete = (s?.arete || []).filter(Boolean).length;
-          const ts = new Date(ch.updatedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+          const trad = ch.editionId === 'mage-ascension-m20' ? 'M20 · ' + (s?.identity?.affiliation || 'Unaffiliated') : (ch.editionId === 'mage-ascension-2e' ? '2E · ' : '') + (s?.identity?.tradition || '—');
+          const arete = Array.isArray(s?.arete) ? s.arete.filter(Boolean).length : Number.isSafeInteger(s?.arete) ? s.arete : '—';
+          const ts = ch.updatedAt
+            ? new Date(ch.updatedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+            : '—';
           return (
             <div
               key={ch.id}
@@ -269,9 +342,15 @@ export default function CharacterList({ onOpen, onStartCreate }) {
               </div>
               <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                 <button
+                  onClick={(e) => { e.stopPropagation(); handleExportSingleJson(ch); }}
+                  title="Export character JSON backup"
+                  style={{ fontFamily: 'Cinzel,serif', fontSize: 9, border: `1px solid ${G.gold}44`, borderRadius: 3, background: 'transparent', color: G.goldDim, padding: '5px 7px', cursor: 'pointer' }}
+                >JSON</button>
+                <button
                   onClick={(e) => { e.stopPropagation(); handleExportSingle(ch); }}
+                  title="Export character PDF"
                   style={{ fontFamily: 'Cinzel,serif', fontSize: 10, border: `1px solid ${G.gold}44`, borderRadius: 3, background: 'transparent', color: G.goldDim, padding: '5px 10px', cursor: 'pointer' }}
-                >↓</button>
+                >PDF</button>
                 <button
                   onClick={(e) => { e.stopPropagation(); handleDelete(ch.id, name); }}
                   style={{ fontFamily: 'Cinzel,serif', fontSize: 10, border: `1px solid ${G.red}`, borderRadius: 3, background: 'transparent', color: G.red, padding: '5px 10px', cursor: 'pointer' }}
