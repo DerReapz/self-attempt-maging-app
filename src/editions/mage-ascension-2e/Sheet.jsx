@@ -2,16 +2,20 @@ import { updateWillpower, willpowerBoxes } from './willpower.js';
 import Combat from './Combat.jsx';
 import { manualMark } from './combat.js';
 import Overview from "./Overview.jsx";
+import { captureZoom, playZoom, stopZoom } from './zoom.js';
 import { useLayoutEffect, useEffect, useState, useRef } from 'react';
 import { readRosterForUpdate, subscribe } from '../../utils/storage.js';
 import { saveCharacterEdits } from '../../utils/rosterEdits.js';
 import { exportToPDF } from '../../utils/pdfExport.js';
-import { validate, tables, talismanRows } from './schema.js';
+import { attributes, abilities, validate, tables, talismanRows } from './schema.js';
 import { Frame, Identity, Traits, Advantages, Details } from './Fields.jsx';
 import Experience from './Experience.jsx';
 import InventoryPage from '../InventoryPage.jsx';
 import HistoryPage from '../history/HistoryPage.jsx';
 
+// Each attribute and ability table is its own selection on the page and in the section menu.
+const traitTables=Object.entries({attributes,abilities}).map(([section,groups])=>
+  ({section,names:Object.keys(groups).map(name=>name.toLowerCase())}));
 const card={background:'var(--paper)',border:'1px solid var(--line)',padding:14,marginBottom:12,borderRadius:6,minWidth:0};
 export function withField(sheet,[key,...rest],value) {
   const next=Array.isArray(sheet)?sheet.slice():{...sheet};
@@ -40,9 +44,17 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
   const header=useRef(null);
   const scroll=useRef([0,0,0,0]);
   const pendingScroll=useRef(null);
+  const zoom=useRef(null);
+  useEffect(()=>stopZoom,[]);
   const showingMap=phone && overview;
+  const traits=traitTables.find(t=>t.names.includes(part));
   function open(value,trigger) {
-    if (showingMap) scroll.current[mapPage]=header.current.closest('.second').scrollTop;
+    const root=header.current.closest('.second');
+    if (showingMap) scroll.current[mapPage]=root.scrollTop;
+    // Only a tapped table zooms in. The section menu jumps straight there.
+    stopZoom();
+    zoom.current=trigger ? captureZoom(root,value) : null;
+    root.toggleAttribute('data-zoomed',!!zoom.current);
     const [page,section]=value.split(':');
     const isMap=page==='map';
     if (isMap) setMapPage(Number(section));
@@ -60,9 +72,21 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
       header.current.closest('.second').scrollTop=pendingScroll.current;
       pendingScroll.current=null;
     }
+    if (zoom.current) {
+      const root=header.current.closest('.second'), move=zoom.current;
+      zoom.current=null;
+      if (move.layer) playZoom(root,move);
+      else {
+        const page=captureZoom(root,move.from);
+        if (page) playZoom(root,page,true);
+      }
+    }
   });
   function navigate(event) { open(event.target.value); }
-  function zoomOut() { open('map:'+mapPage); }
+  function zoomOut() {
+    open('map:'+mapPage);
+    if (tab<4) zoom.current={from:tab+':'+(tab===0?part:tab===1?detail:panel)};
+  }
   useEffect(()=>{
     if (!phone || overview) return;
     const escape=e=>{if(e.key==='Escape' && !e.defaultPrevented) zoomOut();};
@@ -137,8 +161,12 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
           <option value="map:3">Sheet IV · History</option>
           <optgroup label="Character">
             <option value="0:identity">Identity</option>
-            <option value="0:attributes">Attributes</option>
-            <option value="0:abilities">Abilities</option>
+            <option value="0:physical">Physical</option>
+            <option value="0:social">Social</option>
+            <option value="0:mental">Mental</option>
+            <option value="0:talents">Talents</option>
+            <option value="0:skills">Skills</option>
+            <option value="0:knowledges">Knowledges</option>
             <option value="0:spheres">Spheres &amp; foci</option>
             <option value="0:advantages">Advantages &amp; health</option>
             <option value="0:backgrounds">Backgrounds &amp; traits</option>
@@ -184,6 +212,8 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
     </>:tab===5?<Combat sheet={sheet} commit={commit}/>:tab===4?<Experience sheet={sheet} commit={commit}/>:tab===0 && phone ? (part==='identity' ? <>
       <Identity {...props}/><button className="edition-switch" onClick={()=>save() && onEditionSettings()}>Character edition</button>
     </> : ['advantages','backgrounds'].includes(part) ? <Advantages {...props} part={part}/> :
+      traits ? <Traits phone key={traits.section} {...props} section={traits.section}
+        table={traits.names.indexOf(part)} setTable={i=>setPart(traits.names[i])}/> :
       <Traits phone key={part} {...props} section={part}/>) : tab===0?<>
       <Identity {...props}/><Traits {...props} section="attributes"/><Traits {...props} section="abilities"/>
       <Traits {...props} section="spheres"/><Advantages {...props}/>

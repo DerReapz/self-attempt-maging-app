@@ -31,8 +31,9 @@ export function Identity({sheet,patch,guided}) {
     })}
   </div>{guided && <p>Choose a name, concept, Nature, Demeanor, Essence and Tradition. Your player name is separate from your login.</p>}</section>;
 }
-export function Traits({section,sheet,patch,guided=false,phone=false}) {
-  const [category,setCategory]=useState(0);
+export function Traits({section,sheet,patch,guided=false,phone=false,table,setTable}) {
+  const [own,setOwn]=useState(0);
+  const category=table ?? own, setCategory=setTable ?? setOwn;
   const [open,setOpen]=useState({});
   const isAttr=section==='attributes', magic=section==='spheres';
   const groups=magic?{First:spheres.slice(0,3),Second:spheres.slice(3,6),Third:spheres.slice(6)}:isAttr?attributes:abilities;
