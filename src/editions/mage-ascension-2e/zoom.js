@@ -8,9 +8,12 @@ const clamp=(n,low,high)=>Math.min(high,Math.max(low,n));
 export function zoomFrame(region,page,view) {
   const scale=clamp(Math.min(view.w/region.w,view.h/region.h),MIN,MAX);
   const axis=(at,size,pageAt,pageSize,room)=>{
-    const move=room/2-scale*(at+size/2);
-    // Do not run past the edge of the page when it can fill the view.
-    return pageSize*scale<room ? move : clamp(move,room-scale*(pageAt+pageSize),-scale*pageAt);
+    const from=at+size/2, middle=room/2;
+    // Rather not run past the edge of the page when it can fill the view.
+    const wanted=pageSize*scale<room ? middle :
+      clamp(middle,room-scale*(pageAt+pageSize-from),scale*(from-pageAt));
+    // But a table only ever moves towards the middle, or grows where it is.
+    return clamp(wanted,Math.min(from,middle),Math.max(from,middle))-scale*from;
   };
   return {scale,x:axis(region.x,region.w,page.x,page.w,view.w),y:axis(region.y,region.h,page.y,page.h,view.h)};
 }
