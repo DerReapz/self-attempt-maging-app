@@ -91,9 +91,9 @@ export default function DMSyncSection() {
     await refreshAll();
   });
 
-  const handleLeave = (sessionId) => tryAsync(async () => {
-    if (!window.confirm('Leave this chronicle? Your character row will be removed for the DM.')) return;
-    await leaveSession(sessionId);
+  const handleLeave = (session, character) => tryAsync(async () => {
+    if (!window.confirm(`Leave "${session.name}"? ${character || 'Your character'} will be removed from the chronicle, and the DM will no longer see them. The character stays on this device. To return, you need invite code ${session.invite_code}.`)) return;
+    await leaveSession(session.id);
     await refreshAll();
   });
 
@@ -172,12 +172,23 @@ export default function DMSyncSection() {
                 background: G.card, border: `1px solid ${G.border}`,
                 borderRadius: 3, padding: '10px 12px', marginBottom: 10,
               }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
-                  <div style={{ fontFamily: 'Cinzel,serif', fontSize: 14, color: G.gold }}>{s.name}</div>
-                  <div style={{ fontFamily: 'Cinzel,serif', fontSize: 9, letterSpacing: '.15em', color: G.muted }}>
-                    {isDm ? 'YOU ARE DM' : `CODE ${s.invite_code}`}
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: isDm ? 0 : 10 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontFamily: 'Cinzel,serif', fontSize: 14, color: G.gold, overflowWrap: 'anywhere' }}>{s.name}</div>
+                    <div style={{ fontFamily: 'Cinzel,serif', fontSize: 9, letterSpacing: '.15em', color: G.muted, marginTop: 2 }}>
+                      {isDm ? 'YOU ARE DM' : `CODE ${s.invite_code}`}
+                    </div>
                   </div>
+                  {!isDm && (
+                    <button onClick={() => handleLeave(s, myChars.find((c) => c.id === linked)?.sheet?.identity?.name)} disabled={busy}
+                      style={{ ...btnS(G.red), width: 'auto', flexShrink: 0, padding: '8px 12px', fontSize: 10, letterSpacing: '.08em', opacity: busy ? 0.45 : 1 }}>
+                      Leave Chronicle
+                    </button>
+                  )}
                 </div>
+                {isDm && (
+                  <Hint>You run this chronicle with this account, so it has no character here to sync or remove. Manage it in the DM app. To take part as a player, sign in with a different account and join with code {s.invite_code}.</Hint>
+                )}
                 {!isDm && (
                   <>
                     <Field label="Sync this character to the chronicle">
@@ -198,10 +209,6 @@ export default function DMSyncSection() {
                       <button onClick={() => handlePush(s.id)} disabled={!linked || busy}
                         style={{ ...btnS(G.teal), opacity: linked ? 1 : 0.45 }}>
                         ↑ PUSH NOW
-                      </button>
-                      <button onClick={() => handleLeave(s.id)} disabled={busy}
-                        style={btnS(G.red)}>
-                        LEAVE
                       </button>
                     </div>
                   </>

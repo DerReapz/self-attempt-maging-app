@@ -34,7 +34,7 @@ function UnsupportedEdition({ editionId, status, onBack, onCancel }) {
         </div>
         <p style={{ lineHeight: 1.5, margin: '0 0 18px' }}>{reason}</p>
         {leave && (
-          <button onClick={leave} style={{
+          <button data-back onClick={leave} style={{
             border: '1px solid #92743a', background: 'transparent', color: '#d2b46a',
             borderRadius: 3, padding: '8px 14px', cursor: 'pointer',
             fontFamily: 'Cinzel,serif', fontSize: 11,

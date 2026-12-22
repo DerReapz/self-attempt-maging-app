@@ -109,7 +109,7 @@ export default function CharacterSheet({ charId, onBack, onEditionSettings }) {
   const TopBar = (
     <div style={{ position: 'sticky', top: 0, zIndex: 50, background: G.bg + 'ee', backdropFilter: 'blur(8px)', borderBottom: `1px solid ${G.goldFaint}` }}>
       <div style={{ display: 'flex', alignItems: 'center', padding: '0 10px', gap: 8, minHeight: 44 }}>
-        <button onClick={handleBack} style={btnS({ borderColor: G.goldFaint, flexShrink: 0 })}>← Back</button>
+        <button data-back onClick={handleBack} style={btnS({ borderColor: G.goldFaint, flexShrink: 0 })}>← Back</button>
         <div style={{ flex: 1, fontFamily: 'Cinzel,serif', fontSize: 13, color: G.gold, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'center' }}>
           {id.name || 'New Character'}
         </div>

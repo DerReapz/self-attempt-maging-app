@@ -77,6 +77,7 @@ export default function CreationMethodScreen({ onSelect, onCancel }) {
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: 22 }}>
           <button
             type="button"
+            data-back
             onClick={onCancel}
             style={{
               padding: '9px 18px', border: `1px solid ${G.border}`,

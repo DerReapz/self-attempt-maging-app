@@ -37,7 +37,7 @@ export default function Sheet({ charId, onBack, onEditionSettings }) {
     } catch (e) { setStatus(e.message); return false; }
   }
   return <Frame name={sheet.identity.name || 'Unnamed mage'} actions={<>
-    <button onClick={() => save() && onBack()}>Back to roster</button>
+    <button data-back onClick={() => save() && onBack()}>Back to roster</button>
     <button onClick={() => save() && onEditionSettings()}>Character edition</button>
     <button disabled={exporting} onClick={async () => {
           setExporting(true);

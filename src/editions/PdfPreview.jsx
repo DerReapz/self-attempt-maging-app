@@ -77,7 +77,7 @@ export default function PdfPreview({ filename, source, editionId, onCancel, onDo
       color: G.text, background: G.bg,
     }}>
       <div>
-        <header><h1>Import preview</h1><button onClick={onCancel}>Cancel</button></header>
+        <header><h1>Import preview</h1><button data-back data-back-confirm="Stop this import? Nothing has been saved yet." onClick={onCancel}>Cancel</button></header>
         <p>{filename} · {source.kind === 'acroform' ? 'Fillable form' : 'Text PDF'}</p>
         <p>{getEdition(editionId).name}</p>
         {editionId === 'mage-ascension-2e' && <p>Review the wheel as two ten-box tracks. Checked Willpower boxes count as spent. Each journal imports as a single undated entry. Add the Cabal diagram and sketch separately.</p>}

@@ -1167,6 +1167,8 @@ export default function CharacterCreator({ editionId = UNCONFIRMED_EDITION_ID, o
             Character Creation
           </div>
           <button
+            data-back
+            data-back-confirm="Stop creating this character? Your choices so far will be lost."
             onClick={onCancel}
             style={{
               background: 'transparent', border: `1px solid ${G.border}`,
@@ -1225,6 +1227,7 @@ export default function CharacterCreator({ editionId = UNCONFIRMED_EDITION_ID, o
         display: 'flex', gap: 10, alignItems: 'center',
       }}>
         <button
+          data-back={step > 1 || undefined}
           onClick={() => setStep(s => Math.max(1, s - 1))}
           disabled={step === 1}
           style={{

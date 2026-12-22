@@ -19,6 +19,7 @@ import SphereReference  from './screens/SphereReference.jsx';
 import SpellsRituals    from './screens/SpellsRituals.jsx';
 import OracleScreen     from './screens/OracleScreen.jsx';
 import CassandraScreen  from './screens/CassandraScreen.jsx';
+import { useTabs } from './lib/backButton.js';
 import StoryScreen      from './screens/StoryScreen.jsx';
 import BattlemapScreen  from './screens/BattlemapScreen.jsx';
 import SettingsScreen   from './screens/SettingsScreen.jsx';
@@ -41,7 +42,7 @@ const TABS = [
 // evenly; narrow screens scroll the bar sideways instead of squashing labels.
 const TAB_MIN_WIDTH = 68;
 
-function BottomNav({ active, onChange }) {
+function BottomNav({ active, previous, onChange }) {
   const G = useTheme();
   const barRef = useRef(null);
   // Keep the selected tab visible when it sits off-screen in a scrolled bar.
@@ -69,6 +70,7 @@ function BottomNav({ active, onChange }) {
             key={tab.id}
             onClick={() => onChange(tab.id)}
             aria-current={isActive ? 'page' : undefined}
+            data-back={tab.id === previous ? 'tab' : undefined}
             style={{
               flex: `1 0 ${TAB_MIN_WIDTH}px`, minWidth: TAB_MIN_WIDTH,
               background: 'transparent', border: 'none',
@@ -100,7 +102,7 @@ function BottomNav({ active, onChange }) {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('chars');
+  const [activeTab, setActiveTab, previousTab] = useTabs('chars');
   const scope = useSyncExternalStore(subscribeScope, currentScope);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -110,14 +112,14 @@ export default function App() {
   }, []);
   if (failed) return <p role="alert">Unable to open the local account. <button onClick={() => location.reload()}>Retry</button></p>;
   if (!ready) return <p role="status">Opening characters…</p>;
-  return <AccountApp key={scope.revision} activeTab={activeTab} setActiveTab={setActiveTab}/>;
+  return <AccountApp key={scope.revision} activeTab={activeTab} setActiveTab={setActiveTab} previousTab={previousTab}/>;
 }
 
 function AccountApp(props) {
   return <><AppContent {...props}/><InventoryOffers /></>;
 }
 
-function AppContent({activeTab, setActiveTab}) {
+function AppContent({activeTab, setActiveTab, previousTab}) {
   const updates=usePlayerUpdates();
   const G = useTheme();
 
@@ -225,7 +227,7 @@ function AppContent({activeTab, setActiveTab}) {
         </div>
       </div>
 
-      <BottomNav active={activeTab} onChange={handleTabChange} />
+      <BottomNav active={activeTab} previous={previousTab} onChange={handleTabChange} />
       {showCreator && (
         <div style={{
           position: 'fixed', inset: 0, zIndex: 200,
@@ -237,7 +239,7 @@ function AppContent({activeTab, setActiveTab}) {
           ) : creationEditionId ? (
             <EditionScreen area="creation" editionId={creationEditionId} onDone={handleCreatorDone} onCancel={handleCreatorCancel} />
           ) : creationMethod ? (
-            <EditionSelectionScreen forPdf={!!pdf} onSelect={handleEditionSelect} onCancel={handleCreatorCancel} />
+            <EditionSelectionScreen forPdf={!!pdf} onBack={pdf ? undefined : () => setCreationMethod(null)} onSelect={handleEditionSelect} onCancel={handleCreatorCancel} />
           ) : (
             <CreationMethodScreen onSelect={handleCreationMethod} onCancel={handleCreatorCancel} />
           )}

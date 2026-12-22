@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
+import { startBackButton } from './lib/backButton.js';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
@@ -62,6 +63,8 @@ style.textContent = `
   }
 `;
 document.head.appendChild(style);
+
+startBackButton();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
