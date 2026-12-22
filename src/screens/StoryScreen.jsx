@@ -7,6 +7,7 @@ import {
   fetchStoryPages, createStoryPage, updateStoryPageContent,
   updateStoryPageTitle, deleteStoryPage, subscribeStoryPages,
 } from '../lib/dmSync.js';
+import { TypingStatus, useTypingLock } from '../components/TypingStatus.jsx';
 import TrashedChaptersModal from '../components/TrashedChaptersModal.jsx';
 import { Toast } from '../components/SharedUI.jsx';
 
@@ -33,7 +34,6 @@ export default function StoryScreen() {
   const [toast,     setToast]     = useState('');
 
   // Active-page edit tracking so remote events don't clobber what's being typed.
-  const editingRef    = useRef(false);
   const dirtyRef      = useRef(false);
   const lastEditRef   = useRef(0);
   const saveTimerRef  = useRef(null);
@@ -118,6 +118,15 @@ export default function StoryScreen() {
     }, 700);
   };
 
+  // Two people started at once and this device gave way. Drop its unsaved
+  // keystrokes so they cannot overwrite the other person's text.
+  const typing = useTypingLock(sessionId, user, (pageId) => {
+    if (pageId !== activeIdRef.current) return;
+    clearTimeout(saveTimerRef.current);
+    pendingRef.current = null; dirtyRef.current = false; lastEditRef.current = 0;
+  });
+  const typist = activeId ? typing.holder(activeId) : null;
+
   // ── Load + subscribe per session ─────────────────────────────────────
   useEffect(() => {
     if (!sessionId) { setPages([]); setActiveId(null); return; }
@@ -159,7 +168,9 @@ export default function StoryScreen() {
       }
       // For the active page, don't trample an in-progress edit.
       if (row.id === activeIdRef.current) {
-        const idle = !editingRef.current && Date.now() - lastEditRef.current > 1500;
+        // A focused box still takes updates: while barred, it must show what the
+        // other person wrote before typing is allowed again.
+        const idle = Date.now() - lastEditRef.current > 1500;
         if (!idle || dirtyRef.current) {
           // Apply title/position changes but keep the local content buffer.
           setPages((prev) => prev.map((p) =>
@@ -185,12 +196,13 @@ export default function StoryScreen() {
   const selectPage = (id) => {
     if (id === activeId) return;
     flushSave();
-    editingRef.current = false; dirtyRef.current = false; lastEditRef.current = 0;
+    dirtyRef.current = false; lastEditRef.current = 0;
     setRenaming(false);
     setActiveId(id);
   };
 
   const onContentChange = (e) => {
+    if (activeId && !typing.typed(activeId)) return;
     const v = e.target.value;
     patchActiveContent(v);
     if (activeId) scheduleSave(activeId, v);
@@ -357,14 +369,16 @@ export default function StoryScreen() {
         {err || savedLabel}
       </div>
 
+      {active && <div style={{ padding: '2px 14px 4px' }}><TypingStatus online={typing.online} holder={typist} /></div>}
+
       {/* Editor / empty state */}
       {active ? (
         <textarea
           key={active.id}
           value={active.content || ''}
           onChange={onContentChange}
-          onFocus={() => { editingRef.current = true; }}
-          onBlur={()  => { editingRef.current = false; }}
+          readOnly={!!typist}
+          aria-busy={!!typist}
           placeholder="The tale unwritten…"
           style={{
             flex: 1, minHeight: 160, background: 'transparent', border: 'none', outline: 'none',
