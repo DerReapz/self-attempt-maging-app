@@ -27,15 +27,43 @@ public class MainActivity extends BridgeActivity {
     super.onCreate(state);
   }
 
-  // Keep the bytes in the plugin call, never in the picker Intent.
+  // The bytes wait in a private file while the picker is open. Capacitor copies
+  // the plugin call into the Activity's saved state, and Android kills an app
+  // whose saved state passes about 1 MB, so the call may only hold the file name.
   @com.getcapacitor.annotation.CapacitorPlugin(name = "MageExport")
   public static class MageExport extends com.getcapacitor.Plugin {
     private final java.util.concurrent.atomic.AtomicBoolean busy = new java.util.concurrent.atomic.AtomicBoolean();
+
+    private java.io.File folder() {
+      return new java.io.File(getContext().getNoBackupFilesDir(), "exports");
+    }
+
+    private void clearPending() {
+      java.io.File[] files = folder().listFiles();
+      if (files != null) for (java.io.File file : files) file.delete();
+    }
 
     @com.getcapacitor.PluginMethod
     public void save(com.getcapacitor.PluginCall call) {
       if (!busy.compareAndSet(false, true)) {
         call.reject("Finish the current export first.");
+        return;
+      }
+      try {
+        clearPending();
+        byte[] bytes = android.util.Base64.decode(call.getString("data", ""), android.util.Base64.DEFAULT);
+        if (bytes.length == 0) throw new java.io.IOException("Nothing to export");
+        String pending = java.util.UUID.randomUUID().toString();
+        folder().mkdirs();
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(folder(), pending))) {
+          out.write(bytes);
+        }
+        call.getData().remove("data");
+        call.getData().put("pending", pending);
+      } catch (Exception e) {
+        clearPending();
+        busy.set(false);
+        call.reject("Could not prepare the export. Check free space.", e);
         return;
       }
       try {
@@ -46,6 +74,7 @@ public class MainActivity extends BridgeActivity {
         intent.putExtra(android.content.Intent.EXTRA_TITLE, name);
         startActivityForResult(call, intent, "saveResult");
       } catch (Exception e) {
+        clearPending();
         busy.set(false);
         call.reject("Could not open the Android file picker.", e);
       }
@@ -53,33 +82,49 @@ public class MainActivity extends BridgeActivity {
 
     @com.getcapacitor.annotation.ActivityCallback
     private void saveResult(com.getcapacitor.PluginCall call, androidx.activity.result.ActivityResult result) {
-      if (call == null) { busy.set(false); return; }
       if (result.getResultCode() != android.app.Activity.RESULT_OK) {
+        clearPending();
         busy.set(false);
-        call.resolve(new com.getcapacitor.JSObject().put("cancelled", true));
+        if (call != null) call.resolve(new com.getcapacitor.JSObject().put("cancelled", true));
         return;
       }
       android.content.Intent data = result.getData();
       android.net.Uri uri = data == null ? null : data.getData();
       if (uri == null || !"content".equals(uri.getScheme())) {
-        busy.set(false);
-        call.reject("Select a writable document location.");
+        finish(call, "Select a writable document location.", null);
+        return;
+      }
+      String pending = call == null ? null : call.getString("pending");
+      if (pending == null) {
+        finish(call, "The app restarted during the export. Delete the empty file and export again.", null);
         return;
       }
       getBridge().execute(() -> {
-        try {
-          byte[] bytes = android.util.Base64.decode(call.getString("data"), android.util.Base64.DEFAULT);
-          try (java.io.OutputStream stream = getContext().getContentResolver().openOutputStream(uri, "wt")) {
-            if (stream == null) throw new java.io.IOException("Cannot open document");
-            stream.write(bytes);
-          }
-          call.resolve();
+        try (java.io.InputStream in = new java.io.FileInputStream(new java.io.File(folder(), pending));
+             java.io.OutputStream out = getContext().getContentResolver().openOutputStream(uri, "wt")) {
+          if (out == null) throw new java.io.IOException("Cannot open document");
+          byte[] buffer = new byte[16384];
+          for (int n; (n = in.read(buffer)) != -1;) out.write(buffer, 0, n);
         } catch (Exception e) {
-          call.reject("Could not write the export. Check free space or choose another folder.", e);
-        } finally {
-          busy.set(false);
+          finish(call, "Could not write the export. Check free space or choose another folder.", e);
+          return;
         }
+        finish(call, null, null);
       });
+    }
+
+    // If Android restarted the app behind the picker, the page that asked for
+    // the export is gone, so the outcome is shown as a native message instead.
+    private void finish(com.getcapacitor.PluginCall call, String error, Exception cause) {
+      clearPending();
+      busy.set(false);
+      if (call == null || com.getcapacitor.PluginCall.CALLBACK_ID_DANGLING.equals(call.getCallbackId())) {
+        String text = error == null ? "Saved " + call.getString("name", "export") : "Export failed: " + error;
+        android.content.Context context = getContext();
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
+          android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show());
+      } else if (error == null) call.resolve();
+      else call.reject(error, cause);
     }
   }
 
