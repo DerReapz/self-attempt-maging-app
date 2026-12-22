@@ -186,19 +186,6 @@ export function subscribeStoryLog(sessionId, onChange) {
 // Multiple named pages per session. Editing different chapters never
 // collides; each row syncs independently via realtime.
 
-export async function fetchStoryPages(sessionId) {
-  if (!isConfigured()) return [];
-  const { data, error } = await supabase
-    .from('story_pages')
-    .select('id, title, content, position, created_by, created_at, updated_at, deleted_at')
-    .eq('session_id', sessionId)
-    .is('deleted_at', null)
-    .order('position', { ascending: true })
-    .order('created_at', { ascending: true });
-  if (error) throw error;
-  return data || [];
-}
-
 // Trash listing: soft-deleted chapters for this session, newest deletion first.
 export async function fetchDeletedStoryPages(sessionId) {
   if (!isConfigured()) return [];
@@ -229,16 +216,6 @@ export async function createStoryPage(sessionId, title, position = 0) {
     .single();
   if (error) throw error;
   return data;
-}
-
-export async function updateStoryPageContent(pageId, content) {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error('Not signed in');
-  const { error } = await supabase
-    .from('story_pages')
-    .update({ content, updated_by: user.id })
-    .eq('id', pageId);
-  if (error) throw error;
 }
 
 export async function updateStoryPageTitle(pageId, title) {
