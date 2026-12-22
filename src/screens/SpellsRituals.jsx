@@ -82,11 +82,11 @@ export default function SpellsRituals() {
       <header style={{ textAlign: 'center', paddingTop: 16 }}>
         <h1 style={{ fontFamily: 'Cinzel Decorative,serif', color: G.gold, fontSize: 20 }}>Spells & Rituals</h1>
         <div style={{ color: G.textDim, fontSize: 13 }}>Second Edition · WW4300</div>
-        <nav aria-label="Magick reference" style={{ display: 'flex', marginTop: 10 }}>
+        <nav aria-label="Magick reference" style={{ display: 'flex', marginTop: 10, overflowX: 'auto', scrollbarWidth: 'none' }}>
           {['Rotes', 'Rituals', 'Casting'].map(name => (
             <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)} style={{
-              flex: 1, background: tab === name ? G.goldFaint : 'transparent', border: 'none',
-              borderBottom: '2px solid ' + (tab === name ? G.gold : G.border), padding: '12px 0',
+              flex: '1 0 auto', background: tab === name ? G.goldFaint : 'transparent', border: 'none',
+              borderBottom: '2px solid ' + (tab === name ? G.gold : G.border), padding: '12px 8px',
               color: tab === name ? G.gold : G.textDim, cursor: 'pointer', fontFamily: 'Cinzel,serif',
             }}>{name}</button>
           ))}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createCharacterRecord } from '../../utils/storage.js';
 import { insertCharacter } from '../../utils/rosterEdits.js';
 import { prepareEditionSheet } from '../registry.js';
@@ -12,6 +12,7 @@ export default function Creator({onDone,onCancel}) {
   const [base,setBase]=useState(blank), [extras,setExtras]=useState({});
   const [step,go]=useState(0),[error,show]=useState('');
   const result=evaluate(base,extras);
+  const bar=useRef(null);
   const props={sheet:base,guided:true,patch:(path,v)=>setBase(s=>withField(s,path,v))};
   function create() {
     if (!result.valid) return;
@@ -22,10 +23,12 @@ export default function Creator({onDone,onCancel}) {
       onDone(ch.id);
     } catch(e) {show(e.message);}
   }
+  // Next and Back can move to a step whose button is scrolled out of view.
+  useEffect(()=>{ bar.current?.querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest',inline:'nearest'}); },[step]);
   const s=result.sheet;
   return <Frame>
     <header><div className="row"><strong>2nd Edition · {15-result.spent} freebies left</strong><button data-back data-back-confirm="Stop creating this character? Your choices so far will be lost." onClick={onCancel}>Cancel</button></div>
-      <nav>{steps.map((name,i)=><button key={name} aria-current={step===i} onClick={()=>go(i)}>{name}</button>)}</nav>
+      <nav ref={bar}>{steps.map((name,i)=><button key={name} aria-current={step===i} onClick={()=>go(i)}>{name}</button>)}</nav>
     </header>
     {step===0 && <Identity {...props}/>}
     {[1,2,4].includes(step) && <Traits {...props} section={steps[step].toLowerCase()}/>}
