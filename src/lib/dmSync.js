@@ -92,24 +92,48 @@ export async function leaveSession(sessionId) {
   const owner = currentScope();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not signed in');
-  // Remove the shared DM-visible copy before leaving the session. The
-  // player's local character and private vault backup remain untouched.
+  // Stop sharing first. A sync still under way would find the shared copy gone
+  // and create it again after the player had left.
+  const localId = getLink(sessionId);
+  clearLink(sessionId);
+  try {
+    await sending.get(sessionId);
+    await removeFromSession(sessionId, user.id);
+  } catch (error) {
+    if (localId && owner === currentScope() && !getLink(sessionId)) setLink(sessionId, localId);
+    throw error;
+  }
+  checkScope(owner);
+  notifySessions();
+}
+
+// Removes the shared DM-visible copy, then the membership. The player's local
+// character and private vault backup remain untouched.
+async function removeFromSession(sessionId, playerId) {
   const { error: characterError } = await supabase
     .from('characters')
     .delete()
     .eq('session_id', sessionId)
-    .eq('player_id', user.id);
+    .eq('player_id', playerId);
   if (characterError) throw characterError;
 
   const { error: membershipError } = await supabase
     .from('session_members')
     .delete()
     .eq('session_id', sessionId)
-    .eq('player_id', user.id);
+    .eq('player_id', playerId);
   if (membershipError) throw membershipError;
-  checkScope(owner);
-  clearLink(sessionId);
-  notifySessions();
+}
+
+async function isMember(sessionId, playerId) {
+  const { data, error } = await supabase
+    .from('session_members')
+    .select('player_id')
+    .eq('session_id', sessionId)
+    .eq('player_id', playerId)
+    .maybeSingle();
+  if (error) throw error;
+  return !!data;
 }
 
 // ── Pushing a character ───────────────────────────────────────────────────
@@ -122,6 +146,7 @@ async function pushOne(sessionId, ch, localId) {
   if (owner.uid !== user.id) throw new Error('Account changed before sharing.');
   const payload = buildSessionCharacterRow(sessionId, user.id, ch, localId);
   if (!payload) throw new Error('Character has no valid sheet data');
+  if (!await isMember(sessionId, user.id)) throw new Error('You are no longer in this chronicle.');
   const current = () => owner === currentScope() && getLink(sessionId) === localId &&
     JSON.stringify(loadAll()[localId]) === JSON.stringify(ch);
   const sent = await publishConfirmed(supabase, payload, current, row => {
@@ -274,6 +299,7 @@ export function subscribeStoryPages(sessionId, onChange) {
 // Only editor saves include an edit descriptor. Vault pulls, imports,
 // creation, deletion and unrelated saves cannot publish a linked sheet.
 const jobs = new Map();
+const sending = new Map(); // sessionId -> promise of the sync under way
 let activeUser = null;
 let started = false;
 let issue = '';
@@ -302,16 +328,25 @@ function scheduleSync(chars, edit) {
     const record = chars[id];
     const current = () => owner === currentScope() && activeUser === uid && getLink(sessionId) === id &&
       JSON.stringify(loadAll()[id]) === JSON.stringify(record);
-    const timer = setTimeout(async () => {
-      jobs.delete(sessionId);
+    const publish = async () => {
       try {
         if (!current() || (await getUser())?.id !== uid) return;
         const payload = buildSessionCharacterRow(sessionId, uid, record, id);
         if (!payload) throw new Error('Invalid character data');
+        if (!await isMember(sessionId, uid)) {
+          // The player left on another device. Stop sharing from this one too.
+          if (current()) { clearLink(sessionId); notifySessions(); }
+          return;
+        }
         await publishEdit(supabase, payload, previous, current);
       } catch {
         if (current()) reportSyncIssue('DM sync paused. Check the shared character with your DM before using Push Now in Settings.');
       }
+    };
+    const timer = setTimeout(() => {
+      jobs.delete(sessionId);
+      const work = publish().finally(() => { if (sending.get(sessionId) === work) sending.delete(sessionId); });
+      sending.set(sessionId, work);
     }, 800);
     jobs.set(sessionId, { id, previous, timer });
   }
