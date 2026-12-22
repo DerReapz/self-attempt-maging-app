@@ -147,9 +147,9 @@ export default function DMSyncSection() {
         <div style={{ display: 'flex', gap: 8 }}>
           <input
             style={inputS} type="text" value={invite}
-            onChange={(e) => setInvite(e.target.value.toUpperCase())}
+            // Codes pasted from a chat can bring spaces with them.
+            onChange={(e) => setInvite(e.target.value.replace(/\s/g, '').toUpperCase().slice(0, 8))}
             placeholder="6-character code"
-            maxLength={8}
           />
           <button onClick={handleJoin} disabled={busy || !invite}
             style={{ ...btnS(G.gold), width: 'auto', padding: '8px 14px' }}>
