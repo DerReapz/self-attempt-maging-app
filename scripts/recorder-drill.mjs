@@ -26,7 +26,7 @@ async function until(what, test, seconds = 60) {
 const within = (seconds, what, work) => Promise.race([work, sleep(seconds * 1000).then(() => { throw Error(`Timed out: ${what}`); })]);
 
 // ── The server ────────────────────────────────────────────────────────────
-// Like migration 019 with one phone: whatever is well above the noise is its owner.
+// Like migration 020 with one phone: whatever is well above the noise is its owner.
 let frames, spans, uploads, decided, end, busy;
 let last = {};
 const fresh = () => { frames = new Map(); spans = []; uploads = []; decided = Math.floor(Date.now() / 250); end = null; busy = false; };
@@ -34,9 +34,12 @@ fresh();
 function tick({ p_pass, p_state, p_upto, p_floor, p_levels }) {
   assert.equal(p_pass, pass);
   last = { state: p_state, at: Date.now() };
-  for (const part of p_levels) part.v.forEach((v, i) => frames.set(part.f + i, { v, floor: p_floor, tone: part.p[i], own: !!part.own }));
+  for (const part of p_levels) {
+    assert.match(part.s, new RegExp(`^[(-x]{${12 * part.v.length}}$`), 'twelve letters describe every quarter second');
+    part.v.forEach((v, i) => frames.set(part.f + i, { v, floor: p_floor, tone: part.p[i], own: !!part.own }));
+  }
   const now = end ?? Math.floor(Date.now() / 250);
-  const target = Math.min(p_state === 'on' ? p_upto : now, now - (end ? 0 : 6));
+  const target = p_state === 'on' ? Math.min(p_upto, now) : now;
   for (; decided < target; decided++) {
     const open = spans.find((s) => s.state === 'open'), loud = (frames.get(decided)?.v ?? -96) > p_floor + 15;
     if (loud && open) open.to = decided;
@@ -44,7 +47,10 @@ function tick({ p_pass, p_state, p_upto, p_floor, p_levels }) {
     else if (open && decided > open.to + 3) open.state = 'ready';
   }
   if (p_state !== 'on' || end) for (const s of spans) if (s.state === 'open') s.state = 'ready';
-  return { now: Date.now(), status: end ? 'ended' : 'active', decided, end: now, spans: spans.filter((s) => s.state === 'ready') };
+  return {
+    now: Date.now(), status: end ? 'ended' : 'active', decided, end: now, wait: spans.some((s) => s.state === 'open' && s.to < decided - 1) ? 250 : null,
+    spans: spans.filter((s) => s.state === 'ready').map((s) => ({ ...s, head: 1, tail: 1 })),
+  };
 }
 const server = createServer(async (request, response) => {
   const chunks = [];
@@ -55,7 +61,7 @@ const server = createServer(async (request, response) => {
   if (request.url === '/functions/v1/transcribe') {
     if (busy) return answer(503, { state: 'wait', problem: 'busy' });
     assert.equal(request.headers['x-mage-pass'], pass);
-    uploads.push({ audio: body, type: request.headers['content-type'], span });
+    uploads.push({ audio: body, type: request.headers['content-type'], span, at: Date.now() });
   } else uploads.push({ lost: true, span }); // speech_save: the phone no longer has the sound
   span.state = 'done';
   return answer(200, { state: 'done' });
@@ -87,7 +93,7 @@ async function say(seconds) {
   voice(0);
   return from;
 }
-function check({ audio, type, lost, span }, from, seconds) {
+function check({ audio, type, lost, span, at: came }, from, seconds) {
   assert.ok(!lost, 'the phone kept the sound');
   assert.equal(type, 'audio/mp4', 'the phone compressed the sound');
   writeFileSync('drill/speech.m4a', audio);
@@ -104,7 +110,7 @@ function check({ audio, type, lost, span }, from, seconds) {
   assert.ok(Math.abs(16000 / best - HZ) < 6, `heard ${16000 / best} Hz instead of ${HZ}`);
   assert.ok(length > seconds - 0.3 && length < seconds + 2.5, `${length} s of sound for ${seconds} s of speech`);
   assert.ok(Math.abs(late) < 1500, `written down ${late} ms off`);
-  return `${length.toFixed(1)} s for ${seconds} s spoken, ${late} ms after it began, ${(audio.length / 1024).toFixed(0)} KB`;
+  return `${length.toFixed(1)} s for ${seconds} s spoken, ${late} ms after it began, ${(audio.length / 1024).toFixed(0)} KB, ${((came - from) / 1000 - seconds).toFixed(1)} s after the last word`;
 }
 // Everything said so far has been sent.
 const sent = (from, seconds) => until('everything to be sent',
