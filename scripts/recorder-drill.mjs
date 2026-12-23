@@ -145,8 +145,8 @@ function kill(name) {
   return found;
 }
 async function killApp() {
-  const [old] = kill(pkg);
-  await until('Android to start the recorder again', () => { const [now] = running(pkg); return now && now !== old && /isForeground=true/.test(service()); });
+  const [old] = kill(pkg), killed = Date.now();
+  await until('Android to start the recorder again', () => { const [now] = running(pkg); return now && now !== old && last.at > killed && /isForeground=true/.test(service()); });
 }
 const kept = () => shell(`run-as ${pkg} ls no_backup/speech 2>/dev/null || true`).trim();
 const start = () => phone('start', { url: 'http://10.0.2.2:54400', key: 'drill', pass, transcript });
