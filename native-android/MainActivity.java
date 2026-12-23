@@ -33,6 +33,7 @@ public class MainActivity extends BridgeActivity {
     RecoveryActivity.watch(this, timer);
     registerPlugin(MageExport.class);
     registerPlugin(AppUpdates.class);
+    registerPlugin(Recorder.class);
     if ("com.magesheet.ascension.staging".equals(getPackageName())) prepareUpdates("staging");
     if ("com.magesheet.ascension.gptfork".equals(getPackageName())) prepareUpdates("public");
     super.onCreate(state);

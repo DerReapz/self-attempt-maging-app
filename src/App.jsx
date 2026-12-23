@@ -1,3 +1,4 @@
+import RecordingBar, { useRecordingFeed } from './components/RecordingBar.jsx';
 import OldAppNotice from './components/OldAppNotice.jsx';
 import { useAppUpdates, UpdateNotice } from './components/AppUpdates.jsx';
 import { currentScope, subscribeScope } from './utils/accountScope.js';
@@ -7,6 +8,7 @@ import { useTheme } from './context/ThemeContext.jsx';
 import { applyTextSize } from './screens/SettingsScreen.jsx';
 import { startAutoBackupScheduler, stopAutoBackupScheduler } from './utils/autoBackup.js';
 import { startAutoSync } from './lib/dmSync.js';
+import { isConfigured } from './lib/supabase.js';
 import { startVaultAutoSync } from './lib/vault.js';
 import CharacterList    from './screens/CharacterList.jsx';
 import PdfPreview from './editions/PdfPreview.jsx';
@@ -117,7 +119,15 @@ export default function App() {
 }
 
 function AccountApp(props) {
-  return <><AppContent {...props}/><InventoryOffers /></>;
+  useRecordingFeed(isConfigured() ? currentScope().uid : null);
+  // The recording light stays above every screen, sheets and character creation included.
+  return (
+    <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column' }}>
+      <RecordingBar />
+      <div style={{ flex: 1, minHeight: 0, position: 'relative' }}><AppContent {...props}/></div>
+      <InventoryOffers />
+    </div>
+  );
 }
 
 function AppContent({activeTab, setActiveTab, previousTab}) {
@@ -192,14 +202,14 @@ function AppContent({activeTab, setActiveTab, previousTab}) {
 
   if (openCharId) {
     return (
-      <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: G.bg }}>
+      <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: G.bg }}>
         <EditionScreen key={openCharId} onConverted={handleOpenChar} area="renderer" charId={openCharId} onBack={handleCloseSheet} />
       </div>
     );
   }
 
   return (
-    <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: G.bg, overflow: 'hidden' }}>
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: G.bg, overflow: 'hidden' }}>
       <UpdateNotice updates={updates} home={activeTab==="chars" && !showCreator && !pdf}/>
       {(activeTab === 'chars' || activeTab === 'settings') && !showCreator && !pdf &&
         <OldAppNotice channel={updates.current?.channel} />}
@@ -233,8 +243,8 @@ function AppContent({activeTab, setActiveTab, previousTab}) {
       <BottomNav active={activeTab} previous={previousTab} onChange={handleTabChange} />
       {showCreator && (
         <div style={{
-          position: 'fixed', inset: 0, zIndex: 200,
-          height: '100dvh', display: 'flex', flexDirection: 'column',
+          position: 'absolute', inset: 0, zIndex: 200,
+          display: 'flex', flexDirection: 'column',
           background: G.bg,
         }}>
           {pdf && creationEditionId ? (

@@ -1153,7 +1153,7 @@ export default function CharacterCreator({ editionId = UNCONFIRMED_EDITION_ID, o
 
   return (
     <div style={{
-      display: 'flex', flexDirection: 'column', height: '100dvh',
+      display: 'flex', flexDirection: 'column', height: '100%',
       background: G.bg, color: G.text, fontFamily: 'EB Garamond,serif',
     }}>
       {/* Header */}
