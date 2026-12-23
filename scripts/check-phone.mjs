@@ -38,9 +38,10 @@ try {
   for (const width of [320,360,390,430]) {
     await page.setViewportSize({width,height:760});
     await menu.selectOption('map:0');
-    const map=page.locator('.sheet-map');
+    // Not the copy that moves during a zoom.
+    const map=page.locator('.sheet-map:not(.zoom-layer *)');
     await map.waitFor();
-    assert.equal(await map.locator('.map-section').count(),6);
+    assert.equal(await map.locator('.map-section').count(),10);
     assert.equal(await map.getByRole('textbox').count(),0);
     const view=page.locator('.player-sheet');
     assert.ok(await view.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
@@ -54,20 +55,31 @@ try {
     await map.waitFor();
     const restored=await view.evaluate(el=>el.scrollTop);
     assert.ok(Math.abs(restored-offset)<3,'Restore overview position at '+width+'px from '+offset+' to '+restored);
+    for (const [table,first,last] of [['Physical','Strength','Stamina'],['Social','Charisma','Appearance'],['Mental','Perception','Wits'],
+      ['Talents','Alertness','Subterfuge'],['Skills','Do','Technology'],['Knowledges','Computer','Science']]) {
+      await map.getByRole('button',{name:'Zoom into '+table}).tap();
+      // The zoom covers the section while it plays, then must be gone.
+      await page.waitForFunction(()=>!document.querySelector('.zoom-layer'));
+      const names=await page.locator('.trait-name').evaluateAll(b=>b.map(x=>x.firstChild.data.trim()));
+      assert.deepEqual([names[0],names.at(-1)],[first,last]);
+      assert.equal(await menu.inputValue(),'0:'+table.toLowerCase());
+      await page.getByRole('button',{name:'Back to sheet'}).tap();
+      await map.waitFor();
+    }
     await page.getByRole('button',{name:'Sheet II',exact:true}).tap();
     await map.getByRole('button',{name:'Zoom into Weapons & armour'}).tap();
     await page.getByLabel('Weapons 1 Damage').waitFor();
     await page.keyboard.press('Escape');
     await map.getByRole('button',{name:'Zoom into Weapons & armour'}).waitFor();
     assert.ok(await view.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-    for (const [leaf,zone,section] of [['III','Possessions','2:possessions'],['IV','Description','3:description']]) {
+    for (const [leaf,zone,section] of [['III','Talismans','2:talismans'],['III','Possessions','2:possessions'],['III','Chantry','2:chantry'],['IV','Description','3:description']]) {
       await page.getByRole('button',{name:'Sheet '+leaf,exact:true}).tap();
       await map.getByRole('button',{name:'Zoom into '+zone}).tap();
       await page.waitForFunction(v=>document.querySelector('.phone-nav select')?.value===v,section);
       await page.getByRole('button',{name:'Back to sheet'}).tap();
       await map.getByRole('button',{name:'Zoom into '+zone}).waitFor();
     }
-    for (const value of ['0:identity','0:attributes','0:abilities','0:spheres','0:backgrounds','1:merits','1:effects','1:weapons','1:talismans','2','3','4','5','0:advantages']) {
+    for (const value of ['0:identity','0:physical','0:social','0:mental','0:talents','0:skills','0:knowledges','0:spheres','0:backgrounds','1:merits','1:effects','1:weapons','1:talismans','2','2:talismans','3','4','5','0:advantages']) {
       await menu.selectOption(value);
       await page.waitForFunction(v=>document.querySelector('.phone-nav select')?.value===v,value);
       const overflow=await page.locator('.player-sheet').evaluate(el=>el.scrollWidth-el.clientWidth);
@@ -150,7 +162,7 @@ try {
     await button('Open roster').tap();
     const notice=page.getByRole('complementary',{name:'App update'});
     await notice.waitFor();
-    assert.match(await notice.innerText(),track==='public'?/Mage Player \[full\]/:/Mage Player \[test\]/);
+    assert.match(await notice.innerText(),track==='public'?/Mage Player ·/:/Mage Player \[test\]/);
     assert.ok(await notice.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await button('Later').tap();
     await button('Check for updates').tap();

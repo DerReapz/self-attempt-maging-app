@@ -1,31 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase, isConfigured } from '../lib/supabase.js';
 import { pullVaultNow } from '../lib/vault.js';
 import { readStack } from './inventory.js';
+import { rewardFields, rewardLabel } from '../lib/loot.js';
+import LootWindow from './LootWindow.jsx';
+import { Popup, action, controls } from './Popup.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 
-const action = { padding: '10px 14px', minHeight: 44, borderRadius: 5, fontSize: 15, cursor: 'pointer',
-  border: '1px solid #aa9361', color: '#f8dfac', background: '#30291d' };
-const controls = { display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 };
 const input = { ...action, width: '100%', boxSizing: 'border-box', margin: '4px 0 12px', background: '#151515' };
 const message = error => ['42P01','PGRST202','PGRST205'].includes(error.code)
   ? 'Transfers need database update 013. Your inventory is unchanged.' : error.message;
-
-function Popup({ title, close, children }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return <dialog ref={ref} aria-label={title} onCancel={e => { e.preventDefault(); close(); }}
-    style={{ background: '#191819', color: '#ebe6db', border: '1px solid #aa9361', borderRadius: 10,
-      width: 'min(390px, 90vw)', maxHeight: '85dvh', padding: 20, boxSizing: 'border-box',
-      fontSize: 16, lineHeight: 1.4, overflowWrap: 'anywhere', boxShadow: '0 0 0 100vmax #000a' }}>
-    <h2 style={{ fontSize: 21, margin: '0 0 10px', color: '#f8dfac' }}>{title}</h2>
-    {children}
-  </dialog>;
-}
 
 export function SendOffer({ selection, charId, close, sent }) {
   const { raw, bag, slot } = selection;
@@ -121,10 +105,16 @@ export default function InventoryOffers() {
     const { data } = supabase.auth.onAuthStateChange((_, session) => setUid(session?.user.id ?? null));
     return () => data.subscription.unsubscribe();
   }, []);
-  return uid ? <Inbox key={uid} uid={uid}/> : null;
+  return uid ? <Offers key={uid} uid={uid}/> : null;
 }
 
-function Inbox({ uid }) {
+// The shared loot window comes first; everything else waits for it to close.
+function Offers({ uid }) {
+  const [sharing, setSharing] = useState(false);
+  return <><Inbox uid={uid} paused={sharing}/><LootWindow uid={uid} onOpen={setSharing}/></>;
+}
+
+function Inbox({ uid, paused }) {
   const [rewards, setRewards] = useState([]);
   const [incoming, setIncoming] = useState([]);
   const [later, setLater] = useState([]);
@@ -183,11 +173,13 @@ function Inbox({ uid }) {
       setIncoming(rows => rows.filter(o => o.id !== current.id));
       window.dispatchEvent(new Event('mage-offers'));
       if (reward) {
+        const bag = current.kind === 'talisman' ? 'Talismans' : 'Equipment (Owned)';
+        if (kind === 'seen' && data === 'accepted') { void pullVaultNow(); setNotice(''); return; }
         if (data === 'accepted' || data === 'awarded') {
           const sync = await pullVaultNow();
           setNotice(sync.error ? 'Saved in the cloud. Review vault sync before editing.' :
-            data === 'awarded' ? 'XP recorded in advancement history.' : 'Accepted into Equipment (Owned).');
-        } else setNotice(data === 'stale' ? 'Character link changed. Ask the DM to resend.' : 'Item declined.');
+            data === 'awarded' ? 'XP recorded in advancement history.' : 'Accepted into ' + bag + '.');
+        } else setNotice(data === 'stale' ? 'Character link changed. Ask the DM to resend.' : 'Reward declined.');
         return;
       }
       if (data === 'accepted') {
@@ -197,22 +189,28 @@ function Inbox({ uid }) {
       } else setNotice(data === 'stale' ? 'Item or character changed. Ask for a new offer.' : 'Offer ' + data + '.');
     } catch (e) { setNotice(message(e)); } finally { setBusy(false); }
   }
-  if (!uid) return null;
+  if (!uid || paused) return null;
   const postpone = () => { if (!busy) { setLater(ids => [...ids, current.id]); setNotice(''); } };
-  if (current?.kind) return <Popup key={current.id} title={current.kind === 'xp' ? 'XP awarded' : 'Item from your DM'} close={postpone}>
-    <p>{current.campaign} · For <strong>{current.character_name}</strong></p>
-    <p>{current.kind === 'xp' ? current.quantity + ' XP added to your cloud character.' : current.quantity + ' × ' + current.item}</p>
-    <p>{current.note}</p>
-    <p>{current.kind === 'xp' ? 'Already recorded. Do not enter this award again.' : 'Accept to add this to Equipment (Owned).'}</p>
-    {notice && <p role="status">{notice}</p>}
-    <div style={controls}>
-      <button style={action} disabled={busy} onClick={postpone}>Later</button>
-      {current.kind === 'xp' ? <button style={action} disabled={busy} onClick={()=>resolve('seen')}>Got it</button> : <>
-        <button style={action} disabled={busy} onClick={()=>resolve('decline')}>Decline</button>
-        <button style={action} disabled={busy} onClick={()=>resolve('accept')}>Accept</button>
-      </>}
-    </div>
-  </Popup>;
+  if (current?.kind) {
+    const xp = current.kind === 'xp', talisman = current.kind === 'talisman';
+    const received = current.status === 'accepted';  // already on the sheet, from a shared window
+    const bag = talisman ? 'Talismans' : 'Equipment (Owned)';
+    return <Popup key={current.id} title={xp ? 'XP awarded' : received ? 'You received' : talisman ? 'Talisman from your DM' : 'Item from your DM'} close={postpone}>
+      <p>{current.campaign} · For <strong>{current.character_name}</strong></p>
+      <p>{xp ? current.quantity + ' XP added to your cloud character.' : rewardLabel(current)}</p>
+      {talisman && <p>{rewardFields(current)}</p>}
+      <p>{current.note}</p>
+      <p>{xp ? 'Already recorded. Do not enter this award again.' : received ? 'The group shared this out. It is already in ' + bag + '.' : 'Accept to add this to ' + bag + '.'}</p>
+      {notice && <p role="status">{notice}</p>}
+      <div style={controls}>
+        <button style={action} disabled={busy} onClick={postpone}>Later</button>
+        {xp || received ? <button style={action} disabled={busy} onClick={()=>resolve('seen')}>Got it</button> : <>
+          <button style={action} disabled={busy} onClick={()=>resolve('decline')}>Decline</button>
+          <button style={action} disabled={busy} onClick={()=>resolve('accept')}>Accept</button>
+        </>}
+      </div>
+    </Popup>;
+  }
   if (current) return <Popup key={current.id} title="Incoming item" close={postpone}>
     <p>{current.campaign} · For <strong>{current.to_name}</strong></p>
     <p><strong>{current.from_name}</strong> offers {current.quantity} × {current.item}.</p>

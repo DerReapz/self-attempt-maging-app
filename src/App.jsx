@@ -39,7 +39,7 @@ const TABS = [
   { id: 'settings',  label: 'Settings',   icon: '⚙' },
 ];
 
-// Each tab keeps a readable minimum width. Wide screens share the space
+// Each tab is at least this wide, and wider if large text needs it. Wide screens share the space
 // evenly; narrow screens scroll the bar sideways instead of squashing labels.
 const TAB_MIN_WIDTH = 68;
 
@@ -73,9 +73,9 @@ function BottomNav({ active, previous, onChange }) {
             aria-current={isActive ? 'page' : undefined}
             data-back={tab.id === previous ? 'tab' : undefined}
             style={{
-              flex: `1 0 ${TAB_MIN_WIDTH}px`, minWidth: TAB_MIN_WIDTH,
+              flex: '1 0 auto', minWidth: TAB_MIN_WIDTH,
               background: 'transparent', border: 'none',
-              padding: '8px 4px 10px',
+              padding: '8px 6px 10px',
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
               cursor: 'pointer',
               borderTop: `2px solid ${isActive ? G.gold : 'transparent'}`,

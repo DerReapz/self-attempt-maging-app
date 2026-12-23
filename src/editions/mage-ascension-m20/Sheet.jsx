@@ -1,5 +1,5 @@
 import { exportToPDF } from '../../utils/pdfExport.js';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { readRosterForUpdate, saveAll } from '../../utils/storage.js';
 import { prepareEditionSheet } from '../registry.js';
 import { normalizeM20, M20_ID, validateM20 } from './schema.js';
@@ -36,6 +36,14 @@ export default function Sheet({ charId, onBack, onEditionSettings }) {
       return true;
     } catch (e) { setStatus(e.message); return false; }
   }
+  // A version sync is about to lock the app.
+  const saveNow = useRef(save);
+  saveNow.current = save;
+  useEffect(() => {
+    const run = () => saveNow.current();
+    window.addEventListener('mage-save', run);
+    return () => window.removeEventListener('mage-save', run);
+  }, []);
   return <Frame name={sheet.identity.name || 'Unnamed mage'} actions={<>
     <button data-back onClick={() => save() && onBack()}>Back to roster</button>
     <button onClick={() => save() && onEditionSettings()}>Character edition</button>

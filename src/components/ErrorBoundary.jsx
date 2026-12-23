@@ -1,4 +1,5 @@
 import { accountKey, currentScope } from '../utils/accountScope.js';
+import { canRepair, openRepair } from '../lib/appUpdates.js';
 import React from 'react';
 
 // Render-time safety net. Without this, a single uncaught render error
@@ -79,6 +80,7 @@ export default class ErrorBoundary extends React.Component {
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 22 }}>
             <button onClick={this.reload} style={btn('#c8a84b')}>↻ RELOAD</button>
+            {canRepair() && <button onClick={openRepair} style={btn('#c8a84b')}>REPAIR MAGE</button>}
             <button onClick={this.resetAppData} style={btn('#c03030')}>⚠ RESET CURRENT ROSTER</button>
           </div>
 

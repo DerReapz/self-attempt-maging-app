@@ -14,7 +14,7 @@
 .second .row>:first-child { flex:1; }
 .second header .row>button { flex:none; }
 .second nav { overflow:auto; }
-.second nav button { flex:1; white-space:nowrap; }
+.second nav button { flex:1 0 auto; white-space:nowrap; }
 .second :is(header,main>section,.three,.two,main>.row) :is(input,textarea,select,button) { background:var(--base); border:1px solid var(--line); border-radius:4px; color:var(--ink); padding:6px; min-width:0; font-size:16px; }
 .second :is(header,main>section,.three,.two,main>.row) :is(input,textarea,select) { width:100%; display:block; margin:3px 0; }
 .second :is(header,main>section,.three,.two,main>.row) button { cursor:pointer; min-height:36px; color:var(--gold); font-size:15px; }
@@ -84,8 +84,8 @@
   .second.player-sheet main :is(section,.two>section,.three>section) { padding:11px; }
   .second.player-sheet .identity { gap:8px; grid-template-columns:minmax(0,1fr); }
   .second.player-sheet .identity label { margin:0; }
-  .second.player-sheet .category-switch { display:grid; grid-template-columns:1fr 1fr 1.25fr; gap:4px; margin-bottom:8px; }
-  .second.player-sheet .category-switch button { padding:3px; font-size:14px; }
+  .second.player-sheet .category-switch { display:flex; overflow-x:auto; scrollbar-width:none; gap:4px; margin-bottom:8px; }
+  .second.player-sheet .category-switch button { flex:1 0 auto; padding:3px 6px; font-size:14px; }
   .second.player-sheet .category-switch button[aria-pressed=true] { background:var(--gold); color:var(--base); }
   .second.player-sheet .trait { padding:2px 0; }
   .second.player-sheet .trait button.trait-name { text-align:left; background:none; color:var(--ink); border:0; padding:0; font-size:16px; }
@@ -115,6 +115,8 @@
     position:relative; aspect-ratio:612/792; background:white center/100% 100% no-repeat;
     box-shadow:0 4px 18px #0003; isolation:isolate;
   }
+  .second.player-sheet .zoom-layer { position:fixed; z-index:5; overflow:hidden; background:var(--base); }
+  .second.player-sheet .zoom-layer > div { position:absolute; inset:0; transform-origin:0 0; }
   .second.player-sheet .original-page canvas { width:100%; height:100%; display:block; }
   .second.player-sheet .original-page img {
     position:absolute; object-fit:contain; left:51%; top:74.5%; width:40.35%; height:20.45%;
@@ -150,5 +152,10 @@
       animation:sheet-focus .18s ease-out; transform-origin:top;
     }
     @keyframes sheet-focus { from { opacity:.55; transform:scale(.96); } }
+    /* After a zoom, the section settles as the page fades away. */
+    .second.player-sheet[data-zoomed] main > :is(section,.three,.two) {
+      animation:sheet-settle .16s .2s ease-out backwards;
+    }
+    @keyframes sheet-settle { from { transform:scale(.94); } }
   }
 }

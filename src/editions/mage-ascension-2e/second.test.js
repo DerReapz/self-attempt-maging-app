@@ -2,7 +2,8 @@ import { injury, turn } from './combat.js';
 import { award, advance } from './experience.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blank, ID, validate, attributes, abilities } from './schema.js';
+import { blank, ID, validate, attributes, abilities, talismanRows } from './schema.js';
+import { paint } from './paper.js';
 import { evaluate } from './creation.js';
 import { mapPdfDraft, mapImportedCharacterPayload } from '../registry.js';
 import { createFromPdf } from '../pdfReview.js';
@@ -110,4 +111,60 @@ test('creation enforces Do caps, weighted Backgrounds and Prime after revisiting
   q.spheres.Mind=2;
   assert.ok(evaluate(q,buys).errors.Freebies);
   assert.equal(evaluate(q,extras).valid,true);
+});
+
+test('Inventory talismans are optional, separate from Sheet II and reject damaged rows',()=>{
+  const s=blank();
+  assert.equal(Object.hasOwn(s,'inventoryTalismans'),false);
+  assert.equal(validate(s).valid,true);
+  const rows=talismanRows(s);
+  assert.equal(rows.length,5);
+  assert.deepEqual(rows[0],{Name:'',Level:'',Arete:'',Quintessence:'',Appearance:''});
+  rows[0].Name='Crystal key';
+  assert.equal(talismanRows(s)[0].Name,'');
+  s.inventoryTalismans=rows;
+  assert.equal(validate(s).valid,true);
+  assert.equal(s.talismans[0].Name,'');
+  assert.equal(talismanRows({inventoryTalismans:[rows[0]]}).length,5);
+  for(const bad of [null,{},'Key',[null],['Key'],[{Name:'Key'}],[{...rows[0],Level:3}]]){
+    assert.equal(validate({...s,inventoryTalismans:bad}).valid,false,JSON.stringify(bad));
+  }
+});
+
+test('More than five inventory talismans survive JSON and PDF backups',async()=>{
+  const sheet=blank();
+  sheet.identity.name='Ada';
+  sheet.inventoryTalismans=Array.from({length:7},(_,i)=>({Name:'Charm '+(i+1),Level:'2',Arete:'3',Quintessence:'10',Appearance:'Silver'}));
+  const record=createCharacterRecord(sheet,{editionId:ID,schemaVersion:1});
+  const json=parseCharacterBackup(createCharacterBackup({[record.id]:record}));
+  const pdf=await importFromPDF(new Blob([buildPDFBytes(record)]));
+  for(const [type,source] of [['app-json-backup-record',json[record.id]],['mage-data-pdf-payload',pdf]]){
+    assert.deepEqual(mapImportedCharacterPayload(ID,type,source).character,record);
+  }
+});
+
+// Record what lands on Sheet III without needing a browser canvas.
+function drawn(sheet,pdf=null) {
+  const text=[], extra=[];
+  const context=new Proxy({measureText:v=>({width:v.length*4}),fillText:(v,x,y)=>text.push([v,x,y])},
+    {get:(t,k)=>t[k]??(()=>{}),set:()=>true});
+  paint({getContext:()=>context},sheet,2,extra,pdf);
+  return {text,extra,at:v=>text.find(row=>row[0]===v)};
+}
+test('Sheet III shows talismans on screen and lists them after the original PDF pages',()=>{
+  const sheet=blank();
+  sheet.page3Notes.acolytes='Butler';
+  sheet.gearCarried[0]='Lantern';
+  sheet.page3Notes.chantryLocation='London';
+  const row=n=>({Name:'Charm '+n,Level:'2',Arete:'',Quintessence:'10',Appearance:'Silver'});
+  sheet.inventoryTalismans=[1,2,3,4,5,6].map(row);
+  const screen=drawn(sheet), print=drawn(sheet,{setFontSize(){},text(){}});
+  assert.ok(screen.at('Charm 1') && screen.at('Charm 5'));
+  assert.equal(screen.at('Charm 6'),undefined);
+  assert.equal(screen.at('Butler')[2],134);
+  assert.equal(screen.at('Lantern')[2],511+120);
+  assert.equal(screen.at('London')[2],706+120);
+  assert.deepEqual(print.extra.map(e=>e[0]),[1,2,3,4,5,6].map(n=>'Inventory talisman '+n));
+  assert.equal(print.extra[0][1],'Charm 1 · Level 2 · Quintessence 10 · Silver');
+  assert.deepEqual(drawn(blank(),{setFontSize(){},text(){}}).extra,[]);
 });

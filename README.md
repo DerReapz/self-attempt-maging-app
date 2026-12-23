@@ -51,14 +51,14 @@ npx cap sync android
 
 ---
 
-## Supabase on `gpt-fork`
+## Supabase
 
 Follow the [email verification and password recovery setup](EMAIL-SETUP.md) for the shared player and DM project. Use **Settings → DM Sync → Forgot password?** to recover an existing account.
 
-The branch uses the player repository's existing Actions secrets `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Use the hosted project URL and a publishable key or legacy anon key. The built client contains these values. Never use a secret or service-role key.
+The app uses the player repository's existing Actions secrets `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Use the hosted project URL and a publishable key or legacy anon key. The built client contains these values. Never use a secret or service-role key.
 
 - **Edition regression checks** runs the tests offline and verifies both settings in the web bundle. Its separate Supabase job checks public Auth settings and requests only headers for the vault and session edition columns. A warning means those columns could not be verified with the public key. It says nothing about permission to write as a signed-in player.
-- **Build APK** on `gpt-fork` uses the same settings. Rebuild after a settings change. The regression workflow does not install or publish an APK.
+- **Build APK** uses the same settings. Rebuild after a settings change. The regression workflow does not install or publish an APK.
 - **Local development** can still run offline. To enable sync locally, copy `.env.example` to the ignored `.env.local`, fill in the two client values and restart Vite.
 
 Linking the client leaves Supabase tables and policies unchanged. Back up characters before using both app versions with one account. Only sync new editions after confirming metadata support and old-client compatibility.
