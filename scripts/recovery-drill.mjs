@@ -6,26 +6,32 @@ import assert from 'node:assert/strict';
 const { _android } = createRequire(import.meta.url)('playwright-core');
 
 const pkg = 'com.magesheet.drill';
-const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1e8 });
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1e8, timeout: 120000 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const install = (name) => adb('install', '-r', `drill/${name}.apk`);
 const stop = () => adb('shell', 'am', 'force-stop', pkg);
 const open = () => adb('shell', 'monkey', '-p', pkg, '-c', 'android.intent.category.LAUNCHER', '1');
 const front = () => adb('shell', 'dumpsys', 'activity', 'activities').match(/ResumedActivity.*/)?.[0] || '';
-const shot = (name) => writeFileSync(`drill/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }));
+const shot = (name) => writeFileSync(`drill/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8, timeout: 60000 }));
 async function until(what, test, seconds = 60) {
   for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(1000)) if (await test()) return;
   shot('failed');
   throw Error(`Timed out: ${what}. In front: ${front()}`);
 }
-async function inApp(run, ...args) {
+const inApp = (run, ...args) => Promise.race([sleep(120000).then(() => { throw Error('The app did not answer'); }), (async () => {
   const [device] = await _android.devices();
-  const page = await (await device.webView({ pkg })).page();
-  await page.getByRole('navigation', { name: 'Main' }).waitFor({ timeout: 60000 });
-  const result = await page.evaluate(run, ...args);
-  await device.close();
-  return result;
-}
+  try {
+    const page = await (await device.webView({ pkg })).page();
+    await page.getByRole('navigation', { name: 'Main' }).waitFor({ timeout: 60000 });
+    return await page.evaluate(run, ...args);
+  } finally { await device.close(); }
+})()]);
+process.on('uncaughtException', (error) => {
+  console.error(error);
+  writeFileSync('drill/logcat.txt', adb('logcat', '-d'));
+  shot('failed');
+  process.exit(1);
+});
 
 const roster = JSON.stringify({ drill: { id: 'drill', createdAt: 1, updatedAt: 2, editionId: 'mage-ascension-2e', schemaVersion: 1,
   sheet: { identity: { name: 'Drill Character' }, inventoryTalismans: [{ Name: 'Kept' }] } } });
@@ -67,3 +73,4 @@ open();
 await inApp(() => 0);
 assert.match(front(), /MainActivity/);
 console.log('The recovery version installed over it, opens normally, and kept the character unchanged.');
+process.exit();

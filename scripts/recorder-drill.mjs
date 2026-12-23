@@ -13,16 +13,17 @@ import assert from 'node:assert/strict';
 const { _android } = createRequire(import.meta.url)('playwright-core');
 
 const pkg = 'com.magesheet.drill', transcript = randomUUID(), pass = 'a'.repeat(64), HZ = 150;
-const adb = (...args) => execFileSync('adb', args.map(String), { encoding: 'utf8', maxBuffer: 1e8 });
+const adb = (...args) => execFileSync('adb', args.map(String), { encoding: 'utf8', maxBuffer: 1e8, timeout: 120000 });
 const shell = (...args) => adb('shell', ...args);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const shot = (name) => writeFileSync(`drill/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }));
+const shot = (name) => writeFileSync(`drill/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8, timeout: 60000 }));
 const done = (text) => console.log(`${((Date.now() - began) / 1000).toFixed(0).padStart(4)} s  ${text}`);
 const began = Date.now();
 async function until(what, test, seconds = 60) {
   for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(500)) { const found = await test(); if (found) return found; }
   throw Error(`Timed out: ${what}`);
 }
+const within = (seconds, what, work) => Promise.race([work, sleep(seconds * 1000).then(() => { throw Error(`Timed out: ${what}`); })]);
 
 // ── The server ────────────────────────────────────────────────────────────
 // Like migration 019 with one phone: whatever is well above the noise is its owner.
@@ -106,14 +107,14 @@ async function speech(where, seconds = 3) {
 }
 
 // ── The phone ─────────────────────────────────────────────────────────────
-async function inApp(run, arg) {
+const inApp = (run, arg) => within(120, 'the app to answer', (async () => {
   const [device] = await _android.devices();
   try {
     const page = await (await device.webView({ pkg })).page();
     await page.waitForFunction(() => window.Capacitor?.Plugins?.Recorder && document.querySelector('nav'), null, { timeout: 60000 });
     return await page.evaluate(run, arg);
   } finally { await device.close(); }
-}
+})());
 const phone = (method, options = {}) => inApp(([m, o]) => Capacitor.Plugins.Recorder[m](o).catch((e) => ({ error: e.message })), [method, options]);
 const open = () => shell('am', 'start', '-n', `${pkg}/.MainActivity`);
 const screen = () => { shell('uiautomator', 'dump', '/sdcard/ui.xml'); return shell('cat', '/sdcard/ui.xml'); };
@@ -125,6 +126,7 @@ async function tap(what) {
 }
 const service = () => shell('dumpsys', 'activity', 'services', pkg);
 const running = (name) => shell('ps', '-A', '-o', 'PID,NAME').split('\n').map((l) => l.trim().split(/\s+/)).filter((p) => p[1]?.startsWith(name)).map((p) => p[0]);
+const pageProcess = 'com.android.webview:sandboxed_process';
 // The way Android ends something to make room.
 function kill(name) {
   const found = running(name);
@@ -185,11 +187,11 @@ try {
 
   // The page shown by the app has a process of its own.
   const app = running(pkg);
-  kill('com.google.android.webview:sandboxed_process');
+  kill(pageProcess);
   await speech('after Android ended the page');
   assert.deepEqual(running(pkg), app, 'the app goes on');
   open();
-  await until('the page again', () => running('com.google.android.webview:sandboxed_process').length);
+  await until('the page again', () => running(pageProcess).length);
   await sleep(3000);
   assert.equal((await phone('status')).state, 'on');
   shell('input', 'keyevent', 'KEYCODE_HOME');
@@ -286,7 +288,5 @@ try {
   writeFileSync('drill/services.txt', service());
   writeFileSync('drill/logcat.txt', adb('logcat', '-d'));
   process.exitCode = 1;
-} finally {
-  server.close();
-  server.closeAllConnections();
 }
+process.exit();

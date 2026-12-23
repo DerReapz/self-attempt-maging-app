@@ -43,7 +43,7 @@ jobs:
           QEMU_WAV_PATH: /dev/null
         with:
           api-level: 34
-          target: google_apis
+          target: default # Google Play services restarts after its first start, which ends apps
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -allow-host-audio
