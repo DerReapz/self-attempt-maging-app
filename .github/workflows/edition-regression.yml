@@ -2,7 +2,7 @@ name: Edition regression checks
 
 on:
   push:
-    branches: [gpt-fork]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
           node scripts/check-supabase.mjs --bundle
 
   supabase:
-    if: github.ref == 'refs/heads/gpt-fork'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
