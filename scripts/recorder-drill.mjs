@@ -114,7 +114,7 @@ async function inApp(run, arg) {
   } finally { await device.close(); }
 }
 const phone = (method, options = {}) => inApp(([m, o]) => Capacitor.Plugins.Recorder[m](o).catch((e) => ({ error: e.message })), [method, options]);
-const open = () => shell('monkey', '-p', pkg, '-c', 'android.intent.category.LAUNCHER', '1');
+const open = () => shell('am', 'start', '-n', `${pkg}/.MainActivity`);
 const screen = () => { shell('uiautomator', 'dump', '/sdcard/ui.xml'); return shell('cat', '/sdcard/ui.xml'); };
 async function tap(what) {
   const spot = await until(`"${what}" on the screen`, () => screen()
