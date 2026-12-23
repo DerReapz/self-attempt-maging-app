@@ -1,8 +1,9 @@
 // Runs on the emulator started by .github/workflows/recorder-drill.yml. A server on
 // this computer stands in for Supabase, and a made-up voice goes into the
 // emulator's microphone. Proves that a phone records only after its owner agrees,
-// goes on with the screen off, in the background and in Doze, catches up after
-// losing its connection, and keeps nothing once everything is sent.
+// goes on with the screen off, in the background and in Doze, comes back when
+// Android ends the app, catches up after losing its connection, and keeps
+// nothing once everything is sent.
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, writeFileSync, writeSync } from 'node:fs';
@@ -123,6 +124,18 @@ async function tap(what) {
   shell('input', 'tap', (x1 + x2) >> 1, (y1 + y2) >> 1);
 }
 const service = () => shell('dumpsys', 'activity', 'services', pkg);
+const running = (name) => shell('ps', '-A', '-o', 'PID,NAME').split('\n').map((l) => l.trim().split(/\s+/)).filter((p) => p[1]?.startsWith(name)).map((p) => p[0]);
+// The way Android ends something to make room.
+function kill(name) {
+  const found = running(name);
+  assert.ok(found.length, `${name} is running`);
+  shell('su', '0', 'kill', '-9', ...found);
+  return found;
+}
+async function killApp() {
+  const [old] = kill(pkg);
+  await until('Android to start the recorder again', () => { const [now] = running(pkg); return now && now !== old && /isForeground=true/.test(service()); });
+}
 const kept = () => shell(`run-as ${pkg} ls no_backup/speech 2>/dev/null || true`).trim();
 const start = () => phone('start', { url: 'http://10.0.2.2:54400', key: 'drill', pass, transcript });
 async function stopped() {
@@ -169,6 +182,20 @@ try {
   await speech('in the app');
   shell('input', 'keyevent', 'KEYCODE_HOME');
   await speech('with the home screen in front');
+
+  // The page shown by the app has a process of its own.
+  const app = running(pkg);
+  kill('com.google.android.webview:sandboxed_process');
+  await speech('after Android ended the page');
+  assert.deepEqual(running(pkg), app, 'the app goes on');
+  open();
+  await until('the page again', () => running('com.google.android.webview:sandboxed_process').length);
+  await sleep(3000);
+  assert.equal((await phone('status')).state, 'on');
+  shell('input', 'keyevent', 'KEYCODE_HOME');
+  await killApp();
+  await speech('after Android ended the app, which came back by itself');
+
   shell('input', 'keyevent', 'KEYCODE_SLEEP');
   await until('the screen to turn off', () => !/mWakefulness=Awake/.test(shell('dumpsys', 'power')));
   await speech('with the screen off');
@@ -203,6 +230,10 @@ try {
   await sleep(4000);
   assert.deepEqual([uploads.length, frames.size], [silent, count], 'nothing is heard while paused');
   shot('3-paused');
+  await killApp();
+  await say(3);
+  await sleep(4000);
+  assert.deepEqual([last.state, uploads.length, frames.size], ['paused', silent, count], 'coming back does not turn the microphone on');
   await tap('Resume');
   await until('the end of the pause', () => last.state === 'on');
   await speech('after Pause and Resume in the notification');
