@@ -5,13 +5,11 @@
 // losing its connection, and keeps nothing once everything is sent.
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, writeFileSync, writeSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
-const need = createRequire(import.meta.url);
-const { _android } = need('playwright-core');
-const grpc = need('@grpc/grpc-js');
+const { _android } = createRequire(import.meta.url)('playwright-core');
 
 const pkg = 'com.magesheet.drill', transcript = randomUUID(), pass = 'a'.repeat(64), HZ = 150;
 const adb = (...args) => execFileSync('adb', args.map(String), { encoding: 'utf8', maxBuffer: 1e8 });
@@ -62,42 +60,40 @@ const server = createServer(async (request, response) => {
 }).listen(54400);
 
 // ── The voice ─────────────────────────────────────────────────────────────
-const proto = need('@grpc/proto-loader').loadSync(`${process.env.ANDROID_HOME}/emulator/lib/emulator_controller.proto`);
-const { EmulatorController } = grpc.loadPackageDefinition(proto).android.emulation.control;
-const microphone = new EmulatorController('localhost:8554', grpc.credentials.createInsecure())
-  .injectAudio((error) => { if (error && server.listening) { console.error('The microphone broke:', error.message); process.exit(1); } });
-const RATE = 16000;
-let speaking = 0, fed = Date.now();
-const feed = setInterval(() => {
-  const samples = Math.min(RATE / 5, Math.floor((Date.now() - fed) * RATE / 1000)), sound = Buffer.alloc(samples * 2);
-  if (samples < RATE / 100) return;
-  if (Date.now() < speaking) for (let i = 0; i < samples; i++) {
+// The emulator plays a file into its microphone, as 44.1 kHz stereo whatever the
+// file says. Its console starts the file from the beginning again.
+const CD = 44100, longest = 6;
+function voice(seconds) {
+  const sound = Buffer.alloc(CD * longest * 4);
+  for (let i = 0; i < CD * seconds; i++) {
     let x = 0;
-    for (let k = 1; k <= 10; k++) x += Math.sin(2 * Math.PI * HZ * k * (fed / 1000 % 60 + i / RATE) + k) / k;
-    sound.writeInt16LE(Math.round(4000 * x / 3), i * 2);
+    for (let k = 1; k <= 10; k++) x += Math.sin(2 * Math.PI * HZ * k * i / CD + k) / k;
+    for (const side of [0, 2]) sound.writeInt16LE(Math.round(1300 * x), i * 4 + side);
   }
-  fed += samples * 1000 / RATE;
-  if (Date.now() - fed > 1000) fed = Date.now();
-  microphone.write({ format: { samplingRate: RATE, channels: 'Mono', format: 'AUD_FMT_S16', mode: 'MODE_REAL_TIME' }, timestamp: Date.now() * 1000, audio: sound });
-}, 40);
+  const file = openSync(process.env.QEMU_WAV_IN_PATH, 'r+');
+  writeSync(file, sound, 0, sound.length, 44); // after the header
+  closeSync(file);
+}
 async function say(seconds) {
+  voice(seconds);
+  adb('emu', 'avd', 'rewindaudio');
   const from = Date.now();
-  speaking = from + seconds * 1000;
   await sleep(seconds * 1000 + 1200);
+  voice(0);
   return from;
 }
 function check({ audio, type, lost, span }, from, seconds) {
   assert.ok(!lost, 'the phone kept the sound');
   assert.equal(type, 'audio/mp4', 'the phone compressed the sound');
   writeFileSync('drill/speech.m4a', audio);
-  const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', 'drill/speech.m4a', '-f', 's16le', '-ac', '1', '-ar', String(RATE), '-'], { maxBuffer: 1e8 });
-  const pcm = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + (raw.length & ~1))), length = pcm.length / RATE;
+  const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', 'drill/speech.m4a', '-f', 's16le', '-ac', '1', '-ar', '16000', '-'], { maxBuffer: 1e8 });
+  const pcm = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + (raw.length & ~1))), length = pcm.length / 16000;
   // The lag at which the middle of the sound repeats itself is one period of the voice.
   const at = pcm.length >> 1, alike = (lag) => { let same = 0, power = 1; for (let i = 0; i < 1600; i++) { same += pcm[at + i] * pcm[at + i + lag]; power += pcm[at + i] ** 2; } return same / power; };
   let best = 40;
   for (let lag = 40; lag < 256; lag++) if (alike(lag) > alike(best) + 0.02) best = lag;
   const late = span.from * 250 - from;
-  assert.ok(Math.abs(RATE / best - HZ) < 6, `heard ${RATE / best} Hz instead of ${HZ}`);
+  assert.ok(Math.abs(16000 / best - HZ) < 6, `heard ${16000 / best} Hz instead of ${HZ}`);
   assert.ok(length > seconds - 0.3 && length < seconds + 2.5, `${length} s of sound for ${seconds} s of speech`);
   assert.ok(Math.abs(late) < 1500, `written down ${late} ms off`);
   return `${length.toFixed(1)} s for ${seconds} s spoken, ${late} ms after it began, ${(audio.length / 1024).toFixed(0)} KB`;
@@ -260,8 +256,6 @@ try {
   writeFileSync('drill/logcat.txt', adb('logcat', '-d'));
   process.exitCode = 1;
 } finally {
-  clearInterval(feed);
   server.close();
   server.closeAllConnections();
-  microphone.cancel();
 }

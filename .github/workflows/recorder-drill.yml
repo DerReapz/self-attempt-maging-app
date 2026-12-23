@@ -32,16 +32,21 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - run: npm install --prefix "$RUNNER_TEMP/drill" --ignore-scripts playwright-core@1.56.1 @grpc/grpc-js@1.14.7 @grpc/proto-loader@0.8.1
+      - run: npm install --prefix "$RUNNER_TEMP/drill" --ignore-scripts playwright-core@1.56.1
       - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
+      - name: Make a silent sound file for the emulator's microphone
+        run: ffmpeg -v error -f lavfi -i anullsrc=r=44100:cl=stereo -t 600 -bitexact "$RUNNER_TEMP/voice.wav"
       - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          QEMU_AUDIO_DRV: wav
+          QEMU_WAV_IN_PATH: ${{ runner.temp }}/voice.wav
+          QEMU_WAV_PATH: /dev/null
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
           disable-animations: true
-          # The port is how the drill speaks into the microphone.
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -grpc 8554
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -allow-host-audio
           script: NODE_PATH="$RUNNER_TEMP/drill/node_modules" node scripts/recorder-drill.mjs
       - uses: actions/upload-artifact@v4
         if: always()
