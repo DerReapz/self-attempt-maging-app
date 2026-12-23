@@ -26,7 +26,7 @@ Every APK is signed with one permanent key, held in the MAGE_SIGNING_KEY secret 
 
 Keep native-android/ApkFeed.java, AppUpdates.java, RecoveryActivity.java and their test, scripts/apk-release.mjs, scripts/release-plan.mjs and its test, src/lib/appUpdates.js, src/lib/versionSync.js, src/components/AppUpdates.jsx and src/components/VersionSync.jsx identical in both repositories.
 
-The recorder for automatic transcripts is shared in the same way: native-android/Recorder.java, RecorderService.java, RecorderTest.java and the four Speech files, src/lib/transcripts.js, src/lib/recordingView.js and its test, src/lib/chronicleExport.js and its test, src/components/RecordingBar.jsx and src/components/TranscriptPanel.jsx. How it works and how to set up the server is in supabase/TRANSCRIPTS.md in the DM repository.
+The recorder for automatic transcripts is shared in the same way: native-android/Recorder.java, RecorderService.java, RecorderTest.java and the five Speech files, src/lib/transcripts.js, src/lib/recordingView.js and its test, src/lib/chronicleExport.js and its test, src/components/RecordingBar.jsx and src/components/TranscriptPanel.jsx. How it works and how to set up the server is in supabase/TRANSCRIPTS.md in the DM repository.
 
 ## Going back to an earlier version
 
