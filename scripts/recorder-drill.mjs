@@ -34,7 +34,7 @@ fresh();
 function tick({ p_pass, p_state, p_upto, p_floor, p_levels }) {
   assert.equal(p_pass, pass);
   last = { state: p_state, at: Date.now() };
-  for (const part of p_levels) part.v.forEach((v, i) => frames.set(part.f + i, { v, tone: part.p[i], own: !!part.own }));
+  for (const part of p_levels) part.v.forEach((v, i) => frames.set(part.f + i, { v, floor: p_floor, tone: part.p[i], own: !!part.own }));
   const now = end ?? Math.floor(Date.now() / 250);
   const target = Math.min(p_state === 'on' ? p_upto : now, now - (end ? 0 : 6));
   for (; decided < target; decided++) {
@@ -64,10 +64,13 @@ const server = createServer(async (request, response) => {
 // ── The voice ─────────────────────────────────────────────────────────────
 // The emulator plays a file into its microphone, as 44.1 kHz stereo whatever the
 // file says. Its console starts the file from the beginning again.
+// Like real speech it pauses for a moment every second. A steady buzz from the
+// first moment of a recording is background noise to the app, and rightly so.
 const CD = 44100, longest = 6;
 function voice(seconds) {
   const sound = Buffer.alloc(CD * longest * 4);
   for (let i = 0; i < CD * seconds; i++) {
+    if (i % CD >= CD * 0.8) continue;
     let x = 0;
     for (let k = 1; k <= 10; k++) x += Math.sin(2 * Math.PI * HZ * k * i / CD + k) / k;
     for (const side of [0, 2]) sound.writeInt16LE(Math.round(1300 * x), i * 4 + side);
@@ -90,8 +93,11 @@ function check({ audio, type, lost, span }, from, seconds) {
   writeFileSync('drill/speech.m4a', audio);
   const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', 'drill/speech.m4a', '-f', 's16le', '-ac', '1', '-ar', '16000', '-'], { maxBuffer: 1e8 });
   const pcm = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + (raw.length & ~1))), length = pcm.length / 16000;
-  // The lag at which the middle of the sound repeats itself is one period of the voice.
-  const at = pcm.length >> 1, alike = (lag) => { let same = 0, power = 1; for (let i = 0; i < 1600; i++) { same += pcm[at + i] * pcm[at + i + lag]; power += pcm[at + i] ** 2; } return same / power; };
+  // The lag at which the loudest part of the sound repeats itself is one period of the voice.
+  const power = (from) => { let sum = 1; for (let i = from; i < from + 1856; i++) sum += pcm[i] ** 2; return sum; };
+  let at = 0;
+  for (let i = 0; i + 1856 <= pcm.length; i += 400) if (power(i) > power(at)) at = i;
+  const alike = (lag) => { let same = 0, own = 1; for (let i = at; i < at + 1600; i++) { same += pcm[i] * pcm[i + lag]; own += pcm[i] ** 2; } return same / own; };
   let best = 40;
   for (let lag = 40; lag < 256; lag++) if (alike(lag) > alike(best) + 0.02) best = lag;
   const late = span.from * 250 - from;
@@ -103,27 +109,12 @@ function check({ audio, type, lost, span }, from, seconds) {
 // Everything said so far has been sent.
 const sent = (from, seconds) => until('everything to be sent',
   () => decided * 250 > from + seconds * 1000 + 2000 && spans.every((s) => s.state === 'done'), 90);
-// The emulator sometimes drops part of the sound. The rest then comes in pieces.
-const whole = (from, seconds) => {
-  let most = 0, run = 0;
-  for (let f = Math.floor(from / 250) - 6; f * 250 < from + seconds * 1000 + 3000; f++) most = Math.max(most, run = (frames.get(f)?.v ?? -96) > -60 ? run + 1 : 0);
-  return most >= seconds * 4 - 2;
-};
-async function repeat(step) {
-  for (let left = 2; ; left--) {
-    const result = await step();
-    if (result) return result;
-    assert.ok(left, 'the whole sound is heard in one of three attempts');
-    console.log('        The emulator dropped part of the sound. Once more.');
-  }
-}
-const speech = (where, seconds = 3) => repeat(async () => {
+async function speech(where, seconds = 3) {
   const before = uploads.length, from = await say(seconds);
   await sent(from, seconds);
-  if (!whole(from, seconds)) return false;
+  assert.equal(uploads.length, before + 1, 'the speech arrives in one piece');
   done(`Speech ${where} arrives: ${check(uploads[before], from, seconds)}.`);
-  return true;
-});
+}
 
 // ── The phone ─────────────────────────────────────────────────────────────
 const inApp = (run, arg) => within(120, 'the app to answer', (async () => {
@@ -192,13 +183,12 @@ try {
   assert.match(shell('dumpsys', 'notification', '--noredact'), /Recording this session/);
   done('After agreeing, the phone listens and shows its notification.');
 
-  await repeat(async () => {
-    await phone('teach', { on: true });
-    const from = await say(5), { taught } = await phone('status');
-    await phone('teach', { on: false });
-    await sent(from, 5);
-    return whole(from, 5) && taught >= 12 && [...frames.values()].filter((f) => f.own && f.tone !== null).length >= 12;
-  });
+  await phone('teach', { on: true });
+  const lesson = await say(5), { taught } = await phone('status');
+  await phone('teach', { on: false });
+  await sent(lesson, 5);
+  assert.ok(taught >= 12, `the lesson was heard for ${taught / 4} s`);
+  assert.ok([...frames.values()].filter((f) => f.own && f.tone !== null).length >= 8, 'the voice was measured');
   done('Teaching a voice works.');
 
   await speech('in the app');
@@ -222,27 +212,25 @@ try {
   await until('the screen to turn off', () => !/mWakefulness=Awake/.test(shell('dumpsys', 'power')));
   await speech('with the screen off');
   shell('dumpsys', 'battery', 'unplug');
-  shell('dumpsys', 'deviceidle', 'force-idle');
+  shell('dumpsys', 'deviceidle', 'enable'); // off in Android without Google Play services
+  console.log(`        ${shell('dumpsys', 'deviceidle', 'force-idle').trim()}`);
   assert.match(shell('dumpsys', 'deviceidle', 'get', 'deep'), /IDLE/);
   await speech('in Doze');
   assert.match(shell('dumpsys', 'deviceidle', 'get', 'deep'), /IDLE/);
   shell('dumpsys', 'deviceidle', 'unforce');
   shell('dumpsys', 'battery', 'reset');
 
-  await repeat(async () => {
-    shell('cmd', 'connectivity', 'airplane-mode', 'enable');
-    await sleep(4000);
-    const before = uploads.length, first = await say(3);
-    await sleep(3000);
-    const second = await say(2);
-    await sleep(6000);
-    assert.equal(uploads.length, before);
-    shell('cmd', 'connectivity', 'airplane-mode', 'disable');
-    await sent(second, 2);
-    if (!whole(first, 3) || !whole(second, 2)) return false;
-    done(`Without a connection it waits: ${check(uploads[before], first, 3)}; then ${check(uploads[before + 1], second, 2)}.`);
-    return true;
-  });
+  shell('cmd', 'connectivity', 'airplane-mode', 'enable');
+  await sleep(4000);
+  const before = uploads.length, first = await say(3);
+  await sleep(3000);
+  const second = await say(2);
+  await sleep(6000);
+  assert.equal(uploads.length, before);
+  shell('cmd', 'connectivity', 'airplane-mode', 'disable');
+  await sent(second, 2);
+  assert.equal(uploads.length, before + 2);
+  done(`Without a connection it waits: ${check(uploads[before], first, 3)}; then ${check(uploads[before + 1], second, 2)}.`);
 
   shell('input', 'keyevent', 'KEYCODE_WAKEUP');
   shell('wm', 'dismiss-keyguard');
@@ -265,19 +253,11 @@ try {
   await speech('after Pause and Resume in the notification');
 
   // The service is busy, and Android ends the app before the sound could be sent.
-  let waiting;
-  const said = await repeat(async () => {
-    busy = true;
-    waiting = uploads.length;
-    const from = await say(3);
-    await until('the stretch to be known', () => decided * 250 > from + 5000 && spans.some((s) => s.state === 'ready'));
-    await sleep(5000);
-    assert.ok(kept(), 'the sound waits on the phone');
-    if (whole(from, 3)) return from;
-    busy = false;
-    await sent(from, 3);
-    return 0;
-  });
+  busy = true;
+  const waiting = uploads.length, said = await say(3);
+  await until('the stretch to be known', () => spans.some((s) => s.state === 'ready'));
+  await sleep(5000);
+  assert.ok(kept(), 'the sound waits on the phone');
   shell('am', 'force-stop', pkg);
   busy = false;
   await sleep(3000);
@@ -315,7 +295,7 @@ try {
   console.log('PASSED');
 } catch (error) {
   console.error(error);
-  console.log({ last, decided, end, busy, spans, uploads: uploads.map((u) => [u.type, u.audio?.length, u.span?.from]), levels: [...frames].slice(-80).map(([f, { v }]) => `${f % 1000}:${Math.round(v)}`).join(' '), kept: kept() });
+  console.log({ last, decided, end, busy, spans, uploads: uploads.map((u) => [u.type, u.audio?.length, u.span?.from]), levels: [...frames].slice(-80).map(([f, { v, floor }]) => `${f % 1000}:${Math.round(v)}/${Math.round(floor)}`).join(' '), kept: kept() });
   try { shot('failed'); writeFileSync('drill/failed.xml', screen()); } catch { /* nothing to show */ }
   writeFileSync('drill/services.txt', service());
   writeFileSync('drill/logcat.txt', adb('logcat', '-d'));
