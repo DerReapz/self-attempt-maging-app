@@ -36,7 +36,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
+          target: default # Google Play services restarts after its first start, which ends apps
           arch: x86_64
           disable-animations: true
           script: NODE_PATH="$RUNNER_TEMP/drill/node_modules" node scripts/recovery-drill.mjs
@@ -44,6 +44,8 @@ jobs:
         if: always()
         with:
           name: recovery-drill
-          path: drill/*.png
+          path: |
+            drill/*.png
+            drill/logcat.txt
           if-no-files-found: ignore
           retention-days: 7
