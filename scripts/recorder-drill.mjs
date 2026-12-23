@@ -100,11 +100,30 @@ function check({ audio, type, lost, span }, from, seconds) {
   assert.ok(Math.abs(late) < 1500, `written down ${late} ms off`);
   return `${length.toFixed(1)} s for ${seconds} s spoken, ${late} ms after it began, ${(audio.length / 1024).toFixed(0)} KB`;
 }
-async function speech(where, seconds = 3) {
-  const before = uploads.length, from = await say(seconds);
-  await until(`speech ${where} arrives`, () => uploads.length > before);
-  done(`Speech ${where} arrives: ${check(uploads[before], from, seconds)}.`);
+// Everything said so far has been sent.
+const sent = (from, seconds) => until('everything to be sent',
+  () => decided * 250 > from + seconds * 1000 + 2000 && spans.every((s) => s.state === 'done'), 90);
+// The emulator sometimes drops part of the sound. The rest then comes in pieces.
+const whole = (from, seconds) => {
+  let most = 0, run = 0;
+  for (let f = Math.floor(from / 250) - 6; f * 250 < from + seconds * 1000 + 3000; f++) most = Math.max(most, run = (frames.get(f)?.v ?? -96) > -60 ? run + 1 : 0);
+  return most >= seconds * 4 - 2;
+};
+async function repeat(step) {
+  for (let left = 2; ; left--) {
+    const result = await step();
+    if (result) return result;
+    assert.ok(left, 'the whole sound is heard in one of three attempts');
+    console.log('        The emulator dropped part of the sound. Once more.');
+  }
 }
+const speech = (where, seconds = 3) => repeat(async () => {
+  const before = uploads.length, from = await say(seconds);
+  await sent(from, seconds);
+  if (!whole(from, seconds)) return false;
+  done(`Speech ${where} arrives: ${check(uploads[before], from, seconds)}.`);
+  return true;
+});
 
 // ── The phone ─────────────────────────────────────────────────────────────
 const inApp = (run, arg) => within(120, 'the app to answer', (async () => {
@@ -173,12 +192,13 @@ try {
   assert.match(shell('dumpsys', 'notification', '--noredact'), /Recording this session/);
   done('After agreeing, the phone listens and shows its notification.');
 
-  await phone('teach', { on: true });
-  await say(5);
-  assert.ok((await phone('status')).taught >= 12, 'the lesson was heard');
-  await phone('teach', { on: false });
-  await until('the lesson', () => [...frames.values()].filter((f) => f.own && f.tone !== null).length >= 12);
-  await until('the lesson to be sent', () => uploads.length);
+  await repeat(async () => {
+    await phone('teach', { on: true });
+    const from = await say(5), { taught } = await phone('status');
+    await phone('teach', { on: false });
+    await sent(from, 5);
+    return whole(from, 5) && taught >= 12 && [...frames.values()].filter((f) => f.own && f.tone !== null).length >= 12;
+  });
   done('Teaching a voice works.');
 
   await speech('in the app');
@@ -209,16 +229,20 @@ try {
   shell('dumpsys', 'deviceidle', 'unforce');
   shell('dumpsys', 'battery', 'reset');
 
-  shell('cmd', 'connectivity', 'airplane-mode', 'enable');
-  await sleep(4000);
-  const before = uploads.length, first = await say(3);
-  await sleep(3000);
-  const second = await say(2);
-  await sleep(6000);
-  assert.equal(uploads.length, before);
-  shell('cmd', 'connectivity', 'airplane-mode', 'disable');
-  await until('both stretches', () => uploads.length >= before + 2, 120);
-  done(`Without a connection it waits: ${check(uploads[before], first, 3)}; then ${check(uploads[before + 1], second, 2)}.`);
+  await repeat(async () => {
+    shell('cmd', 'connectivity', 'airplane-mode', 'enable');
+    await sleep(4000);
+    const before = uploads.length, first = await say(3);
+    await sleep(3000);
+    const second = await say(2);
+    await sleep(6000);
+    assert.equal(uploads.length, before);
+    shell('cmd', 'connectivity', 'airplane-mode', 'disable');
+    await sent(second, 2);
+    if (!whole(first, 3) || !whole(second, 2)) return false;
+    done(`Without a connection it waits: ${check(uploads[before], first, 3)}; then ${check(uploads[before + 1], second, 2)}.`);
+    return true;
+  });
 
   shell('input', 'keyevent', 'KEYCODE_WAKEUP');
   shell('wm', 'dismiss-keyguard');
@@ -241,11 +265,19 @@ try {
   await speech('after Pause and Resume in the notification');
 
   // The service is busy, and Android ends the app before the sound could be sent.
-  busy = true;
-  const waiting = uploads.length, said = await say(3);
-  await until('the stretch to be known', () => spans.some((s) => s.state === 'ready'));
-  await sleep(5000);
-  assert.ok(kept(), 'the sound waits on the phone');
+  let waiting;
+  const said = await repeat(async () => {
+    busy = true;
+    waiting = uploads.length;
+    const from = await say(3);
+    await until('the stretch to be known', () => decided * 250 > from + 5000 && spans.some((s) => s.state === 'ready'));
+    await sleep(5000);
+    assert.ok(kept(), 'the sound waits on the phone');
+    if (whole(from, 3)) return from;
+    busy = false;
+    await sent(from, 3);
+    return 0;
+  });
   shell('am', 'force-stop', pkg);
   busy = false;
   await sleep(3000);
@@ -283,7 +315,7 @@ try {
   console.log('PASSED');
 } catch (error) {
   console.error(error);
-  console.log({ last, decided, end, busy, spans, uploads: uploads.map((u) => [u.type, u.audio?.length, u.span?.from]), frames: [...frames].slice(-12), kept: kept() });
+  console.log({ last, decided, end, busy, spans, uploads: uploads.map((u) => [u.type, u.audio?.length, u.span?.from]), levels: [...frames].slice(-80).map(([f, { v }]) => `${f % 1000}:${Math.round(v)}`).join(' '), kept: kept() });
   try { shot('failed'); writeFileSync('drill/failed.xml', screen()); } catch { /* nothing to show */ }
   writeFileSync('drill/services.txt', service());
   writeFileSync('drill/logcat.txt', adb('logcat', '-d'));
