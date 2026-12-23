@@ -8,7 +8,7 @@ on:
         type: string
         default: ''
   push:
-    branches: [gpt-fork, staging]
+    branches: [main, staging]
     paths: ['.github/player-shell']
 
 permissions:
@@ -22,14 +22,13 @@ jobs:
   # Chooses the versions to build. A release also rebuilds the version before it,
   # ready for phones on which the new one fails. See scripts/release-plan.mjs.
   plan:
-    if: (github.ref == 'refs/heads/gpt-fork' || github.ref == 'refs/heads/staging') && !github.event.deleted
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') && !github.event.deleted
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       plan: ${{ steps.plan.outputs.plan }}
     env:
-      CHANNEL: mage-player-${{ github.ref_name == 'gpt-fork' && 'public' || 'staging' }}-apk
-      WEB: mage-player-${{ github.ref_name == 'gpt-fork' && 'public' || 'staging' }}-updates
+      CHANNEL: mage-player-${{ github.ref_name == 'main' && 'public' || 'staging' }}-apk
       MARKER: .github/player-shell
       ROLLBACK: ${{ inputs.rollback }}
     steps:
@@ -61,11 +60,10 @@ jobs:
       STAMP: ${{ matrix.stamp }}
       VARIANT: ${{ matrix.variant }}
       VITE_SUPABASE_URL: https://ivyhhqtonrakxuttmhed.supabase.co
-      PLAYER_ID: ${{ github.ref_name == 'gpt-fork' && 'com.magesheet.ascension.gptfork' || 'com.magesheet.ascension.staging' }}
-      PLAYER_NAME: ${{ github.ref_name == 'gpt-fork' && 'Mage Player [full]' || 'Mage Player [test]' }}
-      CHANNEL: mage-player-${{ github.ref_name == 'gpt-fork' && 'public' || 'staging' }}-apk
-      # Release label shown in file names: [full] public, [test] staging.
-      LABEL: ${{ github.ref_name == 'gpt-fork' && 'full' || 'test' }}
+      PLAYER_ID: ${{ github.ref_name == 'main' && 'com.magesheet.ascension.gptfork' || 'com.magesheet.ascension.staging' }}
+      PLAYER_NAME: ${{ github.ref_name == 'main' && 'Mage Player' || 'Mage Player [test]' }}
+      CHANNEL: mage-player-${{ github.ref_name == 'main' && 'public' || 'staging' }}-apk
+      FILE: ${{ github.ref_name == 'main' && 'Mage-Player' || 'Mage-Player-test' }}
     steps:
       - name: Require the permanent signing key
         working-directory: .
@@ -230,7 +228,7 @@ jobs:
             throw Error('Unexpected APK backend configuration');
           JS
           test "$(unzip -p "$apk" assets/public/mage-version.txt)" = "$STAMP"
-          BUILD_TOOLS="$tools" node ../tools/scripts/apk-release.mjs package "$apk" "Mage-Player-$LABEL$([ "$VARIANT" = recovery ] && echo -Recovery)" release-apk
+          BUILD_TOOLS="$tools" node ../tools/scripts/apk-release.mjs package "$apk" "$FILE$([ "$VARIANT" = recovery ] && echo -Recovery)" release-apk
           cat release-apk/apk.json
       - uses: actions/upload-artifact@v4
         with:
@@ -239,7 +237,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # Installed apps read apk.json from this branch and download the APK it names.
+  # Installed apps read apk.json from this tag and download the APK it names.
   publish:
     needs: [plan, build]
     runs-on: ubuntu-latest
@@ -247,7 +245,7 @@ jobs:
     permissions:
       contents: write
     env:
-      CHANNEL: mage-player-${{ github.ref_name == 'gpt-fork' && 'public' || 'staging' }}-apk
+      CHANNEL: mage-player-${{ github.ref_name == 'main' && 'public' || 'staging' }}-apk
       PLAN: ${{ needs.plan.outputs.plan }}
     steps:
       - uses: actions/checkout@v4
@@ -266,7 +264,7 @@ jobs:
           cat feed/apk.json feed/releases.json
       - uses: actions/upload-artifact@v4
         with:
-          name: mage-player-${{ github.ref_name == 'gpt-fork' && 'full' || 'test' }}-debug
+          name: mage-player-${{ github.ref_name == 'main' && 'public' || 'test' }}-debug
           path: feed/
           retention-days: 30
       - name: Prepare the commit
@@ -290,20 +288,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git push --force origin "$COMMIT:refs/heads/$CHANNEL-next"
+          git push --force origin "$COMMIT:refs/tags/$CHANNEL-next"
           node scripts/release-plan.mjs pair feed
       - name: Offer the APK to installed apps
         run: |
           set -euo pipefail
-          ref=refs/heads/$CHANNEL
+          ref=refs/tags/$CHANNEL
           test "$(git ls-remote origin refs/heads/$GITHUB_REF_NAME | cut -f1)" = "$GITHUB_SHA"
           lease=
-          if git ls-remote --exit-code origin "$ref" >/dev/null; then
-            git fetch --depth=1 origin "$ref"
-            lease=$(git rev-parse FETCH_HEAD)
+          # Before 2.3.6 this was a branch. The links are the same for a tag.
+          for old in "refs/heads/$CHANNEL" "$ref"; do
+            git ls-remote --exit-code origin "$old" >/dev/null || continue
+            git fetch --no-tags --depth=1 origin "$old"
+            if [ "$old" = "$ref" ]; then lease=$(git rev-parse FETCH_HEAD); fi
             test "$(git show FETCH_HEAD:apk.json | jq -r '[.code, .recovery.code // 0] | max')" -lt "$(jq -r .code feed/apk.json)"
-          fi
+          done
           git push --force-with-lease="$ref:$lease" origin "$COMMIT:$ref"
+          if git ls-remote --exit-code origin "refs/heads/$CHANNEL" >/dev/null; then
+            git push origin --delete "refs/heads/$CHANNEL"
+          fi
           link=https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$CHANNEL
           {
             echo "Install link: $link/$(jq -r .file feed/apk.json)"
@@ -312,4 +315,4 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Remove the waiting rollback
         if: always() && inputs.rollback != ''
-        run: git push origin --delete "refs/heads/$CHANNEL-next" || true
+        run: git push origin --delete "refs/tags/$CHANNEL-next" || true
