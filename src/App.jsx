@@ -1,6 +1,9 @@
 import RecordingBar, { useRecordingFeed } from './components/RecordingBar.jsx';
 import OldAppNotice from './components/OldAppNotice.jsx';
+import HomeScreenNotice from './components/HomeScreenNotice.jsx';
 import { useAppUpdates, UpdateNotice } from './components/AppUpdates.jsx';
+import { nativeUpdates } from './lib/appUpdates.js';
+import { webUpdates } from './lib/webUpdates.js';
 import { currentScope, subscribeScope } from './utils/accountScope.js';
 import InventoryOffers from './editions/InventoryOffers.jsx';
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
@@ -8,6 +11,7 @@ import { useTheme } from './context/ThemeContext.jsx';
 import { applyTextSize } from './screens/SettingsScreen.jsx';
 import { startAutoBackupScheduler, stopAutoBackupScheduler } from './utils/autoBackup.js';
 import { startAutoSync } from './lib/dmSync.js';
+import { useCabalEdits } from './lib/cabalEdits.js';
 import { isConfigured } from './lib/supabase.js';
 import { startVaultAutoSync } from './lib/vault.js';
 import CharacterList    from './screens/CharacterList.jsx';
@@ -119,6 +123,7 @@ export default function App() {
 }
 
 function AccountApp(props) {
+  useCabalEdits(isConfigured() ? currentScope().uid : null);
   useRecordingFeed(isConfigured() ? currentScope().uid : null);
   // The recording light stays above every screen, sheets and character creation included.
   return (
@@ -131,7 +136,7 @@ function AccountApp(props) {
 }
 
 function AppContent({activeTab, setActiveTab, previousTab}) {
-  const updates=useAppUpdates();
+  const updates=useAppUpdates(nativeUpdates || webUpdates);
   const G = useTheme();
 
   useEffect(() => {
@@ -213,6 +218,7 @@ function AppContent({activeTab, setActiveTab, previousTab}) {
       <UpdateNotice updates={updates} home={activeTab==="chars" && !showCreator && !pdf}/>
       {(activeTab === 'chars' || activeTab === 'settings') && !showCreator && !pdf &&
         <OldAppNotice channel={updates.current?.channel} />}
+      {activeTab === 'chars' && !showCreator && !pdf && <HomeScreenNotice />}
       <div style={{ flex: 1, overflow: 'hidden', position: 'relative', minHeight: 0 }}>
         <div style={{ position: 'absolute', inset: 0, display: activeTab === 'chars'     ? 'flex' : 'none', flexDirection: 'column', overflowY: 'auto' }}>
           <CharacterList onOpen={handleOpenChar} onStartCreate={handleStartCreate} importActionRef={importActionRef} onPreviewPdf={handlePdf} />

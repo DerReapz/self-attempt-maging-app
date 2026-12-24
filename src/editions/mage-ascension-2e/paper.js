@@ -1,6 +1,8 @@
 import { attributes, abilities, spheres, identity, tables, talismanRows } from './schema.js';
 import { willpowerBoxes } from './willpower.js';
 import { balance } from './experience.js';
+import { onPaper } from '../../cabal/cabal.js';
+import { pen } from '../pen.js';
 
 // MageTheAscension_2ndED_4-Page_Interactive.pdf, blank page artwork at
 // 180 dpi, without annotations. All coordinates below are 612 x 792 points,
@@ -19,72 +21,8 @@ const starts=[
   [132,91,83,244,258,253,430,427,426],
 ];
 
-export function wrap(ctx,value,width) {
-  const lines=[];
-  for (const paragraph of value.split(/\r?\n/)) {
-    let line='';
-    for (const word of paragraph.split(/\s+/)) {
-      if (line && ctx.measureText(line+' '+word).width>width) {
-        lines.push(line);
-        line='';
-      }
-      if (line) line+=' ';
-      for (const ch of word) {
-        if (line && ctx.measureText(line+ch).width>width) {lines.push(line);line='';}
-        line+=ch;
-      }
-    }
-    lines.push(line);
-  }
-  return lines;
-}
-
 export function paint(canvas,s,page,extra=[],pdf=null) {
-  const c=canvas.getContext('2d');
-  if (canvas.toDataURL) {
-    c.setTransform(canvas.width/612,0,0,canvas.height/(pdf?792:pageHeight(page)),0,0);
-    c.clearRect(0,0,612,pageHeight(page));
-  }
-  c.fillStyle=c.strokeStyle='#101d35';
-  c.lineWidth=1.35;
-  const font=size=>{c.font=size+'px Arial, sans-serif';};
-  function write(str,x,y,size) {
-    font(size);
-    if (pdf && /^[\x20-\x7e]+$/.test(str)) {
-      pdf.setFontSize(size);
-      pdf.text(str,x,y);
-    } else c.fillText(str,x,y);
-  }
-  function field(key,value,x,y,end,count=1,size=10) {
-    const text=String(value??'').trim();
-    if (!text) return;
-    const width=end-x-2;
-    font(size);
-    let lines=wrap(c,text,width);
-    while (lines.length>count && size>8) {
-      font(--size);
-      lines=wrap(c,text,width);
-    }
-    if (lines.length>count) {
-      extra.push([key,text]);
-      let last=Array.from(lines[count-1]);
-      while (last.length && c.measureText(last.join('')+'...').width>width) last.pop();
-      lines[count-1]=last.join('')+'...';
-    }
-    lines.slice(0,count).forEach((line,i)=>write(line,x+1,y+i*13,size));
-  }
-  function stroke(x,y,a,b) {
-    c.beginPath();c.moveTo(x,y);c.lineTo(a,b);c.stroke();
-  }
-  function mark(x,y,n) {
-    if (n) stroke(x-3.4,y+3.4,x+3.4,y-3.4);
-    if (n===2) stroke(x-3.4,y-3.4,x+3.4,y+3.4);
-  }
-  function dots(x,y,n,step=8.5) {
-    for (let i=0;i<n;i++) {
-      c.beginPath();c.arc(x+i*step,y,3.35,0,Math.PI*2);c.fill();
-    }
-  }
+  const {c,field,stroke,mark,dots}=pen(canvas,{width:612,height:pdf?792:pageHeight(page),extra,pdf});
   if (page===0) {
     identity.slice(0,9).forEach((k,i)=>field(label(k),s.identity[k],
       [90,94,111,270,293,281,458,448,436][i],[100,115,130][i%3],[220,395,561][Math.floor(i/3)],1,11));
@@ -166,7 +104,7 @@ export function paint(canvas,s,page,extra=[],pdf=null) {
       .forEach((k,i)=>field(label(k),i<4?s[k]:h[k],[72,124,118,142,76,75,78,108,87,90,70][i],407+i*13,217));
     field('Appearance',s.appearance,229,407,559,7);
     field('Avatar',h.avatarDescription,229,511,559,3);
-    const members=(h.cabal?.members||[]).map(m=>({...m,x:85+1.8*m.x,y:605+1.3*m.y}));
+    const members=onPaper(h.cabal?.members||[]).map(m=>({...m,x:85+1.8*m.x,y:605+1.3*m.y}));
     for (const link of h.cabal?.links||[]) {
       const a=members.find(m=>m.id===link.from),b=members.find(m=>m.id===link.to);
       if (!a || !b) continue;

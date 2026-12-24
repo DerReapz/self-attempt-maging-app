@@ -13,6 +13,7 @@ import { exportChronicle } from '../lib/chronicleExport.js';
 import { readChapters } from '../lib/storyStore.js';
 import { TypingStatus, useTypingLock } from '../components/TypingStatus.jsx';
 import TranscriptPanel, { ChronicleSwitch } from '../components/TranscriptPanel.jsx';
+import RelationsPanel from '../components/RelationsPanel.jsx';
 import TrashedChaptersModal from '../components/TrashedChaptersModal.jsx';
 import { Toast } from '../components/SharedUI.jsx';
 
@@ -280,7 +281,9 @@ export default function StoryScreen() {
         <div style={{ marginTop: 8 }}><ChronicleSwitch value={view} onChange={(v) => { saver.flush(); setView(v); }} /></div>
       </div>
 
-      {view === 'transcripts' ? <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+      {view === 'relations' ? <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 14 }}>
+        <RelationsPanel key={sessionId} sessionId={sessionId} />
+      </div> : view === 'transcripts' ? <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <TranscriptPanel key={sessionId} sessionId={sessionId} sessionName={session?.name} isDM={isDM} userId={user.id} />
       </div> : <>
       {/* Chapter sub-tabs */}

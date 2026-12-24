@@ -118,7 +118,7 @@ export default function CloudVaultModal({ onClose, onToast }) {
 
           {(rows || []).map((row) => {
             const name      = nameOf(row);
-            const trad      = row.sheet?.identity?.tradition;
+            const trad      = row.sheet?.identity?.tradition || row.sheet?.identity?.amenti;
             const onDevice  = localIds.has(row.char_id);
             const isDeleted = !!row.deleted_at;
             const ts        = row.client_updated_at ? new Date(row.client_updated_at).toLocaleString() : '';

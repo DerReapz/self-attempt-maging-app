@@ -81,6 +81,7 @@ export default function PdfPreview({ filename, source, editionId, onCancel, onDo
         <p>{filename} · {source.kind === 'acroform' ? 'Fillable form' : 'Text PDF'}</p>
         <p>{getEdition(editionId).name}</p>
         {editionId === 'mage-ascension-2e' && <p>Review the wheel as two ten-box tracks. Checked Willpower boxes count as spent. Each journal imports as a single undated entry. Add the Cabal diagram and sketch separately.</p>}
+        {editionId === 'mummy-the-resurrection' && <p>Checked Willpower and Sekhem boxes count as spent. Add the group chart and sketch separately.</p>}
         <p>Check each value against the PDF. Clear a field to use its sheet default. Nothing has been saved.</p>
         {review.mixedContent && <p>Images detected. Only text was read.</p>}
         {review.warnings.map((w, i) => <p key={i}>Incomplete form data · {w.code.replaceAll('-', ' ')} {w.id}</p>)}

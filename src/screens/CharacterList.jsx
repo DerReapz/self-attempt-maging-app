@@ -321,8 +321,9 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
         {sorted.map((ch) => {
           const s    = ch.sheet;
           const name = s?.identity?.name || 'Unnamed Mage';
-          const trad = ch.editionId === 'mage-ascension-m20' ? 'M20 · ' + (s?.identity?.affiliation || 'Unaffiliated') : (ch.editionId === 'mage-ascension-2e' ? '2E · ' : '') + (s?.identity?.tradition || '—');
-          const arete = Array.isArray(s?.arete) ? s.arete.filter(Boolean).length : Number.isSafeInteger(s?.arete) ? s.arete : '—';
+          const mummy = ch.editionId === 'mummy-the-resurrection';
+          const trad = mummy ? 'Mummy · ' + (s?.identity?.amenti || '—') : ch.editionId === 'mage-ascension-m20' ? 'M20 · ' + (s?.identity?.affiliation || 'Unaffiliated') : (ch.editionId === 'mage-ascension-2e' ? '2E · ' : '') + (s?.identity?.tradition || '—');
+          const arete = mummy ? s?.balance ?? '—' : Array.isArray(s?.arete) ? s.arete.filter(Boolean).length : Number.isSafeInteger(s?.arete) ? s.arete : '—';
           const ts = ch.updatedAt
             ? new Date(ch.updatedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
             : '—';
@@ -336,7 +337,7 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
                 <div style={{ fontFamily: 'Cinzel,serif', fontSize: 15, color: G.gold, marginBottom: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
                 <div style={{ fontSize: 13, color: G.textDim }}>{trad}</div>
                 <div style={{ display: 'flex', gap: 14, marginTop: 5 }}>
-                  <span style={{ fontFamily: 'Cinzel,serif', fontSize: 9, letterSpacing: '.15em', color: `${G.gold}77` }}>ARETE {arete}</span>
+                  <span style={{ fontFamily: 'Cinzel,serif', fontSize: 9, letterSpacing: '.15em', color: `${G.gold}77` }}>{mummy ? 'BALANCE' : 'ARETE'} {arete}</span>
                   <span style={{ fontFamily: 'Cinzel,serif', fontSize: 9, color: `${G.gold}44` }}>{ts}</span>
                 </div>
               </div>

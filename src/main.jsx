@@ -1,8 +1,11 @@
+import './lib/webStart.js';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import VersionSync from './components/VersionSync.jsx';
-import { canRepair, keepBeforeInstall, openRepair } from './lib/appUpdates.js';
+import { canRepair, keepBeforeInstall, nativeApk, openRepair } from './lib/appUpdates.js';
+import { onHomeScreen, shareDownloads } from './lib/webApp.js';
+import { webUpdates } from './lib/webUpdates.js';
 import { everyCharacter, saveSafetyCopy } from './utils/safetyCopy.js';
 import { version } from '../package.json';
 import { startBackButton } from './lib/backButton.js';
@@ -77,6 +80,9 @@ style.textContent = `
 document.head.appendChild(style);
 
 startBackButton();
+shareDownloads();
+// Asks the iPhone not to clear the characters when it runs out of space.
+if (onHomeScreen()) navigator.storage?.persist?.().catch(() => {});
 
 const keep = () => saveSafetyCopy(version);
 keepBeforeInstall(keep);
@@ -87,7 +93,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>
       <ThemeProvider>
-        <VersionSync keep={keep} backup={backup}><App /></VersionSync>
+        <VersionSync apk={nativeApk || webUpdates?.sync || null} keep={keep} backup={backup}><App /></VersionSync>
       </ThemeProvider>
     </ErrorBoundary>
   </React.StrictMode>
