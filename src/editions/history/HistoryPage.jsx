@@ -2,10 +2,10 @@ import { useRef, useState } from 'react';
 import { newId } from '../../utils/storage.js';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { chronological, today } from './model.js';
-import Cabal from './Cabal.jsx';
-import './history.css';
+import Cabal from '../../cabal/Cabal.jsx';
+import { chartColours, emptyChart } from '../../cabal/cabal.js';
+import '../../cabal/cabal.css';
 
-const emptyChart = { members: [], links: [] };
 const bio = [
   ['Age','trueAge'], ['Apparent age','apparentAge'], ['Date of birth','dob'],
   ['Date of Awakening','awakening'], ['Hair','hair'], ['Eyes','eyes'],
@@ -115,8 +115,7 @@ export default function HistoryPage({ sheet, setSheet, panel, card }) {
     };
     return <label key={key}>{title}{rows ? <textarea rows={rows} {...props} /> : <input {...props} />}</label>;
   }
-  return <div className="history-iv" style={{ '--accent': G.gold, '--ink': G.text, '--base': G.surface,
-    '--line': G.border, '--dim': G.textDim, color: G.text }}>
+  return <div className="history-iv" style={chartColours(G)}>
     {(!panel || panel==='history') && <section style={card}>
       <h2>History</h2>
       {field('Awakening', 'awakeningStory', 6)}

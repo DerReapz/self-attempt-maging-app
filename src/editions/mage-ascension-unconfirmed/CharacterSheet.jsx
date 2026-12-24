@@ -1,4 +1,5 @@
 import HistoryPage from '../history/HistoryPage.jsx';
+import { adoptChart } from '../../lib/cabalEdits.js';
 import InventoryPage from '../InventoryPage.jsx';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTheme } from '../../context/ThemeContext.jsx';
@@ -35,6 +36,15 @@ export default function CharacterSheet({ charId, onBack, onEditionSettings }) {
   // its original source so the usual conflict check protects local edits.
   useEffect(() => subscribe(roster => {
     const row = roster[charId];
+    // The DM's chart changes join whatever is being edited here.
+    const adopt = adoptChart(source.current, row);
+    if (adopt) {
+      const before = savedSheet.current, after = adopt(before);
+      source.current = row;
+      savedSheet.current = after;
+      setSheet(s => s === before ? after : adopt(s));
+      return;
+    }
     if (sheet !== savedSheet.current || !row?.sheet?.inventoryRevision ||
         row.sheet.inventoryRevision === source.current?.sheet?.inventoryRevision) return;
     source.current = row;

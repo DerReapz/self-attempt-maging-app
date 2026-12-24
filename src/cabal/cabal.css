@@ -22,12 +22,26 @@
 .history-iv li::before { content:''; position:absolute; background:var(--accent); width:7px; height:7px; transform:rotate(45deg); left:-4px; top:18px; }
 .history-iv time { color:var(--accent); font-variant-numeric:tabular-nums; }
 .history-iv .iv-chart {
-  border:1px solid var(--line); padding:30px 51px; background-color:var(--base);
-  background-image:radial-gradient(var(--line) 1px,transparent 1px); background-size:18px 18px;
+  border:1px solid var(--line); height:calc(clamp(270px,45vh,470px) + 62px); overflow:auto; background-color:var(--base);
 }
-.history-iv .iv-board { position:relative; height:clamp(270px,45vh,470px); }
+.history-iv .iv-space {
+  position:relative; width:calc(100%*var(--size)); height:calc(100%*var(--size)); overflow:hidden;
+  background-image:radial-gradient(var(--line) 1px,transparent 1px); background-size:calc(18px*var(--zoom)) calc(18px*var(--zoom));
+}
+.history-iv .iv-board { position:absolute; inset:calc(30px*var(--zoom)) calc(51px*var(--zoom)); }
+.history-iv .iv-zoom { justify-content:flex-start; }
+.history-iv .iv-zoom button { min-width:42px; }
+.history-iv .iv-zoom output { min-width:3.2em; text-align:center; font-variant-numeric:tabular-nums; }
 .history-iv .iv-member {
-  position:absolute; transform:translate(-50%,-50%); width:96px; white-space:nowrap; overflow:hidden;
+  position:absolute; transform:translate(-50%,-50%) scale(var(--zoom)); width:96px; white-space:nowrap; overflow:hidden;
   text-overflow:ellipsis; touch-action:none; user-select:none; cursor:grab; border-radius:22px; border-color:var(--accent);
 }
 .history-iv .iv-member[aria-pressed=true] { background:var(--accent); color:var(--base); z-index:1; }
+.history-iv .iv-person { cursor:pointer; touch-action:pan-x pan-y; }
+.history-iv .iv-pc { border-width:3px; font-weight:600; }
+.history-iv .iv-hidden { border-style:dashed; color:var(--dim); }
+.history-iv .iv-ties { list-style:none; padding:0; margin:8px 0; border:0; }
+.history-iv .iv-ties li { padding:6px 0; }
+.history-iv .iv-ties li::before { content:none; }
+.history-iv .iv-choice { display:flex; align-items:center; gap:10px; min-height:42px; color:var(--ink); }
+.history-iv .iv-choice input { width:22px; height:22px; flex:none; margin:0; accent-color:var(--accent); color-scheme:dark; }

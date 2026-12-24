@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
-import { newId } from '../../utils/storage.js';
-import { connected, disconnectMember, position } from './model.js';
+import { connected, disconnectMember, freePosition, position } from './cabal.js';
+import ZoomFrame from './ZoomFrame.jsx';
+
+const newId = () => crypto.randomUUID();
 
 export default function Cabal({ chart, change }) {
   const { members, links } = chart;
@@ -23,9 +25,7 @@ export default function Cabal({ chart, change }) {
   function add(e) {
     e.preventDefault();
     if (!validName(name)) return;
-    const angle = members.length * 2.4;
-    const member = { id: newId(), name: name.trim(),
-      x: 50 + 44 * Math.cos(angle), y: 50 + 44 * Math.sin(angle) };
+    const member = { id: newId(), name: name.trim(), ...freePosition(members) };
     change(c => ({ ...c, members: [...c.members, member] }));
     pick(member.id);
     setName('');
@@ -55,9 +55,10 @@ export default function Cabal({ chart, change }) {
     </form>
     {name.trim() && !validName(name) && <p>Use a distinct name or alias for each member.</p>}
     {active && <>
-      <p>Select a member to connect them. Drag to arrange, or use the arrow keys.</p>
-      <div className="iv-chart">
-        <div className="iv-board" ref={board}>
+      <p>Select a member to connect them. Drag to arrange, or use the arrow keys.
+        Pinch or use the buttons to zoom.</p>
+      <ZoomFrame count={members.length} shown={active.id} board={board} onPinch={() => { drag.current = null; }}>
+        {zoom => <>
           <svg width="100%" height="100%" aria-hidden="true" style={{ overflow: 'visible' }}>
             {links.map(l => {
               const a = find(l.from), b = find(l.to);
@@ -65,9 +66,9 @@ export default function Cabal({ chart, change }) {
               const x = (a.x+b.x)/2 + '%', y = (a.y+b.y)/2 + '%';
               return <g key={l.id}>
                 <line x1={a.x+'%'} y1={a.y+'%'} x2={b.x+'%'} y2={b.y+'%'}
-                  stroke="var(--accent)" strokeWidth="2" opacity={[a,b].includes(active) ? 1 : .5} />
+                  stroke="var(--accent)" strokeWidth={Math.max(1, 2*zoom)} opacity={[a,b].includes(active) ? 1 : .5} />
                 <text x={x} y={y} dy="0.3em" textAnchor="middle" fill="var(--ink)" stroke="var(--base)"
-                  strokeWidth="5" paintOrder="stroke" fontSize="14">{l.label.length > 16 ? l.label.slice(0,15)+'…' : l.label}</text>
+                  strokeWidth={5*zoom} paintOrder="stroke" fontSize={14*zoom}>{l.label.length > 16 ? l.label.slice(0,15)+'…' : l.label}</text>
               </g>;
             })}
           </svg>
@@ -84,8 +85,8 @@ export default function Cabal({ chart, change }) {
               const delta = { ArrowUp:[0,-4], ArrowDown:[0,4], ArrowLeft:[-4,0], ArrowRight:[4,0] }[e.key];
               if (delta) { e.preventDefault(); update(m.id, position(m.x+delta[0],m.y+delta[1])); }
             }}>{m.name}</button>)}
-        </div>
-      </div>
+        </>}
+      </ZoomFrame>
       <div className="iv-row">
         <select aria-label="Selected member" value={active.id} onChange={e => pick(e.target.value)}>
           {members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
