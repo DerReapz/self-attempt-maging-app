@@ -11,19 +11,21 @@ const COLORS = ['#c8a84b', '#c03030', '#5cad8f', '#7ab8c8', '#c4a0e8', '#e8d9b0'
 const THICKNESSES = [2, 4, 8, 14];
 
 async function ensureBattlemap(sessionId) {
-  const { data: existing, error: e1 } = await supabase
-    .from('battlemaps')
-    .select('id, name, background_url, background_locked, width, height, updated_at')
-    .eq('session_id', sessionId)
-    .maybeSingle();
-  if (e1) throw e1;
+  const columns = 'id, name, background_url, background_locked, width, height, updated_at';
+  const read = async () => {
+    const { data, error } = await supabase.from('battlemaps').select(columns).eq('session_id', sessionId).maybeSingle();
+    if (error) throw error;
+    return data;
+  };
+  const existing = await read();
   if (existing) return existing;
   const { data: { user } } = await supabase.auth.getUser();
   const { data, error } = await supabase
     .from('battlemaps')
     .insert({ session_id: sessionId, name: 'Battlemap', created_by: user?.id, updated_by: user?.id })
-    .select('id, name, background_url, background_locked, width, height, updated_at')
+    .select(columns)
     .single();
+  if (error?.code === '23505') return read(); // another phone was faster
   if (error) throw error;
   return data;
 }
@@ -480,6 +482,7 @@ function BattlemapInner({ sessionId, me, isDM }) {
       const url = map.background_url;
       const match = url.match(/\/battlemaps\/(.+?)(\?|$)/);
       const path = match ? decodeURIComponent(match[1]) : null;
+      const inLibrary = path?.includes('/library/'); // The DM may want it again.
       const { data: { user } } = await supabase.auth.getUser();
       const { data, error } = await supabase
         .from('battlemaps')
@@ -489,7 +492,7 @@ function BattlemapInner({ sessionId, me, isDM }) {
         .single();
       if (error) throw error;
       setMap(data);
-      if (path) await supabase.storage.from('battlemaps').remove([path]).catch(() => {});
+      if (path && !inLibrary) await supabase.storage.from('battlemaps').remove([path]).catch(() => {});
       toast2('Background removed ✓');
     } catch (e) { toast2(`Remove failed: ${e.message}`, 6000); }
     finally { setBusy(false); }
