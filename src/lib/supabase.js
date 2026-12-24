@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { web } from './webApp.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -10,7 +11,10 @@ export const isConfigured = () => Boolean(url && key);
 export const supabase = createClient(
   url || 'http://invalid.local',
   key || 'invalid',
-  { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } },
+  { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false,
+    // Open browser windows with the same key sign in and out together, and the
+    // test and full web apps share one address.
+    ...(web?.channel === 'staging' && { storageKey: 'mage-test-account' }) } },
 );
 
 

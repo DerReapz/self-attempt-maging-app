@@ -1,0 +1,101 @@
+name: Web app
+
+# Publishes the player app as a web app for iPhones, on GitHub Pages:
+#   main     https://derreapz.github.io/self-attempt-maging-app/
+#   staging  https://derreapz.github.io/self-attempt-maging-app/test/
+# It runs with each release, and when this file changes. See PLAYER-UPDATES.md.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, staging]
+    paths: ['.github/player-shell', '.github/workflows/web-app.yml']
+  workflow_call:
+    inputs:
+      source:
+        description: 'The commit of the version everyone must go back to'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# Both apps share one site, so they are published one after the other.
+concurrency:
+  group: web-app
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pages: write
+    env:
+      ROLLBACK: ${{ inputs.source }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source || github.sha }}
+      - name: Leave the web app alone if the older version did not have one
+        id: has
+        run: |
+          if [ -f scripts/web-app.mjs ]; then
+            echo "web=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::This version is older than the web app, so iPhones stay on the version they have."
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.has.outputs.web
+        with:
+          node-version: 24
+          cache: npm
+      - if: steps.has.outputs.web
+        run: npm ci
+      - if: steps.has.outputs.web
+        run: npm test
+      - name: Try the web app at iPhone size
+        if: steps.has.outputs.web
+        run: |
+          npm install --prefix "$RUNNER_TEMP/phone" --ignore-scripts playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/phone/node_modules" node scripts/check-web.mjs
+      - name: Build
+        if: steps.has.outputs.web
+        env:
+          VITE_WEB_APP: ${{ github.ref_name == 'main' && 'public' || 'staging' }}
+          VITE_SUPABASE_URL: https://ivyhhqtonrakxuttmhed.supabase.co
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.MAGE_STAGING_PUBLISHABLE_KEY }}
+        run: |
+          # This key is made to be public and is in every APK. A secret key must never get here.
+          [[ "$VITE_SUPABASE_ANON_KEY" =~ ^sb_publishable_[A-Za-z0-9_-]+$ ]] || { echo "::error::Expected the publishable key"; exit 1; }
+          VITE_WEB_BUILD=$(date +%s) npm run build
+      - name: Publish
+        if: steps.has.outputs.web
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          site="$RUNNER_TEMP/site"
+          lease=
+          if git ls-remote --exit-code origin refs/heads/gh-pages >/dev/null; then
+            git fetch --no-tags --depth=1 origin gh-pages
+            lease=$(git rev-parse FETCH_HEAD)
+            git worktree add --detach "$site" "$lease"
+          else
+            mkdir "$site"
+          fi
+          node scripts/web-app.mjs place dist "$site"
+          # One commit without history, so the repository does not grow with each release.
+          export GIT_INDEX_FILE="$RUNNER_TEMP/site-index"
+          git --work-tree="$site" add --all --force .
+          commit=$(git commit-tree "$(git write-tree)" -m "Web app from $(git rev-parse HEAD)")
+          git push --force-with-lease="refs/heads/gh-pages:$lease" origin "$commit:refs/heads/gh-pages"
+          # A push by a workflow does not start the publishing by itself.
+          if gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"; then
+            echo "Published. It is live in a few minutes." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::GitHub Pages is off. Open Settings, then Pages, choose Deploy from a branch, then gh-pages and / (root)."
+          fi

@@ -1,0 +1,129 @@
+// Opens the built web app at iPhone size: the Home Screen notice, use without a
+// connection, saving files, an update, a rollback, and the test app beside the full app.
+// Chrome stands in for Safari, so try a release on a real iPhone as well.
+import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+import assert from 'node:assert/strict';
+import { place } from './web-app.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright-core');
+
+const dir = await mkdtemp(join(tmpdir(), 'web-'));
+const site = join(dir, 'site'), BASE = '/self-attempt-maging-app/';
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
+const release = (channel, build, options) => {
+  const out = join(dir, `${channel}-${build}`);
+  execFileSync('npx', ['vite', 'build', '--outDir', out, '--logLevel', 'error'], { stdio: 'inherit', env: { ...process.env,
+    VITE_WEB_APP: channel, VITE_WEB_BUILD: String(build), VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '', GITHUB_RUN_ID: String(build) } });
+  place(out, site, options);
+};
+const server = createServer(async (request, reply) => {
+  let path = new URL(request.url, 'http://x').pathname;
+  if (path.endsWith('/')) path += 'index.html';
+  try {
+    const body = await readFile(join(site, path.replace(BASE, '/')));
+    reply.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' }).end(body);
+  } catch { reply.writeHead(404).end(); }
+});
+let browser;
+try {
+  release('public', 1);
+  release('staging', 1);
+  await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
+  const full = `http://127.0.0.1:${server.address().port}${BASE}`;
+  browser = await chromium.launch(process.env.CHROME ? {} : { channel: 'chrome' });
+  const iphone = async (standalone) => {
+    const context = await browser.newContext({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 763 }, deviceScaleFactor: process.env.SHOTS ? 2 : 1 });
+    await context.addInitScript((value) => {
+      Object.defineProperty(navigator, 'standalone', { value });
+      window.shared = [];
+      navigator.canShare = () => true;
+      navigator.share = async ({ files }) => {
+        if (window.refuse) { window.refuse = false; throw new DOMException('late', 'NotAllowedError'); }
+        window.shared.push([files[0].name, files[0].size]);
+      };
+    }, standalone);
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    page.on('pageerror', (error) => { console.error(error); process.exitCode = 1; });
+    return page;
+  };
+  const shot = (page, name) => process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }) : null;
+  const button = (page, name) => page.getByRole('button', { name, exact: true });
+  const kept = (page) => page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  const title = (page) => page.getByRole('navigation', { name: 'Main' });
+
+  // In Safari: says how to install, and never in the way of the Home Screen app.
+  const safari = await iphone(false);
+  await safari.goto(full);
+  await safari.getByText('Add Mage to your Home Screen').waitFor();
+  await shot(safari, 'safari');
+  assert.ok(await safari.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+
+  // The two apps share an address but not their characters.
+  await safari.evaluate(() => { localStorage.setItem('only_full', '1'); });
+  await safari.goto(full + 'test/');
+  await title(safari).waitFor();
+  assert.equal(await safari.evaluate(() => localStorage.getItem('only_full')), null);
+  await kept(safari);
+  assert.match(await safari.evaluate(async () => (await navigator.serviceWorker.ready).scope), /\/test\/$/);
+  assert.equal((await safari.evaluate(() => caches.keys())).filter((k) => k.startsWith('mage-player-web-')).length, 2);
+
+  // From the Home Screen.
+  const page = await iphone(true);
+  await page.goto(full);
+  await title(page).waitFor();
+  assert.equal(await page.getByText('Add Mage to your Home Screen').count(), 0);
+  await kept(page);
+  await page.evaluate(() => {
+    const now = Date.now();
+    localStorage.mage_chars = JSON.stringify({ demo: { id: 'demo', createdAt: now, updatedAt: now, editionId: 'mage-ascension-m20', schemaVersion: 1, sheet: { identity: { name: 'Offline Mage' } } } });
+  });
+  await page.context().setOffline(true);
+  await page.reload();
+  await page.getByText('Offline Mage').first().waitFor();
+  await shot(page, 'home-screen');
+
+  // Saving a file, also when the share sheet refuses at first.
+  await title(page).getByText('Settings').tap();
+  const json = page.getByRole('button', { name: /JSON/ }).first();
+  await json.tap();
+  await page.waitForFunction(() => window.shared.length === 1);
+  await page.evaluate(() => { window.refuse = true; });
+  await json.tap();
+  await button(page, 'Save file').waitFor();
+  await shot(page, 'save-file');
+  await button(page, 'Save file').tap();
+  await page.waitForFunction(() => window.shared.length === 2 && !document.querySelector('dialog'));
+  assert.ok((await page.evaluate(() => window.shared)).every(([name, size]) => name === 'mage_characters.json' && size > 100));
+  await page.context().setOffline(false);
+
+  // A normal update is offered, and keeps the characters.
+  release('public', 2);
+  await page.reload();
+  await page.getByText('Mage will restart after installation.').waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.innerHTML.includes('Version sync required')), false);
+  await shot(page, 'update');
+  await Promise.all([page.waitForEvent('load'), button(page, 'Update now').tap()]);
+  await title(page).getByText('Settings').tap();
+  await page.getByText('Build 2', { exact: false }).waitFor();
+  await page.getByText('Safety copies (1)').waitFor();
+  assert.equal(await page.evaluate(() => caches.keys().then((k) => k.filter((n) => n.startsWith('mage-player-web-')).join())), 'mage-player-web-public-2');
+
+  // After a rollback an app being opened stays locked until it has moved.
+  release('public', 3, { rollback: true });
+  await page.evaluate(() => { localStorage.mage_sync_required = '1'; });
+  await page.reload();
+  await page.getByRole('heading', { name: 'Version sync required' }).waitFor();
+  await Promise.all([page.waitForEvent('load'), button(page, 'Update now').tap()]);
+  await page.getByText('Offline Mage').first().waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem('mage_sync_required')), null);
+  console.log('Web app: install notice, offline, files, update, rollback and separate test app passed');
+} finally {
+  await browser?.close();
+  server.close();
+  await rm(dir, { recursive: true, force: true });
+}

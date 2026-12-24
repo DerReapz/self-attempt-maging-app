@@ -1,13 +1,15 @@
 import { accountKey, currentScope } from './accountScope.js';
 import { normalizeCharacterRecord, parseCharacterBackup, readRosterForUpdate } from './storage.js';
 import { restoreRecords } from './restore.js';
+import { web } from '../lib/webApp.js';
 
 // Before each update the app keeps a copy of every roster on this phone,
 // including other accounts' and characters that belong to no account. The
 // newest five stay. Uninstalling the app deletes them.
 const KEEP = 5;
 const BASE = 'mage_chars';
-const FOLDER = 'safety-copies';
+// The test and full web apps share one address, and so one place for files.
+const FOLDER = web?.channel === 'staging' ? 'safety-copies-test' : 'safety-copies';
 
 export function allRosters(storage = localStorage) {
   const rosters = {};

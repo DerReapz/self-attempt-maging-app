@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { readFile } from 'node:fs/promises';
+import { webApp } from './scripts/web-app.mjs';
 
 // Both the synchronous backup exporter and the offline WebView need the
 // original blank pages as data URLs, including in the Vite test server.
@@ -24,6 +25,6 @@ const sheetPages = {
   },
 };
 export default defineConfig({
-  plugins: [react(), sheetPages],
+  plugins: [react(), sheetPages, webApp()],
   base: './',
 });
