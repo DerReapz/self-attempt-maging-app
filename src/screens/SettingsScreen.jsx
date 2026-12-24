@@ -1,3 +1,4 @@
+import { onHomeScreen } from '../lib/webApp.js';
 import SafetyCopies from '../components/SafetyCopies.jsx';
 import AppUpdates from '../components/AppUpdates.jsx';
 import PairedVersion from '../components/PairedVersion.jsx';
@@ -247,7 +248,9 @@ function BackupLocationSection() {
         </>
       ) : (
         <Hint>
-          Backup files are saved to your browser's default downloads folder. To change it, update the download location in your browser settings.
+          {onHomeScreen()
+            ? 'Each time you export, choose Save to Files to keep it on this phone or in iCloud Drive, or send it to another app.'
+            : "Backup files are saved to your browser's default downloads folder. To change it, update the download location in your browser settings."}
         </Hint>
       )}
     </Section>

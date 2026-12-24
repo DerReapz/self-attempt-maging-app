@@ -331,3 +331,16 @@ jobs:
       - name: Remove the waiting rollback
         if: always() && inputs.rollback != ''
         run: git push origin --delete "refs/tags/$CHANNEL-next" || true
+
+  # iPhones use the web app, so a mass rollback moves it too. Normal releases
+  # publish it through web-app.yml by themselves.
+  web:
+    if: inputs.rollback != ''
+    needs: [plan, publish]
+    permissions:
+      contents: write
+      pages: write
+    uses: ./.github/workflows/web-app.yml
+    with:
+      source: ${{ fromJSON(needs.plan.outputs.plan).build[0].source }}
+    secrets: inherit
