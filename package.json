@@ -1,7 +1,7 @@
 {
   "name": "mage-ascension-sheet",
   "private": true,
-  "version": "2.4.6",
+  "version": "2.4.8",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -21,6 +21,7 @@
     "@supabase/supabase-js": "^2.107.0",
     "fflate": "^0.8.3",
     "jspdf": "^4.2.1",
+    "leaflet": "^1.9.4",
     "pdfjs-dist": "6.5.438",
     "react": "^18.3.0",
     "react-dom": "^18.3.0",
