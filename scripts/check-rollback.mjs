@@ -1,5 +1,7 @@
 // Proves that an older version can open, keep and back up characters saved by a
 // newer one. Used by the Build APK workflow before anything is published.
+// A character of an edition that the older version does not have yet cannot be
+// opened there. It must stay locked and unchanged until the phone updates again.
 //   node scripts/check-rollback.mjs <newer checkout> <older checkout>
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -37,6 +39,8 @@ export function lost(before, after, path = '') {
 const now = await load(newer, 'src/editions/registry.js');
 const then = await load(older, 'src/editions/registry.js');
 const storage = await load(older, 'src/utils/storage.js');
+const cloud = await load(older, 'src/lib/characterSyncPayloads.js');
+const knows = new Set(then.listEditions().map(({ id }) => id));
 const characters = [];
 for (const { id, currentSchemaVersion: schemaVersion } of now.listEditions()) {
   const valid = (sheet) => now.validateEditionSheet(id, sheet).valid;
@@ -57,13 +61,16 @@ for (const record of characters) {
     if (!now.validateEditionSheet(record.editionId, record.sheet).valid) throw Error('the newer version rejects this test character');
     const opened = storage.normalizeCharacterRecord(structuredClone(record), record.id);
     const status = then.getEditionSchemaStatus(opened.editionId, opened.schemaVersion);
-    if (status.status !== 'current') throw Error(`cannot open it: ${status.status}`);
-    const saved = then.prepareEditionSheet(opened.editionId, opened.sheet).sheet;
+    const locked = !knows.has(record.editionId);
+    if (locked ? status.supported || status.status !== 'unknown-edition' : status.status !== 'current') throw Error(`cannot open it: ${status.status}`);
+    const saved = locked ? opened.sheet : then.prepareEditionSheet(opened.editionId, opened.sheet).sheet;
     const backup = storage.parseCharacterBackup(JSON.parse(JSON.stringify(
       storage.createCharacterBackup({ [record.id]: { ...opened, sheet: saved } }))))[record.id];
-    const gone = [...new Set([...lost(record.sheet, saved), ...lost({ ...record, sheet: saved }, backup)])];
+    const online = cloud.mapPlayerVaultRowToLocal(JSON.parse(JSON.stringify(
+      cloud.buildPlayerVaultRow('player', record.id, { ...opened, sheet: saved }))));
+    const gone = [...new Set([backup, online].flatMap((copy) => lost({ ...record, sheet: saved }, copy)).concat(lost(record.sheet, saved)))];
     if (gone.length) throw Error(`loses or changes ${gone.slice(0, 10).join(', ')}`);
-    console.log(`ok  ${name}`);
+    console.log(`ok  ${name}${locked ? ': locked and unchanged, because the older version does not have this edition' : ''}`);
   } catch (error) { problems.push(`${name}: ${error.message}`); }
 }
 if (problems.length) {
