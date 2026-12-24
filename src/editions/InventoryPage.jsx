@@ -11,9 +11,11 @@ const backgrounds = [
   ['awakenedContacts', 'Contacts, Awakened'], ['nodes', 'Node(s)'],
   ['sleeperContacts', 'Contacts, Sleeper'], ['resources', 'Resources'],
 ];
+const chantry = [['chantryLocation', 'Location'], ['chantryDescription', 'Description']];
 const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: 16 };
 
-export default function InventoryPage({ charId, sheet, setSheet, panel, card, hideVehicles = false, talismans }) {
+export default function InventoryPage({ charId, sheet, setSheet, panel, card, hideVehicles = false, talismans,
+  notes = backgrounds, possessions = [['foci', 'Foci'], ['style', 'Style']], place = ['chantry', 'Chantry', chantry] }) {
   const G = useTheme();
   const [selection, setSelection] = useState(null);
   const [notice, setNotice] = useState('');
@@ -22,14 +24,15 @@ export default function InventoryPage({ charId, sheet, setSheet, panel, card, hi
     color: G.text, fontSize: 16, padding: 6, border: '1px solid ' + G.border, borderRadius: 3 };
   const button = { minHeight: 40, cursor: 'pointer', padding: '4px 10px', color: G.gold,
     background: 'transparent', border: '1px solid ' + G.goldFaint, borderRadius: 4 };
-  function note([key, label]) {
+  // A row the player names themselves also has the key of that name.
+  function note([key, label, nameKey]) {
+    const save = (k, value) => setSheet(s => ({ ...s, page3Notes: { ...s.page3Notes, [k]: value } }));
     return <label key={key} style={{ minWidth: 0 }}>
-      <span style={heading}>{label}</span>
-      <textarea rows={4} style={{ ...field, resize: 'vertical', lineHeight: 1.45 }}
-        value={sheet.page3Notes?.[key] ?? ''} onChange={e => {
-          const value = e.target.value;
-          setSheet(s => ({ ...s, page3Notes: { ...s.page3Notes, [key]: value } }));
-        }} />
+      {nameKey ? <input aria-label={label + ' name'} placeholder={label} style={{ ...field, marginBottom: 6 }}
+        value={sheet.page3Notes?.[nameKey] ?? ''} onChange={e => save(nameKey, e.target.value)} /> :
+        <span style={heading}>{label}</span>}
+      <textarea aria-label={nameKey ? label : undefined} rows={4} style={{ ...field, resize: 'vertical', lineHeight: 1.45 }}
+        value={sheet.page3Notes?.[key] ?? ''} onChange={e => save(key, e.target.value)} />
     </label>;
   }
 
@@ -91,7 +94,7 @@ export default function InventoryPage({ charId, sheet, setSheet, panel, card, hi
   return <>
     {(!panel || panel==='expanded') && <div style={card}>
       <Divider>Expanded Backgrounds</Divider>
-      <div style={grid}>{backgrounds.map(note)}</div>
+      <div style={grid}>{notes.map(note)}</div>
     </div>}
     {talismans && (!panel || panel==='talismans') && <div style={card}>
       <Divider>Talismans</Divider>
@@ -108,11 +111,11 @@ export default function InventoryPage({ charId, sheet, setSheet, panel, card, hi
         {list('equipmentOwned', 'Equipment (Owned)', 'Carry', 'Gear (Carried)')}
       </div>
       <div role="status" style={{ color: G.goldDim, fontSize: 13, margin: '10px 0', overflowWrap: 'anywhere' }}>{notice}</div>
-      <div style={grid}>{note(['foci', 'Foci'])}{note(['style', 'Style'])}</div>
+      <div style={grid}>{possessions.map(note)}</div>
     </div>}
-    {(!panel || panel==='chantry') && <div style={card}>
-      <Divider>Chantry</Divider>
-      <div style={grid}>{note(['chantryLocation', 'Location'])}{note(['chantryDescription', 'Description'])}</div>
+    {(!panel || panel===place[0]) && <div style={card}>
+      <Divider>{place[1]}</Divider>
+      <div style={grid}>{place[2].map(note)}</div>
     </div>}
     {!hideVehicles && <div style={card}>
       {/* Existing vehicle entries stay on the legacy sheet. */}

@@ -5,7 +5,7 @@ import { prepareEditionSheet } from '../registry.js';
 import { blank, ID } from './schema.js';
 import { evaluate, backgroundSpend } from './creation.js';
 import { Frame, Identity, Traits, RatedRows, Freebies } from './Fields.jsx';
-import { withField } from './Sheet.jsx';
+import { withField } from '../SheetShell.jsx';
 
 const steps=['Identity','Attributes','Abilities','Backgrounds','Spheres','Freebies','Review'];
 export default function Creator({onDone,onCancel}) {
