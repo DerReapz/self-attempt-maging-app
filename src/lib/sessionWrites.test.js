@@ -77,3 +77,9 @@ test('no metadata-free fallback on missing revision, incomplete data or old sche
   await assert.rejects(share(payload), /016/);
   assert.deepEqual(writes, []);
 });
+
+test('a change that another device already shared needs no write', async () => {
+  const { client, writes } = mock({ ...row, sheet: { identity: { name: 'After' } } });
+  assert.equal(await publishEdit(client, payload, previous, () => true), true);
+  assert.deepEqual(writes, []);
+});

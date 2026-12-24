@@ -42,6 +42,9 @@ async function writeShare(client, payload, row) {
 export async function publishEdit(client, payload, previous, current) {
   const row = await readShare(client, payload);
   if (!current()) return false;
+  // Another device of this player got there first with the same change.
+  if (row && row.source_char_id === payload.source_char_id && row.edition_id === payload.edition_id &&
+      row.schema_version === payload.schema_version && sameValue(row.sheet, payload.sheet)) return true;
   if (row && (row.source_char_id !== payload.source_char_id || row.edition_id !== payload.edition_id ||
       row.schema_version !== payload.schema_version || !sameValue(row.sheet, previous.sheet))) {
     throw new Error('Shared character differs. Review it before using Push Now.');

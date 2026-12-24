@@ -37,3 +37,11 @@
   text-overflow:ellipsis; touch-action:none; user-select:none; cursor:grab; border-radius:22px; border-color:var(--accent);
 }
 .history-iv .iv-member[aria-pressed=true] { background:var(--accent); color:var(--base); z-index:1; }
+.history-iv .iv-person { cursor:pointer; touch-action:pan-x pan-y; }
+.history-iv .iv-pc { border-width:3px; font-weight:600; }
+.history-iv .iv-hidden { border-style:dashed; color:var(--dim); }
+.history-iv .iv-ties { list-style:none; padding:0; margin:8px 0; border:0; }
+.history-iv .iv-ties li { padding:6px 0; }
+.history-iv .iv-ties li::before { content:none; }
+.history-iv .iv-choice { display:flex; align-items:center; gap:10px; min-height:42px; color:var(--ink); }
+.history-iv .iv-choice input { width:22px; height:22px; flex:none; margin:0; accent-color:var(--accent); color-scheme:dark; }

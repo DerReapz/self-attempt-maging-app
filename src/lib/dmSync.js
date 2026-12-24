@@ -156,6 +156,7 @@ async function pushOne(sessionId, ch, localId) {
       : 'Share ' + payload.name + ' with this chronicle?');
   });
   checkScope(owner);
+  if (sent) shared.delete(sessionId);
   if (sent && current()) reportSyncIssue('');
 }
 
@@ -299,6 +300,7 @@ export function subscribeStoryPages(sessionId, onChange) {
 // Only editor saves include an edit descriptor. Vault pulls, imports,
 // creation, deletion and unrelated saves cannot publish a linked sheet.
 const jobs = new Map();
+const shared = new Map(); // sessionId -> the last copy the DM has, while newer edits wait
 const sending = new Map(); // sessionId -> promise of the sync under way
 let activeUser = null;
 let started = false;
@@ -324,7 +326,8 @@ function scheduleSync(chars, edit) {
     if (id !== edit.id) continue;
     const pending = jobs.get(sessionId);
     clearTimeout(pending?.timer);
-    const previous = pending?.id === id ? pending.previous : edit.previous;
+    // An edit can replace one that is still on its way, so compare with what was really sent.
+    if (shared.get(sessionId)?.id !== id) shared.set(sessionId, { id, record: edit.previous });
     const record = chars[id];
     const current = () => owner === currentScope() && activeUser === uid && getLink(sessionId) === id &&
       JSON.stringify(loadAll()[id]) === JSON.stringify(record);
@@ -338,17 +341,21 @@ function scheduleSync(chars, edit) {
           if (current()) { clearLink(sessionId); notifySessions(); }
           return;
         }
-        await publishEdit(supabase, payload, previous, current);
+        const base = shared.get(sessionId);
+        if (!await publishEdit(supabase, payload, base?.id === id ? base.record : edit.previous, current)) return;
+        if (jobs.has(sessionId)) shared.set(sessionId, { id, record });
+        else shared.delete(sessionId);
       } catch {
+        shared.delete(sessionId);
         if (current()) reportSyncIssue('DM sync paused. Check the shared character with your DM before using Push Now in Settings.');
       }
     };
     const timer = setTimeout(() => {
       jobs.delete(sessionId);
-      const work = publish().finally(() => { if (sending.get(sessionId) === work) sending.delete(sessionId); });
+      const work = (sending.get(sessionId) || Promise.resolve()).then(publish).finally(() => { if (sending.get(sessionId) === work) sending.delete(sessionId); });
       sending.set(sessionId, work);
     }, 800);
-    jobs.set(sessionId, { id, previous, timer });
+    jobs.set(sessionId, { timer });
   }
 }
 
@@ -361,6 +368,7 @@ export function startAutoSync() {
     if (uid === activeUser) return;
     for (const job of jobs.values()) clearTimeout(job.timer);
     jobs.clear();
+    shared.clear();
     activeUser = uid;
     reportSyncIssue('');
   });

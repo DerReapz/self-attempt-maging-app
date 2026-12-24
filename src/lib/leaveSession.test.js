@@ -105,3 +105,17 @@ test('another device stops sharing after the player has left', async () => {
   assert.deepEqual(mine(), []);
   assert.equal(dm.getLink('s'), null);
 });
+
+test('an edit saved while the one before is on its way still reaches the DM', async () => {
+  join();
+  const issues = [];
+  const stop = dm.subscribeSyncIssue((text) => { if (text) issues.push(text); });
+  net.before = (table, op) => (table === 'characters' && op === 'select' ? wait(300) : undefined);
+  rename('First');
+  await wait(900);
+  rename('Second');
+  await wait(1700);
+  stop();
+  assert.deepEqual(issues, []);
+  assert.equal(mine()[0].sheet.identity.name, 'Second');
+});

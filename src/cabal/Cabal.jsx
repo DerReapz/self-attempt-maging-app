@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { newId } from '../../utils/storage.js';
-import { clampZoom, connected, disconnectMember, fitZoom, freePosition, minZoom, position } from './model.js';
+import { useRef, useState } from 'react';
+import { connected, disconnectMember, freePosition, position } from './cabal.js';
+import ZoomFrame from './ZoomFrame.jsx';
+
+const newId = () => crypto.randomUUID();
 
 export default function Cabal({ chart, change }) {
   const { members, links } = chart;
@@ -10,63 +12,11 @@ export default function Cabal({ chart, change }) {
   const [target, choose] = useState('');
   const drag = useRef(null);
   const board = useRef(null);
-  const view = useRef(null);
-  const anchor = useRef(null);
-  const pinch = useRef(null);
-  const [chosenZoom, setZoom] = useState(null);
-  const fit = fitZoom(members.length);
-  const zoom = chosenZoom ?? fit;
-  // Members keep their place on the chart. Above the fitting zoom it outgrows its frame and
-  // scrolls; below it, the cards shrink and leave more room between them.
-  const size = Math.max(1, zoom / fit);
   const find = id => members.find(m => m.id === id);
   const active = find(selected) || members[0];
   const candidates = active ? members.filter(m => !connected(links, active.id, m.id)) : [];
   const validName = (value, id) => value.trim() && !members.some(m =>
     m.id !== id && m.name.toLowerCase() === value.trim().toLowerCase());
-  // Zooms around a point of the frame, its centre unless given.
-  function zoomTo(next, x = view.current.clientWidth / 2, y = view.current.clientHeight / 2) {
-    const v = view.current;
-    anchor.current = { x, y, left: (v.scrollLeft + x) / v.scrollWidth, top: (v.scrollTop + y) / v.scrollHeight };
-    setZoom(next);
-  }
-  useLayoutEffect(() => {
-    const a = anchor.current, v = view.current;
-    anchor.current = null;
-    if (!a || !v) return;
-    v.scrollLeft = a.left * v.scrollWidth - a.x;
-    v.scrollTop = a.top * v.scrollHeight - a.y;
-  }, [zoom]);
-  // Brings a member picked from the list, or just added, into the frame.
-  useEffect(() => {
-    const v = view.current, card = v?.querySelector('[aria-pressed=true]');
-    if (!card) return;
-    const f = v.getBoundingClientRect(), c = card.getBoundingClientRect();
-    if (c.left < f.left || c.right > f.right) v.scrollLeft += (c.left + c.right - f.left - f.right) / 2;
-    if (c.top < f.top || c.bottom > f.bottom) v.scrollTop += (c.top + c.bottom - f.top - f.bottom) / 2;
-  }, [active?.id]);
-  const onPinch = useRef(null);
-  onPinch.current = e => {
-    if (e.touches.length !== 2) { pinch.current = null; return; }
-    const [a, b] = e.touches;
-    const gap = Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
-    if (e.cancelable) e.preventDefault();
-    drag.current = null;
-    if (!pinch.current) { pinch.current = { gap, zoom }; return; }
-    const frame = view.current.getBoundingClientRect();
-    zoomTo(clampZoom(pinch.current.zoom * gap / pinch.current.gap),
-      (a.clientX + b.clientX) / 2 - frame.left, (a.clientY + b.clientY) / 2 - frame.top);
-  };
-  const charted = members.length > 0;
-  useEffect(() => {
-    const v = view.current;
-    if (!v) return;
-    // React listens for touches passively, which would let the page scroll during a pinch.
-    const listen = e => onPinch.current(e);
-    const events = ['touchstart', 'touchmove', 'touchend', 'touchcancel'];
-    events.forEach(type => v.addEventListener(type, listen, { passive: false }));
-    return () => events.forEach(type => v.removeEventListener(type, listen));
-  }, [charted]);
   function pick(id) {
     select(id);
     choose('');
@@ -107,14 +57,8 @@ export default function Cabal({ chart, change }) {
     {active && <>
       <p>Select a member to connect them. Drag to arrange, or use the arrow keys.
         Pinch or use the buttons to zoom.</p>
-      <div className="iv-row iv-zoom" role="group" aria-label="Chart zoom">
-        <button aria-label="Zoom out" disabled={zoom <= minZoom} onClick={() => zoomTo(clampZoom(zoom / 1.25))}>−</button>
-        <output>{Math.round(zoom * 100)}%</output>
-        <button aria-label="Zoom in" disabled={zoom >= 1} onClick={() => zoomTo(clampZoom(zoom * 1.25))}>+</button>
-        <button disabled={zoom === fit} onClick={() => zoomTo(null)}>Whole chart</button>
-      </div>
-      <div className="iv-chart" ref={view} style={{ '--zoom': zoom, '--size': size }}>
-        <div className="iv-space"><div className="iv-board" ref={board}>
+      <ZoomFrame count={members.length} shown={active.id} board={board} onPinch={() => { drag.current = null; }}>
+        {zoom => <>
           <svg width="100%" height="100%" aria-hidden="true" style={{ overflow: 'visible' }}>
             {links.map(l => {
               const a = find(l.from), b = find(l.to);
@@ -141,8 +85,8 @@ export default function Cabal({ chart, change }) {
               const delta = { ArrowUp:[0,-4], ArrowDown:[0,4], ArrowLeft:[-4,0], ArrowRight:[4,0] }[e.key];
               if (delta) { e.preventDefault(); update(m.id, position(m.x+delta[0],m.y+delta[1])); }
             }}>{m.name}</button>)}
-        </div></div>
-      </div>
+        </>}
+      </ZoomFrame>
       <div className="iv-row">
         <select aria-label="Selected member" value={active.id} onChange={e => pick(e.target.value)}>
           {members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}

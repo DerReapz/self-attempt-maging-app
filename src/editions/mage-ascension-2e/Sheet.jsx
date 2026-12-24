@@ -12,6 +12,7 @@ import { Frame, Identity, Traits, Advantages, Details } from './Fields.jsx';
 import Experience from './Experience.jsx';
 import InventoryPage from '../InventoryPage.jsx';
 import HistoryPage from '../history/HistoryPage.jsx';
+import { adoptChart } from '../../lib/cabalEdits.js';
 
 // Each attribute and ability table is its own selection on the page and in the section menu.
 const traitTables=Object.entries({attributes,abilities}).map(([section,groups])=>
@@ -126,6 +127,14 @@ export default function Sheet({charId,onBack,onEditionSettings}) {
   },[sheet,dirty]);
   useEffect(()=>subscribe(roster=>{
     const next=roster[charId];
+    // The DM's chart changes join whatever is being edited here.
+    const adopt=adoptChart(saved.current,next);
+    if (adopt) {
+      saved.current=next;
+      setRecord(next);
+      setSheet(s=>s===record.sheet ? next.sheet : adopt(s));
+      return;
+    }
     if (dirty || next?.editionId!==record.editionId || next.schemaVersion!==record.schemaVersion ||
         !next.sheet || (next.sheet.inventoryRevision===record.sheet.inventoryRevision &&
           JSON.stringify(next.sheet.xpLog)===JSON.stringify(record.sheet.xpLog)) ||
