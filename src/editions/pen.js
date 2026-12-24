@@ -1,0 +1,71 @@
+// Writes a character onto the printed pages of a sheet, on screen or into a PDF.
+// Coordinates are points, measured from the top left of the page.
+export function wrap(ctx,value,width) {
+  const lines=[];
+  for (const paragraph of value.split(/\r?\n/)) {
+    let line='';
+    for (const word of paragraph.split(/\s+/)) {
+      if (line && ctx.measureText(line+' '+word).width>width) {
+        lines.push(line);
+        line='';
+      }
+      if (line) line+=' ';
+      for (const ch of word) {
+        if (line && ctx.measureText(line+ch).width>width) {lines.push(line);line='';}
+        line+=ch;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+// Entries that do not fit on the page are added to `extra`, for the continuation pages.
+export function pen(canvas,{width,height,extra=[],pdf=null}) {
+  const c=canvas.getContext('2d');
+  if (canvas.toDataURL) {
+    c.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
+    c.clearRect(0,0,width,height);
+  }
+  c.fillStyle=c.strokeStyle='#101d35';
+  c.lineWidth=1.35;
+  const font=size=>{c.font=size+'px Arial, sans-serif';};
+  function write(str,x,y,size) {
+    font(size);
+    if (pdf && /^[\x20-\x7e]+$/.test(str)) {
+      pdf.setFontSize(size);
+      pdf.text(str,x,y);
+    } else c.fillText(str,x,y);
+  }
+  function field(key,value,x,y,end,count=1,size=10) {
+    const text=String(value??'').trim();
+    if (!text) return;
+    const width=end-x-2;
+    font(size);
+    let lines=wrap(c,text,width);
+    while (lines.length>count && size>8) {
+      font(--size);
+      lines=wrap(c,text,width);
+    }
+    if (lines.length>count) {
+      extra.push([key,text]);
+      let last=Array.from(lines[count-1]);
+      while (last.length && c.measureText(last.join('')+'...').width>width) last.pop();
+      lines[count-1]=last.join('')+'...';
+    }
+    lines.slice(0,count).forEach((line,i)=>write(line,x+1,y+i*13,size));
+  }
+  function stroke(x,y,a,b) {
+    c.beginPath();c.moveTo(x,y);c.lineTo(a,b);c.stroke();
+  }
+  function mark(x,y,n) {
+    if (n) stroke(x-3.4,y+3.4,x+3.4,y-3.4);
+    if (n===2) stroke(x-3.4,y-3.4,x+3.4,y+3.4);
+  }
+  function dots(x,y,n,step=8.5) {
+    for (let i=0;i<n;i++) {
+      c.beginPath();c.arc(x+i*step,y,3.35,0,Math.PI*2);c.fill();
+    }
+  }
+  return {c,field,stroke,mark,dots};
+}

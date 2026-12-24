@@ -28,7 +28,7 @@ test('registry leads with 2e while keeping the legacy profile unconfirmed', () =
   assert.equal(edition.publishedEdition, null);
   assert.equal(edition.status, 'legacy-current-profile');
   const choices = listEditions();
-  assert.deepEqual(choices.map(({ id }) => id), ['mage-ascension-2e', UNCONFIRMED_EDITION_ID, 'mage-ascension-m20']);
+  assert.deepEqual(choices.map(({ id }) => id), ['mage-ascension-2e', UNCONFIRMED_EDITION_ID, 'mage-ascension-m20', 'mummy-the-resurrection']);
   assert.equal(choices[1].name, edition.name);
   assert.equal(choices[1].description, edition.description);
   assert.equal(choices[1].publishedEdition, null);

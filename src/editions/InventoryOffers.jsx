@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase, isConfigured } from '../lib/supabase.js';
 import { pullVaultNow } from '../lib/vault.js';
-import { readStack } from './inventory.js';
+import { readStack, talismanBag } from './inventory.js';
 import { rewardFields, rewardLabel } from '../lib/loot.js';
 import LootWindow from './LootWindow.jsx';
 import { Popup, action, controls } from './Popup.jsx';
@@ -173,7 +173,7 @@ function Inbox({ uid, paused }) {
       setIncoming(rows => rows.filter(o => o.id !== current.id));
       window.dispatchEvent(new Event('mage-offers'));
       if (reward) {
-        const bag = current.kind === 'talisman' ? 'Talismans' : 'Equipment (Owned)';
+        const bag = current.kind === 'talisman' ? talismanBag(current.source_id) : 'Equipment (Owned)';
         if (kind === 'seen' && data === 'accepted') { void pullVaultNow(); setNotice(''); return; }
         if (data === 'accepted' || data === 'awarded') {
           const sync = await pullVaultNow();
@@ -194,7 +194,7 @@ function Inbox({ uid, paused }) {
   if (current?.kind) {
     const xp = current.kind === 'xp', talisman = current.kind === 'talisman';
     const received = current.status === 'accepted';  // already on the sheet, from a shared window
-    const bag = talisman ? 'Talismans' : 'Equipment (Owned)';
+    const bag = talisman ? talismanBag(current.source_id) : 'Equipment (Owned)';
     return <Popup key={current.id} title={xp ? 'XP awarded' : received ? 'You received' : talisman ? 'Talisman from your DM' : 'Item from your DM'} close={postpone}>
       <p>{current.campaign} · For <strong>{current.character_name}</strong></p>
       <p>{xp ? current.quantity + ' XP added to your cloud character.' : rewardLabel(current)}</p>

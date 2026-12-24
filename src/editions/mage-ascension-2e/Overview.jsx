@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import PageMap from '../PageMap.jsx';
 import { paint, paper, inventoryPaper, pageHeight } from './paper.js';
 
 // Hit regions use the original page coordinates. The Back button returns
@@ -35,19 +35,7 @@ const regions=[
     ['3:sketch','Character sketch',306,550,306,242],
   ],
 ];
-export default function Overview({sheet,page,open}) {
-  const layer=useRef(null);
-  const height=pageHeight(page);
-  useLayoutEffect(()=>{paint(layer.current,sheet,page);},[sheet,page]);
-  return <div className="sheet-map">
-    <p>Tap a section to zoom in and edit.</p>
-    <div className="original-page" style={{aspectRatio:'612/'+height,backgroundImage:'url('+(page===2?inventoryPaper:paper[page])+')'}}>
-      <canvas ref={layer} width="1224" height={height*2} aria-hidden="true"/>
-      {page===3 && sheet.page4?.sketch && <img src={sheet.page4.sketch} alt="" />}
-      {regions[page].map(([key,label,x,y,w,h])=>
-        <button className="map-section" key={key} data-section={key} type="button" aria-label={'Zoom into '+label}
-          style={{left:x/612*100+'%',top:y/height*100+'%',width:w/612*100+'%',height:h/height*100+'%'}}
-          onClick={e=>open(key,e.currentTarget)}/>)}
-    </div>
-  </div>;
+export default function Overview({page,...props}) {
+  return <PageMap {...props} page={page} regions={regions[page]} paint={paint}
+    width={612} height={pageHeight(page)} image={page===2?inventoryPaper:paper[page]}/>;
 }

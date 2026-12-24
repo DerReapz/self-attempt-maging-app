@@ -1,4 +1,5 @@
 import { paperPDF } from '../editions/mage-ascension-2e/paperPDF.js';
+import { paperPDF as mummyPDF } from '../editions/mummy-the-resurrection/paperPDF.js';
 import { pdfSections } from './pdfSections.js';
 import { registerPlugin } from '@capacitor/core';
 import { M20_ID } from '../editions/mage-ascension-m20/schema.js';
@@ -380,6 +381,7 @@ export function buildPDFBytes(character) {
   const ch = normalizeCharacterRecord(character, character?.id);
   if (!ch?.sheet) throw new Error('Cannot export a character without valid sheet data.');
   if (ch.editionId === 'mage-ascension-2e') return paperPDF(ch.sheet,chToBase64(ch));
+  if (ch.editionId === 'mummy-the-resurrection') return mummyPDF(ch.sheet,chToBase64(ch));
   return new Uint8Array(buildPDFDoc(ch).output('arraybuffer'));
 }
 
