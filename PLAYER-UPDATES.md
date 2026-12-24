@@ -64,7 +64,7 @@ GitHub Pages has to be switched on once, after the first run has made gh-pages: 
 - **Installing:** open the address in Safari, tap Share, then Add to Home Screen, and open Mage from there.
 - **Data:** the Home Screen app keeps its own characters, apart from those in Safari. Deleting it deletes them, so sign in to have them backed up to the vault. The test and full apps share one address, so the test app puts `test:` before every name in the storage.
 - **Offline:** web/sw.js keeps one complete version on the phone.
-- **Updates:** the same Update now as in the Android app. A new version also starts by itself once the app has been closed completely and opened twice.
+- **Updates:** an older copy moves to the new version by itself when it is opened (since 2.4.6), unless something is tapped first or a second window is open. Then the same Update now as in the Android app is offered on the character list.
 - **Mass rollback:** the Build APK workflow moves the web app too, and open web apps lock as the APKs do. Versions before the web app cannot be published there; iPhones then stay on the version they have. There is no Restore previous version for a single iPhone.
 - **Exports** open the iPhone's share sheet, which has Save to Files.
 - **Not on iPhones:** recording for transcripts. It is written for Android.

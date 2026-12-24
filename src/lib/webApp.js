@@ -23,14 +23,23 @@ export function separateStorage(real, prefix) {
 
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
-// Offers new versions through the same "Update now" as the Android app.
+// True once the person has tapped or typed anything since the app was opened.
+function watchTouch(target = globalThis.window) {
+  let used = false;
+  for (const kind of ['pointerdown', 'keydown']) target?.addEventListener(kind, () => { used = true; }, { capture: true, once: true });
+  return () => used;
+}
+
+// Moves to a new version by itself when Mage is opened, as long as nothing has
+// been touched and no other window is open. Otherwise the new version is offered
+// through the same "Update now" as in the Android app.
 // `sync` is what VersionSync needs to follow a mass rollback.
 export function createWebUpdates({ build: mine, channel: kind }, {
-  worker = navigator.serviceWorker, get = fetch, reload = () => window.location.reload(),
+  worker = navigator.serviceWorker, get = fetch, reload = () => window.location.reload(), used = watchTouch(),
   save = () => window.dispatchEvent(new Event('mage-save')), keep = async () => {}, patience = 60000,
 } = {}) {
   let registration;
-  let had = !!worker?.controller;
+  let had = !!worker?.controller, tried = false;
   // Every open window moves to the new version together, after saving.
   worker?.addEventListener('controllerchange', async () => {
     if (!had) { had = true; return; } // the first visit
@@ -46,12 +55,26 @@ export function createWebUpdates({ build: mine, channel: kind }, {
     return reply.json();
   }
 
-  async function install() {
-    await keep().catch(() => {});
-    if (!worker || !had) { save(); await wait(600); reload(); return; } // nothing is kept on this phone, so the page is always the newest
+  async function download() {
     const found = await register();
     await found.update();
     for (const until = Date.now() + patience; found.installing && Date.now() < until;) await wait(100);
+    return found;
+  }
+
+  async function installUnused() {
+    if (tried || !worker || !had || used()) return;
+    tried = true;
+    const found = await download();
+    if (!found.waiting || used()) return;
+    await keep();
+    if (!used()) found.waiting.postMessage('activate-if-alone');
+  }
+
+  async function install() {
+    await keep().catch(() => {});
+    if (!worker || !had) { save(); await wait(600); reload(); return; } // nothing is kept on this phone, so the page is always the newest
+    const found = await download();
     if (!found.waiting) throw new Error('The update is not ready yet. Check your connection and try again in a few minutes.');
     found.waiting.postMessage('activate');
   }
@@ -65,7 +88,10 @@ export function createWebUpdates({ build: mine, channel: kind }, {
     async check({ install: wanted } = {}) {
       if (wanted) { await install(); return { installed: true }; }
       const newest = await published();
-      return newest.build > mine ? { available: 'web-' + newest.build, name: newest.version } : {};
+      if (!(newest.build > mine)) return {};
+      // After a rollback VersionSync asks for the move. Otherwise it stays on offer.
+      if (!(newest.minimum > mine)) installUnused().catch(() => {});
+      return { available: 'web-' + newest.build, name: newest.version };
     },
     sync: {
       async check() {
