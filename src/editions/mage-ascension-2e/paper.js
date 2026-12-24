@@ -1,6 +1,7 @@
 import { attributes, abilities, spheres, identity, tables, talismanRows } from './schema.js';
 import { willpowerBoxes } from './willpower.js';
 import { balance } from './experience.js';
+import { onPaper } from '../../cabal/cabal.js';
 
 // MageTheAscension_2ndED_4-Page_Interactive.pdf, blank page artwork at
 // 180 dpi, without annotations. All coordinates below are 612 x 792 points,
@@ -166,7 +167,7 @@ export function paint(canvas,s,page,extra=[],pdf=null) {
       .forEach((k,i)=>field(label(k),i<4?s[k]:h[k],[72,124,118,142,76,75,78,108,87,90,70][i],407+i*13,217));
     field('Appearance',s.appearance,229,407,559,7);
     field('Avatar',h.avatarDescription,229,511,559,3);
-    const members=(h.cabal?.members||[]).map(m=>({...m,x:85+1.8*m.x,y:605+1.3*m.y}));
+    const members=onPaper(h.cabal?.members||[]).map(m=>({...m,x:85+1.8*m.x,y:605+1.3*m.y}));
     for (const link of h.cabal?.links||[]) {
       const a=members.find(m=>m.id===link.from),b=members.find(m=>m.id===link.to);
       if (!a || !b) continue;
