@@ -5,10 +5,12 @@ export default function EditionSelectionScreen({ onSelect, onBack, onCancel, for
   const G = useTheme();
   const editions = listEditions().filter(({ id, creationId }) => forPdf ? getEdition(id).mapPdfDraft && getEdition(id).validatePdfAssignments : creationId);
 
+  // Kept short, so that every edition is in view on a phone. A list that ends
+  // exactly at the edge of the screen looks complete.
   return (
     <div style={{
       height: '100%', overflowY: 'auto',
-      boxSizing: 'border-box', padding: '28px 18px',
+      boxSizing: 'border-box', padding: '18px 18px',
       display: 'flex', justifyContent: 'center',
       background: G.bg, color: G.text, fontFamily: 'EB Garamond,serif',
     }}>
@@ -20,12 +22,12 @@ export default function EditionSelectionScreen({ onSelect, onBack, onCancel, for
           CHARACTER SHEET EDITION
         </div>
         <p style={{
-          maxWidth: 520, margin: '0 auto 24px', textAlign: 'center',
+          maxWidth: 520, margin: '0 auto 14px', textAlign: 'center',
           color: G.textDim, fontSize: 15, lineHeight: 1.55,
         }}>
           {forPdf
             ? 'Choose the sheet profile to use for this PDF preview. Nothing has been saved.'
-            : 'Choose the rules profile this character will use. Each character keeps its own profile.'}
+            : 'Choose the rules profile this character will use.'}
         </p>
 
         {editions.length === 0 ? (
@@ -38,14 +40,14 @@ export default function EditionSelectionScreen({ onSelect, onBack, onCancel, for
             has been created or changed.
           </div>
         ) : (
-          <div style={{ display: 'grid', gap: 12 }}>
+          <div style={{ display: 'grid', gap: 9 }}>
             {editions.map((edition) => (
               <button
                 key={edition.id}
                 type="button"
                 onClick={() => onSelect?.(edition.id)}
                 style={{
-                  width: '100%', padding: '18px 18px 16px',
+                  width: '100%', padding: '11px 14px',
                   border: `1px solid ${G.gold}`, borderRadius: 4,
                   background: G.card, color: G.text, cursor: 'pointer',
                   textAlign: 'left', fontFamily: 'inherit',
@@ -54,7 +56,7 @@ export default function EditionSelectionScreen({ onSelect, onBack, onCancel, for
               >
                 <div style={{
                   display: 'flex', alignItems: 'center',
-                  justifyContent: 'space-between', gap: 12, flexWrap: 'wrap',
+                  justifyContent: 'space-between', gap: 12,
                 }}>
                   <span style={{
                     fontFamily: 'Cinzel,serif', color: G.gold,
@@ -64,23 +66,15 @@ export default function EditionSelectionScreen({ onSelect, onBack, onCancel, for
                   </span>
                   <span style={{
                     fontFamily: 'Cinzel,serif', color: G.goldDim,
-                    fontSize: 10, letterSpacing: '.08em',
+                    fontSize: 10, letterSpacing: '.08em', whiteSpace: 'nowrap',
                   }}>
                     {edition.id === 'mage-ascension-2e' ? 'PRIMARY →' : 'SELECT →'}
                   </span>
                 </div>
-                <div style={{
-                  marginTop: 7, color: G.muted, fontSize: 11,
-                  fontFamily: 'Cinzel,serif', letterSpacing: '.06em',
-                }}>
-                  {edition.publishedEdition
-                    ? `Published edition: ${edition.publishedEdition}`
-                    : 'PUBLISHED RULES EDITION NOT YET VERIFIED'}
-                </div>
                 {edition.description && (
                   <p style={{
-                    margin: '9px 0 0', color: G.textDim,
-                    fontSize: 14, lineHeight: 1.5,
+                    margin: '5px 0 0', color: G.textDim,
+                    fontSize: 14, lineHeight: 1.35,
                   }}>
                     {edition.description}
                   </p>
@@ -90,7 +84,7 @@ export default function EditionSelectionScreen({ onSelect, onBack, onCancel, for
           </div>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 22 }}>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 14 }}>
           {onBack && <button
             type="button"
             data-back

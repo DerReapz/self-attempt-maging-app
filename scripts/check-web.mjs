@@ -101,7 +101,22 @@ try {
   assert.ok((await page.evaluate(() => window.shared)).every(([name, size]) => name === 'mage_characters.json' && size > 100));
   await page.context().setOffline(false);
 
-  // A normal update is offered, and keeps the characters.
+  // Every edition is in view. A list that ends at the edge of the screen looks complete.
+  await title(page).getByText('Characters').tap();
+  await page.getByText('CREATE OR IMPORT CHARACTER').tap();
+  await page.getByText('GUIDED CREATION').tap();
+  const editions = page.getByRole('button', { name: /SELECT →|PRIMARY →/ });
+  assert.ok(await editions.count() >= 4);
+  for (const edition of await editions.all()) {
+    const box = await edition.boundingBox();
+    assert.ok(box.y >= 0 && box.y + box.height <= 660, 'An edition is hidden below the screen');
+  }
+  await shot(page, 'editions');
+
+  // While a second window is open, an update is only offered. It keeps the characters.
+  const second = await page.context().newPage();
+  await second.goto(full);
+  await title(second).waitFor();
   release('public', 2);
   await page.reload();
   await page.getByText('Mage will restart after installation.').waitFor();
@@ -112,9 +127,18 @@ try {
   await page.getByText('Build 2', { exact: false }).waitFor();
   await page.getByText('Safety copies (1)').waitFor();
   assert.equal(await page.evaluate(() => caches.keys().then((k) => k.filter((n) => n.startsWith('mage-player-web-')).join())), 'mage-player-web-public-2');
+  await second.close();
+
+  // Opening an older copy moves it to the newest version without a tap.
+  release('public', 3);
+  await page.reload();
+  await page.waitForEvent('load'); // it restarts by itself
+  assert.equal(await page.evaluate(() => caches.keys().then((k) => k.filter((n) => n.startsWith('mage-player-web-')).join())), 'mage-player-web-public-3');
+  await title(page).getByText('Settings').tap();
+  await page.getByText('Build 3', { exact: false }).waitFor();
 
   // After a rollback an app being opened stays locked until it has moved.
-  release('public', 3, { rollback: true });
+  release('public', 4, { rollback: true });
   await page.evaluate(() => { localStorage.mage_sync_required = '1'; });
   await page.reload();
   await page.getByRole('heading', { name: 'Version sync required' }).waitFor();
