@@ -63,7 +63,7 @@ jobs:
       PLAYER_ID: ${{ github.ref_name == 'main' && 'com.magesheet.ascension.gptfork' || 'com.magesheet.ascension.staging' }}
       PLAYER_NAME: ${{ github.ref_name == 'main' && 'Mage Player' || 'Mage Player [test]' }}
       CHANNEL: mage-player-${{ github.ref_name == 'main' && 'public' || 'staging' }}-apk
-      FILE: ${{ github.ref_name == 'main' && 'Mage-Player' || 'Mage-Player-test' }}
+      FILE: ${{ github.ref_name == 'main' && 'Mage-Player-Main' || 'Mage-Player-test' }}
     steps:
       - name: Require the permanent signing key
         working-directory: .
@@ -279,7 +279,7 @@ jobs:
           cat feed/apk.json feed/releases.json
       - uses: actions/upload-artifact@v4
         with:
-          name: mage-player-${{ github.ref_name == 'main' && 'public' || 'test' }}-debug
+          name: mage-player-${{ github.ref_name == 'main' && 'main' || 'test' }}-debug
           path: feed/
           retention-days: 30
       - name: Prepare the commit
