@@ -33,6 +33,7 @@ public class MainActivity extends BridgeActivity {
     RecoveryActivity.watch(this, timer);
     registerPlugin(MageExport.class);
     registerPlugin(AppUpdates.class);
+    registerPlugin(Recorder.class);
     if ("com.magesheet.ascension.staging".equals(getPackageName())) prepareUpdates("staging");
     if ("com.magesheet.ascension.gptfork".equals(getPackageName())) prepareUpdates("public");
     super.onCreate(state);
@@ -141,18 +142,28 @@ public class MainActivity extends BridgeActivity {
     }
   }
 
-  @Override
-  public void onStart() {
+  // In the background the page waits until someone looks at it again. Reloading at
+  // once could go wrong several times in a row while the phone is short of memory,
+  // which would look like an app that cannot start (see RecoveryActivity).
+  private boolean visible, pageGone;
+
+  @Override public void onStart() {
     super.onStart();
+    visible = true;
     Bridge bridge = getBridge();
-    if (bridge == null || bridge.getWebView() == null) return;
-    bridge.getWebView().setWebViewClient(new BridgeWebViewClient(bridge) {
-      @Override
-      public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-        runOnUiThread(() -> recreate());
+    if (pageGone) recreate();
+    else if (bridge != null && bridge.getWebView() != null) bridge.getWebView().setWebViewClient(new BridgeWebViewClient(bridge) {
+      @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+        pageGone = true;
+        if (visible) recreate();
         return true; // handled — don't let the system kill the whole app process
       }
     });
+  }
+
+  @Override public void onStop() {
+    visible = false;
+    super.onStop();
   }
   // Each package can only access its own web update channel. Never change the
   // WebView origin: local vaults and account storage stay on https://localhost.

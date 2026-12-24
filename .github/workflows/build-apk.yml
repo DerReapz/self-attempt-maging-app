@@ -196,8 +196,8 @@ jobs:
       - name: Install the crash-recovery activity, the updater and their tests
         run: node ../tools/scripts/apk-release.mjs prepare "$CHANNEL"
       - run: chmod +x android/gradlew
-      - name: Test Android file exports and updates
-        run: cd android && ./gradlew :app:testDebugUnitTest --tests '*MageExportTest' --tests '*AppUpdatesTest' --no-daemon
+      - name: Test Android file exports, updates and the recorder
+        run: cd android && ./gradlew :app:testDebugUnitTest --tests '*MageExportTest' --tests '*AppUpdatesTest' --tests '*RecorderTest' --no-daemon
       - name: Build the APK with the permanent signing key
         env:
           SIGNING_KEY: ${{ secrets.MAGE_SIGNING_KEY }}

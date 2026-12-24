@@ -12,6 +12,7 @@ import { mergeRow } from '../lib/chapterSaver.js';
 import { exportChronicle } from '../lib/chronicleExport.js';
 import { readChapters } from '../lib/storyStore.js';
 import { TypingStatus, useTypingLock } from '../components/TypingStatus.jsx';
+import TranscriptPanel, { ChronicleSwitch } from '../components/TranscriptPanel.jsx';
 import TrashedChaptersModal from '../components/TrashedChaptersModal.jsx';
 import { Toast } from '../components/SharedUI.jsx';
 
@@ -32,6 +33,7 @@ export default function StoryScreen() {
   const [err,       setErr]       = useState('');
   const [renaming,  setRenaming]  = useState(false);
   const [showTrash, setShowTrash] = useState(false);
+  const [view,      setView]      = useState('chapters');
   const [trashTick, setTrashTick] = useState(0);  // bumped after restore
   const [toast,     setToast]     = useState('');
   const [exporting, setExporting] = useState(false);
@@ -275,8 +277,12 @@ export default function StoryScreen() {
             <option key={s.id} value={s.id}>{s.name}{s.dm_id === user.id ? '  (DM)' : ''}</option>
           ))}
         </select>
+        <div style={{ marginTop: 8 }}><ChronicleSwitch value={view} onChange={(v) => { saver.flush(); setView(v); }} /></div>
       </div>
 
+      {view === 'transcripts' ? <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        <TranscriptPanel key={sessionId} sessionId={sessionId} sessionName={session?.name} isDM={isDM} userId={user.id} />
+      </div> : <>
       {/* Chapter sub-tabs */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px', borderBottom: `1px solid ${G.goldFaint}`, overflowX: 'auto' }}>
         {pages.map((p) => {
@@ -402,6 +408,7 @@ export default function StoryScreen() {
           >+ ADD CHAPTER</button>
         </div>
       )}
+      </>}
 
       {showTrash && (
         <TrashedChaptersModal

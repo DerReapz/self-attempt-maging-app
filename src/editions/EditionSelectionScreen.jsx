@@ -7,7 +7,7 @@ export default function EditionSelectionScreen({ onSelect, onBack, onCancel, for
 
   return (
     <div style={{
-      minHeight: '100dvh', height: '100%', overflowY: 'auto',
+      height: '100%', overflowY: 'auto',
       boxSizing: 'border-box', padding: '28px 18px',
       display: 'flex', justifyContent: 'center',
       background: G.bg, color: G.text, fontFamily: 'EB Garamond,serif',
