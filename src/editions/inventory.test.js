@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { moveItem } from './inventory.js';
+import { moveItem, talismanBag } from './inventory.js';
 import { mergeSheet } from './mage-ascension-unconfirmed/defaultSheet.js';
 import { buildPlayerVaultRow, mapPlayerVaultRowToLocal } from '../lib/characterSyncPayloads.js';
 
@@ -36,4 +36,9 @@ test('legacy numbers remain part of names and explicit stacks have bounded quant
   assert.deepEqual(readStack('5 torches'), { quantity: 1, name: '5 torches' });
   assert.deepEqual(readStack('12 × Silver coin'), { quantity: 12, name: 'Silver coin' });
   assert.equal(readStack('9999999 × Book').quantity, 1);
+});
+
+test('a talisman is named after the place its sheet keeps it', () => {
+  const roster = { a: { editionId: 'mummy-the-resurrection' }, b: { editionId: 'mage-ascension-2e' } };
+  assert.deepEqual(['a', 'b', 'gone'].map(id => talismanBag(id, roster)), ['Equipment (Owned)', 'Talismans', 'Talismans']);
 });

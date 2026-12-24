@@ -222,3 +222,13 @@ test('JSON and PDF backups return the same character',async()=>{
   }
   assert.equal(Object.values(abilities).flat().length,36);
 });
+
+test('what the database adds for a reward is a valid sheet and spendable XP',()=>{
+  const s=evaluate(mummy()).sheet;
+  s.xpLog=[{change:20,description:'DM award',note:'Tomb found',date:'2026-12-24T16:00:00+00:00',rewardId:'r'}];
+  s.equipmentOwned[0]='2 × Lamp';
+  s.equipmentOwned.push('Wand (Talisman, Level 3)');
+  s.inventoryRevision='r';
+  assert.equal(validate(prepareEditionSheet(ID,s).sheet).valid,true);
+  assert.equal(balance(advance(s,'Law',{learned:true})),17);
+});

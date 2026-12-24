@@ -1,3 +1,5 @@
+import { loadAll } from '../utils/storage.js';
+
 // Preserve positional slots for PDF rows and older character backups.
 export function moveItem(sheet, from, index) {
   if (from !== 'gearCarried' && from !== 'equipmentOwned') return sheet;
@@ -17,4 +19,9 @@ export function moveItem(sheet, from, index) {
 export function readStack(raw) {
   const match = /^([1-9][0-9]{0,5}) × (.+)$/s.exec(raw);
   return match ? { quantity: Number(match[1]), name: match[2] } : { quantity: 1, name: raw };
+}
+
+// Where an accepted talisman lands. The Mummy sheet has no rows of its own for them.
+export function talismanBag(charId, roster = loadAll()) {
+  return roster[charId]?.editionId === 'mummy-the-resurrection' ? 'Equipment (Owned)' : 'Talismans';
 }

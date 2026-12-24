@@ -33,6 +33,6 @@ The core rulebook and the four-page interactive sheet, both supplied by the proj
 
 ## Limits
 
-- XP and item rewards from the DM app, and offers between players, accept 2nd Edition only (database updates 014, 017 and 018). Players enter XP themselves.
+- DM rewards and offers between players need database update 023. A talisman arrives as a line of Equipment (Owned), because the sheet has no talisman rows.
 - There is no Combat screen. The one for 2nd Edition uses other wound and damage rules.
 - No conversion to or from the Mage editions.

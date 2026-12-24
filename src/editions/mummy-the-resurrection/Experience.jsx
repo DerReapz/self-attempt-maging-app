@@ -36,7 +36,7 @@ function Advance({sheet,submit,clear}) {
 }
 
 export default function Experience({sheet,commit}) {
-  return <ExperienceLog sheet={sheet} commit={commit} award={award} awards="Enter awards from your Storyteller here." starting="Starting with an existing mummy?"
+  return <ExperienceLog sheet={sheet} commit={commit} award={award} starting="Starting with an existing mummy?"
     note="Backgrounds can be raised with XP when the story supports it.">
     {(submit,clear)=><Advance sheet={sheet} submit={submit} clear={clear}/>}
   </ExperienceLog>;

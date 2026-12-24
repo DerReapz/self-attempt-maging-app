@@ -10,8 +10,7 @@ export function Confirmation({ checked, onChange, children }) {
 
 // Awards, spending and the history. `award` belongs to the edition, and `children`
 // draws its way of spending. It gets submit(build, reset, clear).
-export default function ExperienceLog({ sheet, commit, award, starting, note, children,
-  awards = 'DM Dashboard awards are automatic. Only enter other awards manually.' }) {
+export default function ExperienceLog({ sheet, commit, award, starting, note, children }) {
   const status = useRef(null);
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
@@ -32,7 +31,7 @@ export default function ExperienceLog({ sheet, commit, award, starting, note, ch
   return <>
     <section>
       <h2>Experience · {xp} XP available</h2>
-      <p>{awards} XP history and notes are shared with the DM when this sheet is linked. Sheet I remains editable for corrections. Manual dot changes do not spend or refund XP.</p>
+      <p>DM Dashboard awards are automatic. Only enter other awards manually. XP history and notes are shared with the DM when this sheet is linked. Sheet I remains editable for corrections. Manual dot changes do not spend or refund XP.</p>
       {sheet.experience && <p>Experience notes from Sheet I · {sheet.experience}</p>}
       {!log.length && <p>{starting} Enter only the unspent balance as your first award. Notes are kept separately.</p>}
       <div ref={status} tabIndex={-1} role="status">{message}</div>
