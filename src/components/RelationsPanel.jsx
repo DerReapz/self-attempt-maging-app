@@ -41,7 +41,7 @@ export default function RelationsPanel({ sessionId }) {
     <h2>Relationship map</h2>
     {error && <p role="alert">{error}</p>}
     {!map ? !error && <p role="status">Opening the map…</p>
-      : map.nodes.length ? <MassChart map={map} />
+      : map.nodes.length ? <MassChart map={map} keep={'mage_web_' + sessionId} />
       : <p>Your DM has not shown anyone here yet. People appear as your DM reveals them.</p>}
   </div>;
 }
