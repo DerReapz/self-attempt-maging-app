@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chronological, connected, disconnectMember, position, today } from './model.js';
+import { chronological, clampZoom, connected, disconnectMember, fitZoom, freePosition, minZoom, position, today } from './model.js';
 import { createCharacterBackup, parseCharacterBackup } from '../../utils/storage.js';
 import { buildPlayerVaultRow, mapPlayerVaultRowToLocal } from '../../lib/characterSyncPayloads.js';
 import { mergeSheet } from '../mage-ascension-unconfirmed/defaultSheet.js';
@@ -19,6 +19,22 @@ test('connections reject self-links and reversed duplicates, movement stays with
   assert.equal(connected([], 'b','b'), true);
   assert.equal(connected([], 'a','b'), false);
   assert.deepEqual(position(-1,150),{x:0,y:100});
+});
+
+test('small cabals open at full size and larger organizations open zoomed out', () => {
+  assert.deepEqual([0,1,6].map(fitZoom),[1,1,1]);
+  assert.equal(fitZoom(24),.5);
+  assert.equal(fitZoom(5000),minZoom);
+  assert.deepEqual([0,.5,3].map(clampZoom),[minZoom,.5,1]);
+});
+
+test('new members of a large organization do not land on top of each other', () => {
+  const members = [];
+  while (members.length < 40) members.push(freePosition(members));
+  members.forEach((a,i) => {
+    assert.deepEqual(position(a.x,a.y),a);
+    members.slice(i+1).forEach(b => assert.ok(Math.hypot(a.x-b.x,a.y-b.y) > 8));
+  });
 });
 
 test('member removal retains other connections and does not change the original graph', () => {
