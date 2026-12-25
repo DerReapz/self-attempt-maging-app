@@ -43,7 +43,7 @@ export function DamageTrack({ values, onChange, shape = 'square', color }) {
             onPointerDown={(e) => pointerDown(i, e)} onPointerUp={() => pointerUp(i)}
             onPointerLeave={() => pointerCancel(i)} onPointerCancel={() => pointerCancel(i)}
             onContextMenu={(e) => e.preventDefault()}
-            style={{ cursor: locked ? 'default' : 'pointer', flexShrink: 0, display: 'block', userSelect: 'none', touchAction: 'none' }}
+            style={{ cursor: locked ? 'default' : 'pointer', flexShrink: 0, display: 'block', userSelect: 'none', touchAction: 'pinch-zoom' }}
           >
             {shape === 'circle'
               ? <circle cx={S/2} cy={S/2} r={S/2-1} fill="transparent" stroke={dim} strokeWidth="1.5" strokeDasharray={dash}/>
