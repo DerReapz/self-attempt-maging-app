@@ -1,4 +1,5 @@
 import { captureZoom, playZoom, stopZoom } from './zoom.js';
+import { endZoom } from '../lib/pinch.js';
 import { useLayoutEffect, useEffect, useState, useRef } from 'react';
 import { readRosterForUpdate, subscribe } from '../utils/storage.js';
 import { saveCharacterEdits } from '../utils/rosterEdits.js';
@@ -47,6 +48,7 @@ export default function SheetShell({book,charId,onBack,onEditionSettings}) {
     stopZoom();
     zoom.current=trigger ? captureZoom(root,value) : null;
     root.toggleAttribute('data-zoomed',!!zoom.current);
+    endZoom();
     const [page,section]=value.split(':');
     const isMap=page==='map';
     if (isMap) setMapPage(Number(section));

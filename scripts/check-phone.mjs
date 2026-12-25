@@ -17,11 +17,13 @@ try {
     import Sheet from '/src/editions/mage-ascension-2e/Sheet.jsx';
     import {blank, ID} from '/src/editions/mage-ascension-2e/schema.js';
     import {createCharacterRecord, loadAll, saveAll} from '/src/utils/storage.js';
+    import {startPinch} from '/src/lib/pinch.js';
     const sheet=blank();
     sheet.identity.name='Long Character Name For Mobile Layout Testing';
     sheet.weapons[0].Weapon='Test blade';
     sheet.gearCarried[0]='Brass lantern';
     sheet.page4.hair='Auburn';
+    window.startPinch=startPinch;
     if(!loadAll().demo) saveAll({demo:createCharacterRecord(sheet,{id:'demo',editionId:ID,schemaVersion:1})});
     createRoot(document.querySelector('#root')).render(<ThemeProvider><Sheet charId="demo"/></ThemeProvider>);
   `);
@@ -129,6 +131,35 @@ try {
   assert.equal(await button('Quintessence 6').getAttribute('aria-pressed'),'true');
   await button('Quintessence 6').tap();
   await page.getByText('Quintessence · 5',{exact:true}).waitFor();
+  // Pinch zoom, as in the Android app. A new section starts at the normal size
+  // and can be pinched again.
+  await page.setViewportSize({width:320,height:640});
+  const cdp=await page.context().newCDPSession(page);
+  const scale=()=>page.evaluate(()=>visualViewport.scale);
+  async function pinch() {
+    for (let i=0;i<=12;i++) {
+      // Chrome reads these positions in page units, which grow with the zoom.
+      const now=await scale(), r=50+i*8;
+      await cdp.send('Input.dispatchTouchEvent',{type:i?'touchMove':'touchStart',
+        touchPoints:[-r,r].map((d,id)=>({x:(160+d)/now,y:(400+d)/now,id}))});
+      await page.waitForTimeout(16);
+    }
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await page.waitForTimeout(150);
+    return scale();
+  }
+  await page.evaluate(()=>{window.stopPinch=startPinch();});
+  for (const value of ['map:0','0:skills','2:possessions','0:skills','map:0','map:1','2:possessions','map:0']) {
+    await menu.selectOption(value);
+    await page.waitForTimeout(400);
+    assert.ok(await scale()<1.01,value+' opens at the normal size');
+    assert.ok(await pinch()>1.3,value+' can be pinched');
+  }
+  await page.evaluate(()=>stopPinch());
+  await page.waitForTimeout(400);
+  assert.equal(await scale(),1);
+  assert.equal(await pinch(),1,'No zoom outside the sheet');
+  console.log('Pinch zoom passed');
   const [download]=await Promise.all([page.waitForEvent('download'),button('PDF').tap()]);
   assert.match(download.suggestedFilename(),/\.pdf$/);
   assert.equal(await download.failure(),null);
