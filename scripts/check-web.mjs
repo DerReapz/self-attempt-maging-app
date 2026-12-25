@@ -113,6 +113,35 @@ try {
   }
   await shot(page, 'editions');
 
+  // Back goes one step back in Mage, and leaves it only from the first screen.
+  const web = await iphone(true);
+  await web.goto('data:text/html,<title>Before Mage</title>');
+  await web.goto(full);
+  await title(web).waitFor();
+  const place = (n) => web.waitForFunction((want) => (history.state?.mageBack || 0) === want, n);
+  const press = () => web.evaluate(() => { history.back(); });
+  await title(web).getByText('Chronicle').tap();
+  await title(web).getByText('Settings').tap();
+  await title(web).getByText('Characters').tap(); // the first tab again: nothing to go back to
+  await place(0);
+  await title(web).getByText('Settings').tap();
+  await place(3);
+  await press();
+  await web.locator('#mage-nav [aria-current]', { hasText: 'Characters' }).waitFor();
+  await place(0);
+  await web.getByText('CREATE OR IMPORT CHARACTER').tap();
+  await place(3);
+  await web.getByText('GUIDED CREATION').tap();
+  await place(4);
+  await press();
+  await web.getByText('GUIDED CREATION').waitFor();
+  await press();
+  await web.getByText('GUIDED CREATION').waitFor({ state: 'detached' });
+  await place(0);
+  await press();
+  await web.waitForURL(/^data:/);
+  await web.context().close();
+
   // While a second window is open, an update is only offered. It keeps the characters.
   const second = await page.context().newPage();
   await second.goto(full);
@@ -145,7 +174,7 @@ try {
   await Promise.all([page.waitForEvent('load'), button(page, 'Update now').tap()]);
   await page.getByText('Offline Mage').first().waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('mage_sync_required')), null);
-  console.log('Web app: install notice, offline, files, update, rollback and separate test app passed');
+  console.log('Web app: install notice, offline, files, Back, update, rollback and separate test app passed');
 } finally {
   await browser?.close();
   server.close();
