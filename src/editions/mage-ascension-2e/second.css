@@ -42,7 +42,7 @@
 @media(max-height:480px) { .second header { position:static; } }
 .second .quintessence { color:var(--blue); }
 .second .paradox { color:var(--red); }
-.second :is(.quintessence,.paradox) h3 { color:inherit; }
+.second :is(.quintessence,.paradox) :is(h2,h3) { color:inherit; }
 .second .xp-check { display:flex; align-items:flex-start; gap:10px; }
 .second .xp-check input[type=checkbox] { width:18px; height:18px; flex:none; }
 .second header button[aria-pressed=true] { color:var(--base); background:var(--gold); }
@@ -69,6 +69,7 @@
 .second.player-sheet .dots .will span { line-height:1; }
 .second.player-sheet .dots button:focus-visible { outline:2px solid var(--gold); }
 .second.player-sheet :is(.arete,.willpower,.quintessence,.paradox) { padding:6px 0; border-bottom:1px solid var(--line); }
+.second.player-sheet :is(.arete,.willpower,.quintessence,.paradox):only-child { padding:0; border:0; }
 .second.player-sheet :is(.quintessence,.paradox) .dots button[aria-pressed=true] span { background:currentColor; }
 @media(max-width:720px) {
   .second.player-sheet { overflow-anchor:none; }
@@ -121,7 +122,7 @@
   .second.player-sheet .original-page img {
     position:absolute; object-fit:contain; left:51%; top:74.5%; width:40.35%; height:20.45%;
   }
-  .second.player-sheet main .original-page .map-section {
+  .second.player-sheet main .sheet-map .original-page .map-section {
     position:absolute; min-height:0; padding:0; border:0; cursor:zoom-in;
     background:transparent; touch-action:manipulation;
   }
