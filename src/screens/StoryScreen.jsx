@@ -13,6 +13,7 @@ import { exportChronicle } from '../lib/chronicleExport.js';
 import { readChapters } from '../lib/storyStore.js';
 import { TypingStatus, useTypingLock } from '../components/TypingStatus.jsx';
 import TranscriptPanel, { ChronicleSwitch } from '../components/TranscriptPanel.jsx';
+import DiceLogPanel from '../dice/DiceLogPanel.jsx';
 import RelationsPanel from '../components/RelationsPanel.jsx';
 import TrashedChaptersModal from '../components/TrashedChaptersModal.jsx';
 import { Toast } from '../components/SharedUI.jsx';
@@ -278,10 +279,12 @@ export default function StoryScreen() {
             <option key={s.id} value={s.id}>{s.name}{s.dm_id === user.id ? '  (DM)' : ''}</option>
           ))}
         </select>
-        <div style={{ marginTop: 8 }}><ChronicleSwitch value={view} onChange={(v) => { saver.flush(); setView(v); }} /></div>
+        <div style={{ marginTop: 8 }}><ChronicleSwitch more={[['dice', 'Dice']]} value={view} onChange={(v) => { saver.flush(); setView(v); }} /></div>
       </div>
 
-      {view === 'relations' ? <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 14 }}>
+      {view === 'dice' ? <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 14 }}>
+        <DiceLogPanel key={sessionId} sessionId={sessionId} dmId={session?.dm_id} empty="The DM has not rolled for everyone yet. Public rolls show here." />
+      </div> : view === 'relations' ? <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 14 }}>
         <RelationsPanel key={sessionId} sessionId={sessionId} />
       </div> : view === 'transcripts' ? <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <TranscriptPanel key={sessionId} sessionId={sessionId} sessionName={session?.name} isDM={isDM} userId={user.id} />

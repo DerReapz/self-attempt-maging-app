@@ -6,7 +6,7 @@ const roll = (id, dice = [[10, 4]]) => ({ chronicles: [{ id: 'c', roll: id }], d
 function setup(answers = []) {
   const calls = [], timers = [], who = { uid: 'ada' };
   const log = createDiceLog(async (name, args) => {
-    calls.push([name, args.p_id, args.p_dice]);
+    calls.push([name, args.p_id, args.p_dice, args]);
     const answer = answers.shift();
     if (answer instanceof Error) throw answer;
     return { error: answer ?? null };
@@ -31,7 +31,7 @@ test('keeps what could not be sent, in its newest version and in order', async (
   await log.send(roll('r2'));
   assert.deepEqual(timers.map((t) => t[1]), [3000, 6000, 12000]);
   await timers.at(-1)[0]();
-  assert.deepEqual(calls.slice(3).map((c) => c.slice(1)), [['r1', [[10, 4], [7]]], ['r2', [[10, 4]]]]);
+  assert.deepEqual(calls.slice(3).map((c) => c.slice(1, 3)), [['r1', [[10, 4], [7]]], ['r2', [[10, 4]]]]);
   assert.equal(log.state(), 'sent');
 });
 
@@ -63,4 +63,12 @@ test('never sends a roll as someone else', async () => {
   who.uid = null;
   await log.send(roll('r2'));
   assert.equal(calls.length, 1);
+});
+
+test('only the DM says who sees a roll, so players can use an older database', async () => {
+  const { log, calls } = setup();
+  await log.send(roll('r1'));
+  await log.send({ ...roll('r2'), everyone: false });
+  await log.send({ ...roll('r3'), everyone: true });
+  assert.deepEqual(calls.map((c) => ['p_public' in c[3], c[3].p_public]), [[false, undefined], [true, false], [true, true]]);
 });

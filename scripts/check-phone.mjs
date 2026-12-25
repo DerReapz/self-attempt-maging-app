@@ -41,16 +41,16 @@ try {
     // Not the copy that moves during a zoom.
     const map=page.locator('.sheet-map:not(.zoom-layer *)');
     await map.waitFor();
-    assert.equal(await map.locator('.map-section').count(),10);
+    assert.equal(await map.locator('.map-section').count(),15);
     assert.equal(await map.getByRole('textbox').count(),0);
     const view=page.locator('.player-sheet');
     assert.ok(await view.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-    const target=map.getByRole('button',{name:'Zoom into Advantages & health'});
+    const target=map.getByRole('button',{name:'Zoom into Willpower'});
     await target.evaluate(el=>el.scrollIntoView({block:'center'}));
     const offset=await view.evaluate(el=>el.scrollTop);
     await target.tap();
     await page.getByRole('button',{name:'Willpower 3',exact:true}).waitFor();
-    assert.ok((await page.locator('.arete .dots button').first().boundingBox()).width>=44);
+    assert.ok((await page.locator('.willpower .dots button').first().boundingBox()).width>=44);
     await page.getByRole('button',{name:'Back to sheet'}).tap();
     await map.waitFor();
     const restored=await view.evaluate(el=>el.scrollTop);
@@ -63,6 +63,23 @@ try {
       const names=await page.locator('.trait-name').evaluateAll(b=>b.map(x=>x.firstChild.data.trim()));
       assert.deepEqual([names[0],names.at(-1)],[first,last]);
       assert.equal(await menu.inputValue(),'0:'+table.toLowerCase());
+      await page.getByRole('button',{name:'Back to sheet'}).tap();
+      await map.waitFor();
+    }
+    const areas=await map.locator('.map-section').evaluateAll(all=>all.map(b=>[b.dataset.section,b.getBoundingClientRect().toJSON()]));
+    for (const [a,p] of areas) for (const [b,q] of areas) if (a<b)
+      assert.ok(Math.min(p.right,q.right)-Math.max(p.left,q.left)<1 || Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top)<1,a+' overlaps '+b);
+    // Each advantage opens on its own, without the others.
+    for (const [name,inside] of [['Arete','Arete 1'],['Willpower','Willpower 1'],['Quintessence','Quintessence 1'],['Paradox','Paradox 1'],['Health','Bruised 0 unmarked'],['Experience','']]) {
+      await map.getByRole('button',{name:'Zoom into '+name}).tap();
+      await page.waitForFunction(()=>!document.querySelector('.zoom-layer'));
+      assert.equal(await menu.inputValue(),'0:'+name.toLowerCase());
+      const headings=await page.locator('main section h2').allInnerTexts();
+      assert.equal(headings.length,1);
+      assert.ok(headings[0].startsWith(name),headings[0]);
+      for (const other of ['Arete 1','Willpower 1','Quintessence 1','Paradox 1','Bruised 0 unmarked'])
+        assert.equal(await page.getByRole('button',{name:other,exact:true}).count(),other===inside?1:0,name+' shows '+other);
+      assert.equal(await page.getByLabel('Experience',{exact:true}).count(),name==='Experience'?1:0);
       await page.getByRole('button',{name:'Back to sheet'}).tap();
       await map.waitFor();
     }
@@ -79,7 +96,7 @@ try {
       await page.getByRole('button',{name:'Back to sheet'}).tap();
       await map.getByRole('button',{name:'Zoom into '+zone}).waitFor();
     }
-    for (const value of ['0:identity','0:physical','0:social','0:mental','0:talents','0:skills','0:knowledges','0:spheres','0:backgrounds','1:merits','1:effects','1:weapons','1:talismans','2','2:talismans','3','4','5','0:advantages']) {
+    for (const value of ['0:identity','0:physical','0:social','0:mental','0:talents','0:skills','0:knowledges','0:spheres','0:backgrounds','1:merits','1:effects','1:weapons','1:talismans','2','2:talismans','3','4','5','0:arete','0:quintessence','0:paradox','0:health','0:experience','0:willpower']) {
       await menu.selectOption(value);
       await page.waitForFunction(v=>document.querySelector('.phone-nav select')?.value===v,value);
       const overflow=await page.locator('.player-sheet').evaluate(el=>el.scrollWidth-el.clientWidth);
@@ -96,17 +113,20 @@ try {
   await button('Willpower 7').tap();
   assert.equal(await active(),7);
   assert.ok(await button('Willpower box 2 spent').isVisible());
+  await menu.selectOption('0:quintessence');
   await button('Quintessence 6').tap();
   await page.getByText('Quintessence · 6',{exact:true}).waitFor();
   await page.getByText('2nd Edition · Saved',{exact:true}).waitFor();
   await page.reload();
-  await menu.selectOption('0:advantages');
+  await menu.selectOption('0:willpower');
   await button('Willpower box 2 spent').waitFor();
   assert.equal(await active(),7);
-  assert.equal(await button('Quintessence 6').getAttribute('aria-pressed'),'true');
-  assert.equal(await button('Paradox 1').getAttribute('aria-pressed'),'false');
   await button('Willpower box 2 spent').tap();
   await button('Willpower box 2 available').waitFor();
+  await menu.selectOption('0:paradox');
+  assert.equal(await button('Paradox 1').getAttribute('aria-pressed'),'false');
+  await menu.selectOption('0:quintessence');
+  assert.equal(await button('Quintessence 6').getAttribute('aria-pressed'),'true');
   await button('Quintessence 6').tap();
   await page.getByText('Quintessence · 5',{exact:true}).waitFor();
   const [download]=await Promise.all([page.waitForEvent('download'),button('PDF').tap()]);
