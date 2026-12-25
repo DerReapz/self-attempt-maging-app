@@ -72,7 +72,7 @@
 .second.player-sheet :is(.quintessence,.paradox) .dots button[aria-pressed=true] span { background:currentColor; }
 @media(max-width:720px) {
   .second.player-sheet { overflow-anchor:none; }
-  .second.player-sheet main { padding:0 10px 80px; }
+  .second.player-sheet main { padding:0 10px calc(84px + env(safe-area-inset-bottom)); }
   .second.player-sheet header { padding:4px 0 8px; margin-bottom:10px; }
   .second.player-sheet header .sheet-top { flex-wrap:nowrap; margin:0; }
   .second.player-sheet .sheet-name strong { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:16px; }

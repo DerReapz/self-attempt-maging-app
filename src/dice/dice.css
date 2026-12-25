@@ -1,0 +1,38 @@
+.dice-open {
+  position:absolute; right:14px; bottom:calc(14px + env(safe-area-inset-bottom)); z-index:9;
+  display:grid; place-items:center; width:52px; height:52px; padding:0; border:1px solid; border-radius:50%;
+  cursor:pointer; box-shadow:0 3px 12px #0008; touch-action:manipulation;
+}
+.dice-open svg { width:28px; height:31px; }
+.dice-open path, .dice-rolled path { fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; }
+.dice-open .facet { stroke-width:1.4; }
+
+.dice-stepper { display:flex; align-items:center; gap:10px; padding:6px 0; }
+.dice-stepper > span { flex:1; }
+.dice-stepper output { width:34px; text-align:center; font-size:22px; font-variant-numeric:tabular-nums; }
+.dice-stepper button {
+  width:48px; height:48px; border:1px solid #aa9361; border-radius:5px; background:#30291d; color:#f8dfac;
+  font-size:24px; line-height:1; cursor:pointer; touch-action:manipulation; user-select:none;
+}
+.dice-stepper button:disabled, .dice-roll:disabled { opacity:.4; cursor:default; }
+
+.dice-rolled h3 { display:flex; justify-content:space-between; align-items:baseline; margin:16px 0 8px; font-size:16px; font-weight:500; color:#f8dfac; }
+.dice-rolled small { font-size:14px; color:#c9c0ae; }
+.dice-rolled ul { display:flex; flex-wrap:wrap; gap:8px 7px; list-style:none; padding:0; margin:0; }
+.dice-rolled li { position:relative; display:grid; place-items:center; width:42px; height:46px; color:#8d8371; }
+.dice-rolled li svg { position:absolute; inset:0; width:100%; height:100%; }
+.dice-rolled li .facet { display:none; }
+.dice-rolled li b { position:relative; font-size:19px; font-weight:500; color:#ebe6db; }
+.paradox-dice h3 { color:#c4a0e8; }
+.paradox-dice li { color:#9a78c0; }
+.dice-rolled li:is(.ten, .one) b { font-weight:700; }
+.dice-rolled .ten { color:#f0cf6a; }
+.dice-rolled .ten path { fill:#e0b93f; }
+.dice-rolled .ten b { color:#191819; }
+.dice-rolled .one { color:#ff8a7a; }
+.dice-rolled .one path { fill:#b02525; }
+.dice-rolled .one b { color:#fff; }
+@media(prefers-reduced-motion:no-preference) {
+  .dice-result li { animation:dice-land .25s ease-out backwards; }
+  @keyframes dice-land { from { opacity:0; transform:translateY(-8px) rotate(-40deg); } }
+}

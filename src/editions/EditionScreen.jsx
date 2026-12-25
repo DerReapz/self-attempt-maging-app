@@ -2,6 +2,8 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import { loadAll, normalizeCharacterRecord } from '../utils/storage.js';
 import { UNCONFIRMED_EDITION_ID, resolveEditionId } from '../utils/editionMetadata.js';
 import { getEdition, getEditionSchemaStatus } from './registry.js';
+import DiceRoller from '../dice/DiceRoller.jsx';
+import { ID as MUMMY_ID } from './mummy-the-resurrection/schema.js';
 import CharacterEditionSettings from './CharacterEditionSettings.jsx';
 
 function UnsupportedEdition({ editionId, status, onBack, onCancel }) {
@@ -97,6 +99,7 @@ export default function EditionScreen({ area, editionId, charId, onConverted, ..
       }}>LOADING EDITION…</div>
     }>
       <Screen {...props} charId={charId} editionId={resolvedEditionId} onEditionSettings={area === 'renderer' ? () => setSettingsOpen(true) : undefined} />
+      {area === 'renderer' && <DiceRoller paradox={resolvedEditionId !== MUMMY_ID} />}
     </Suspense>
   );
 }
