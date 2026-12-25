@@ -16,6 +16,13 @@ export function rollDice(count, die = d10) {
   return Array.from({ length: clampDice(count) }, () => die()).sort((a, b) => b - a);
 }
 
+// Paradox dice are some of the dice in a roll, never extra ones. `dice` holds the others.
+// Both hold a list of throws, ready for re-rolls.
+export function rollPool(total, paradox, die) {
+  const tainted = Math.min(clampDice(paradox), clampDice(total));
+  return { dice: [rollDice(clampDice(total) - tainted, die)], paradox: [rollDice(tainted, die)] };
+}
+
 // The easiest difficulty is 2, so a 1 is never a success.
 export const isSuccess = (value, difficulty) => value >= difficulty;
 

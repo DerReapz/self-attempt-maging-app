@@ -9,6 +9,7 @@
 
 .dice-stepper { display:flex; align-items:center; gap:10px; padding:6px 0; }
 .dice-stepper > span { flex:1; }
+.dice-stepper small { display:block; font-size:13px; color:#c9c0ae; }
 .dice-stepper output { width:34px; text-align:center; font-size:22px; font-variant-numeric:tabular-nums; }
 .dice-stepper button {
   width:48px; height:48px; border:1px solid #aa9361; border-radius:5px; background:#30291d; color:#f8dfac;
@@ -16,16 +17,21 @@
 }
 .dice-stepper button:disabled, .dice-roll:disabled { opacity:.4; cursor:default; }
 
-.dice-rolled h3 { display:flex; flex-wrap:wrap; justify-content:space-between; column-gap:10px; align-items:baseline; margin:16px 0 8px; font-size:16px; font-weight:500; color:#f8dfac; }
-.dice-rolled small { font-size:14px; color:#c9c0ae; }
+.dice-rolled h3 { margin:16px 0 0; font-size:14px; font-weight:400; color:#c9c0ae; }
+.dice-rolled h3 strong { display:block; margin-top:2px; font-size:18px; font-weight:600; color:#f8dfac; }
+.dice-rolled h4 { margin:14px 0 8px; font-size:15px; font-weight:500; color:#f8dfac; }
 .dice-rolled p { margin:12px 0 8px; font-size:14px; color:#c9c0ae; }
-.dice-reroll { width:100%; margin-top:14px; touch-action:manipulation; }
+.dice-note { margin:14px 0 0; font-size:14px; color:#c9c0ae; }
+.dice-reroll {
+  width:100%; min-height:44px; margin-top:14px; padding:10px 14px; border:1px solid #aa9361; border-radius:5px;
+  background:#30291d; color:#f8dfac; font-size:15px; cursor:pointer; touch-action:manipulation;
+}
 .dice-rolled ul { display:flex; flex-wrap:wrap; gap:12px 9px; list-style:none; padding:0; margin:0; }
 .dice-rolled li { position:relative; display:grid; place-items:center; width:42px; height:46px; color:#8d8371; }
 .dice-rolled li svg { position:absolute; inset:0; width:100%; height:100%; }
 .dice-rolled li .facet { display:none; }
 .dice-rolled li b { position:relative; font-size:19px; font-weight:500; color:#ebe6db; }
-.paradox-dice h3 { color:#c4a0e8; }
+.paradox-dice h4 { color:#c4a0e8; }
 .paradox-dice li { color:#9a78c0; }
 .dice-rolled li:is(.ten, .one) b { font-weight:700; }
 /* Successes glow. Everything else stays unlit. */
@@ -44,3 +50,10 @@
   .dice-result li { animation:dice-land .25s ease-out backwards; }
   @keyframes dice-land { from { opacity:0; transform:translateY(-8px) rotate(-40deg); } }
 }
+
+/* A roll in the DM's Dice Log. */
+.dice-entry { max-width:640px; margin:0 auto 12px; padding:14px 16px 18px; border:1px solid #aa936166; border-radius:8px; background:#191819; color:#ebe6db; }
+.dice-entry header { display:flex; justify-content:space-between; align-items:baseline; gap:12px; overflow-wrap:anywhere; }
+.dice-entry header strong { font-size:18px; font-weight:600; color:#f8dfac; }
+.dice-entry time { flex:none; font-size:14px; color:#c9c0ae; }
+.dice-entry h3 { margin-top:8px; }

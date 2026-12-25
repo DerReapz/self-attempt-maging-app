@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_DICE, EASIEST, HARDEST, clampDice, d10, isSuccess, rerollTens, rollDice, tally, tensToReroll } from './dice.js';
+import { MAX_DICE, EASIEST, HARDEST, clampDice, d10, isSuccess, rerollTens, rollDice, rollPool, tally, tensToReroll } from './dice.js';
 
 test('every face of a D10 is equally likely', () => {
   const faces = Array(11).fill(0);
@@ -48,4 +48,11 @@ test('each 10 is rolled again and adds to the total', () => {
   assert.equal(tally(third.flat(), 6), '5 successes · 3 tens · 1 one');
   assert.equal(tensToReroll(third), 0);
   assert.equal(rerollTens(third), third);
+});
+
+test('Paradox dice are part of the total, not extra', () => {
+  const sizes = (total, paradox) => { const pool = rollPool(total, paradox); return [pool.dice[0].length, pool.paradox[0].length]; };
+  assert.deepEqual(sizes(10, 2), [8, 2]);
+  assert.deepEqual(sizes(10, 0), [10, 0]);
+  assert.deepEqual(sizes(3, 7), [0, 3]);
 });

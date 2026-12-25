@@ -99,7 +99,7 @@ export default function EditionScreen({ area, editionId, charId, onConverted, ..
       }}>LOADING EDITION…</div>
     }>
       <Screen {...props} charId={charId} editionId={resolvedEditionId} onEditionSettings={area === 'renderer' ? () => setSettingsOpen(true) : undefined} />
-      {area === 'renderer' && <DiceRoller paradox={resolvedEditionId !== MUMMY_ID} />}
+      {area === 'renderer' && <DiceRoller charId={charId} paradox={resolvedEditionId !== MUMMY_ID} />}
     </Suspense>
   );
 }
