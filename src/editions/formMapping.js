@@ -5,6 +5,14 @@ export const run=(prefix,start,n)=>Array.from({length:n},(_,i)=>prefix+(start+i)
 export const marked=v=>/^(yes|on|true|1|x)$/i.test(v);
 const string=v=>Array.isArray(v)&&v.length===1?String(v[0]).trim():String(v??'').trim();
 
+// A mode for a row of boxes under a rating. A checked box counts as spent, an empty one
+// within the rating as available.
+export const spent=rating=>(values,key,get)=>{
+  const n=run(rating,1,10).filter(name=>marked(get(name))).length;
+  return marked(values[0])?'2':Number(key.split('.')[1])<n?'1':'0';
+};
+export const damage=([value])=>({'/':'1','\\':'1',X:'2','×':'2','*':'3'})[value.toUpperCase()]??value;
+
 // `modes` adds readings besides text and dots. Each gets the values of its fields, the
 // key it fills and a way to look up another field.
 export function formMapping(template,range,modes={}) {

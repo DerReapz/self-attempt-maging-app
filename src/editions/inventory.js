@@ -21,7 +21,7 @@ export function readStack(raw) {
   return match ? { quantity: Number(match[1]), name: match[2] } : { quantity: 1, name: raw };
 }
 
-// Where an accepted talisman lands. The Mummy sheet has no rows of its own for them.
+// Where an accepted talisman lands. Only the Mage sheets have rows of their own for them.
 export function talismanBag(charId, roster = loadAll()) {
-  return roster[charId]?.editionId === 'mummy-the-resurrection' ? 'Equipment (Owned)' : 'Talismans';
+  return ['mummy-the-resurrection', 'werewolf-the-apocalypse-2e'].includes(roster[charId]?.editionId) ? 'Equipment (Owned)' : 'Talismans';
 }

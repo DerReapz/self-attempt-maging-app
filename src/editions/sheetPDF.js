@@ -18,7 +18,7 @@ export function sheetPDF(sheet,backup,{paper,paint,width,height,title,sketch,ext
   const overlay=()=>canvas && pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,width,height,undefined,'FAST');
   for (let i=0;i<4;i++) {
     if (i) pdf.addPage();
-    pdf.addImage(paper[i],'PNG',0,0,width,height,'leaf'+i);
+    if (paper[i]) pdf.addImage(paper[i],'PNG',0,0,width,height,'leaf'+paper.indexOf(paper[i]));
     paint(surface,sheet,i,extra,pdf);
     overlay();
   }

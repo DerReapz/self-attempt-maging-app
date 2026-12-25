@@ -28,7 +28,7 @@ export function otherTraits(sheet) {
 
 export function paint(canvas,sheet,page,extra=[],pdf=null) {
   const s=settle(sheet);
-  const {c,field,stroke,mark,dots}=pen(canvas,{width,height,extra,pdf});
+  const {c,field,stroke,mark,dots,erase}=pen(canvas,{width,height,extra,pdf});
   const rating=(x,y,n)=>{
     dots(x,y,Math.min(5,n),8.55);
     if (n>5) field('Rating',String(n),x+37,y+3,x+53,1,8);
@@ -122,7 +122,7 @@ export function paint(canvas,sheet,page,extra=[],pdf=null) {
       extra.push(['Group · '+a.name+' / '+b.name,link.label]);
     }
     for (const m of members) {
-      c.save();c.fillStyle='white';c.fillRect(m.x-33,m.y-7,66,14);c.restore();
+      erase(m.x-33,m.y-7,66,14);
       c.strokeRect(m.x-33,m.y-7,66,14);
       field('Group member',m.name,m.x-32,m.y+3,m.x+32,1,9);
     }

@@ -1,16 +1,11 @@
 import { abilities, attributes, blank, hekau, health, range, tables } from './schema.js';
 import { widgets } from './widgets.js';
-import { formMapping, marked, run } from '../formMapping.js';
+import { damage, formMapping, run, spent } from '../formMapping.js';
 
 const template=blank();
-const spent=(rating)=>(values,key,get)=>{
-  const n=run(rating,1,10).filter(name=>marked(get(name))).length;
-  return marked(values[0])?'2':Number(key.split('.')[1])<n?'1':'0';
-};
 const {bind,mapForm,validatePdfAssignments}=formMapping(template,range,{
-  // A checked box counts as spent, an empty one within the rating as available.
   will:spent('willdot'), sekhem:spent('secdot'),
-  damage:([value])=>({'/':'1','\\':'1',X:'2','×':'2','*':'3'})[value.toUpperCase()]??value,
+  damage,
 });
 export { mapForm, validatePdfAssignments };
 
