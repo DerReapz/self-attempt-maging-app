@@ -35,9 +35,15 @@ try {
   await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
   const full = `http://127.0.0.1:${server.address().port}${BASE}`;
   browser = await chromium.launch(process.env.CHROME ? {} : { channel: 'chrome' });
-  const iphone = async (standalone) => {
+  const phone = async (prepare = async () => {}) => {
     const context = await browser.newContext({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 763 }, deviceScaleFactor: process.env.SHOTS ? 2 : 1 });
-    await context.addInitScript((value) => {
+    await prepare(context);
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    page.on('pageerror', (error) => { console.error(error); process.exitCode = 1; });
+    return page;
+  };
+  const iphone = (standalone) => phone((context) => context.addInitScript((value) => {
       Object.defineProperty(navigator, 'standalone', { value });
       window.shared = [];
       navigator.canShare = () => true;
@@ -45,12 +51,7 @@ try {
         if (window.refuse) { window.refuse = false; throw new DOMException('late', 'NotAllowedError'); }
         window.shared.push([files[0].name, files[0].size]);
       };
-    }, standalone);
-    const page = await context.newPage();
-    page.setDefaultTimeout(15000);
-    page.on('pageerror', (error) => { console.error(error); process.exitCode = 1; });
-    return page;
-  };
+    }, standalone));
   const shot = (page, name) => process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }) : null;
   const button = (page, name) => page.getByRole('button', { name, exact: true });
   const kept = (page) => page.waitForFunction(() => !!navigator.serviceWorker.controller);
@@ -141,6 +142,26 @@ try {
   await press();
   await web.waitForURL(/^data:/);
   await web.context().close();
+
+  // Android keeps the page above its own buttons, yet reports the space they take.
+  // The tabs are at the very bottom there, and above the Home indicator of an iPhone.
+  const spaceBelowTabs = async (page) => {
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 48 } });
+    await page.goto(full);
+    await title(page).waitFor();
+    return page.evaluate(() => innerHeight - document.querySelector('#mage-nav button').getBoundingClientRect().bottom);
+  };
+  const fit = (page) => page.evaluate(() => document.querySelector('meta[name=viewport]').content.includes('viewport-fit=cover'));
+  const notched = await iphone(true);
+  assert.equal(await spaceBelowTabs(notched), 48);
+  assert.equal(await fit(notched), true);
+  await notched.context().close();
+  const android = await phone();
+  assert.equal(await spaceBelowTabs(android), 0, 'There is an empty strip below the tabs on Android');
+  assert.equal(await fit(android), false);
+  await shot(android, 'android');
+  await android.context().close();
 
   // While a second window is open, an update is only offered. It keeps the characters.
   const second = await page.context().newPage();
