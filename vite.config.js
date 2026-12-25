@@ -15,6 +15,8 @@ const sheetPages = {
     });
   },
   async load(id) {
+    if (id.endsWith('/src/editions/font.js')) return 'export const font = ' + JSON.stringify(await readFile(
+      new URL('./node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf', import.meta.url), 'base64'));
     const second = id.endsWith('/mage-ascension-2e/artwork.js');
     const werewolf = id.endsWith('/werewolf-the-apocalypse-2e/artwork.js');
     if (!second && !werewolf && !id.endsWith('/mummy-the-resurrection/artwork.js')) return;

@@ -1,5 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { wrap } from './pen.js';
+import { font } from './font.js';
+import { canvasReadable } from '../lib/canvasReadable.js';
 
 // The four printed pages with the character on them, then whatever did not fit.
 // `book` holds the edition's page pictures, its paint function and the sketch's place.
@@ -9,9 +11,19 @@ export function sheetPDF(sheet,backup,{paper,paint,width,height,title,sketch,ext
     keywords:'MAGE_DATA:'+backup});
   pdf.setFont('helvetica','normal');
   pdf.setTextColor(16,29,53);
-  const canvas=typeof document!=='undefined' ? document.createElement('canvas') : null;
-  // The headless backup path uses jsPDF's vector drawing API.
+  const canvas=typeof document!=='undefined' && canvasReadable() ? document.createElement('canvas') : null;
+  // Without a canvas, or where the browser hides what is drawn on it, everything is drawn
+  // straight into the PDF. The font goes along, for letters that the built-in one lacks.
   const surface=canvas || {width,height,getContext:()=>pdf.context2d};
+  if (!canvas) {
+    const c=pdf.context2d;
+    pdf.addFileToVFS('LiberationSans-Regular.ttf',font);
+    pdf.addFont('LiberationSans-Regular.ttf','arial','normal');
+    pdf.setFont('arial','normal');
+    c.ignoreClearRect=false;
+    // jsPDF answers in CSS pixels, a third too wide for these points.
+    c.measureText=text=>({width:pdf.getStringUnitWidth(text)*pdf.getFontSize()});
+  }
   if (canvas) canvas.width=width*2.5;
   if (canvas) canvas.height=height*2.5;
   const extra=[];
