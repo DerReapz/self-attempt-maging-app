@@ -3,7 +3,7 @@ import Combat from './Combat.jsx';
 import { manualMark } from './combat.js';
 import Overview from "./Overview.jsx";
 import { attributes, abilities, validate, tables, talismanRows } from './schema.js';
-import { Identity, Traits, Advantages, Details } from './Fields.jsx';
+import { Identity, Traits, Advantages, advantages, Details } from './Fields.jsx';
 import Experience from './Experience.jsx';
 import InventoryPage from '../InventoryPage.jsx';
 import HistoryPage from '../history/HistoryPage.jsx';
@@ -28,7 +28,7 @@ function Screen({tab,part,setPart,detail,panel,phone,props,charId,sheet,setSheet
   if (part==='identity') return <>
     <Identity {...props}/><button className="edition-switch" onClick={settings}>Character edition</button>
   </>;
-  if (['advantages','backgrounds'].includes(part)) return <Advantages {...props} part={part}/>;
+  if (['backgrounds','health','experience',...advantages].includes(part)) return <Advantages {...props} part={part}/>;
   return traits ? <Traits phone key={traits.section} {...props} section={traits.section}
     table={traits.names.indexOf(part)} setTable={i=>setPart(traits.names[i])}/> :
     <Traits phone key={part} {...props} section={part}/>;
@@ -47,7 +47,8 @@ const book={
   menu:[
     ['Character',[['0:identity','Identity'],['0:physical','Physical'],['0:social','Social'],['0:mental','Mental'],
       ['0:talents','Talents'],['0:skills','Skills'],['0:knowledges','Knowledges'],['0:spheres','Spheres & foci'],
-      ['0:advantages','Advantages & health'],['0:backgrounds','Backgrounds & traits']]],
+      ['0:backgrounds','Backgrounds & traits'],['0:arete','Arete'],['0:willpower','Willpower'],
+      ['0:quintessence','Quintessence'],['0:paradox','Paradox'],['0:health','Health'],['0:experience','Experience notes']]],
     ['Details',[['1:merits','Merits & flaws'],['1:effects','Effects & rotes'],['1:talismans','Talismans'],
       ['1:weapons','Weapons & armour'],['2','Inventory & contacts'],['3','History & cabal']]],
     ['Inventory',[['2:expanded','Expanded backgrounds'],['2:talismans','Talismans (inventory)'],

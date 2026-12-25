@@ -14,7 +14,13 @@ const regions=[
     ['0:knowledges','Knowledges',393,227,219,193],
     ['0:spheres','Spheres & foci',0,420,612,81],
     ['0:backgrounds','Backgrounds & traits',0,501,224,291],
-    ['0:advantages','Advantages & health',224,501,388,291],
+    ['0:arete','Arete',224,501,169,56],
+    ['0:willpower','Willpower',224,557,169,48],
+    // One wheel, two pools: Quintessence fills the top half, Paradox the bottom.
+    ['0:quintessence','Quintessence',224,605,169,63],
+    ['0:paradox','Paradox',224,668,169,124],
+    ['0:health','Health',393,501,219,155],
+    ['0:experience','Experience',393,656,219,136],
   ],
   [
     ['1:merits','Merits & flaws',0,0,612,225],
