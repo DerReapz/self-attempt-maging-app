@@ -1,4 +1,6 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { endZoom, startPinch } from '../lib/pinch.js';
 import { loadAll, normalizeCharacterRecord } from '../utils/storage.js';
 import { UNCONFIRMED_EDITION_ID, resolveEditionId } from '../utils/editionMetadata.js';
 import { getEdition, getEditionSchemaStatus } from './registry.js';
@@ -68,6 +70,9 @@ export default function EditionScreen({ area, editionId, charId, onConverted, ..
   const componentReady = area !== 'renderer'
     || (record && schemaStatus?.supported && schemaStatus.status === 'current');
 
+  const pinch = area === 'renderer' && !settingsOpen && Capacitor.isNativePlatform();
+  useEffect(() => pinch ? startPinch() : undefined, [pinch]);
+
   const Screen = useMemo(
     () => loader && componentReady ? lazy(loader) : null,
     [loader, componentReady],
@@ -100,7 +105,10 @@ export default function EditionScreen({ area, editionId, charId, onConverted, ..
       }}>LOADING EDITION…</div>
     }>
       <Screen {...props} charId={charId} editionId={resolvedEditionId} onEditionSettings={area === 'renderer' ? () => setSettingsOpen(true) : undefined} />
-      {area === 'renderer' && <DiceRoller charId={charId} paradox={![MUMMY_ID, WEREWOLF_ID].includes(resolvedEditionId)} />}
+      {/* The dice open in the middle of the screen, which a zoomed sheet may not show. */}
+      {area === 'renderer' && <div onClick={(e) => e.target.closest('.dice-open') && endZoom()}>
+        <DiceRoller charId={charId} paradox={![MUMMY_ID, WEREWOLF_ID].includes(resolvedEditionId)} />
+      </div>}
     </Suspense>
   );
 }
