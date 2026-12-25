@@ -27,13 +27,25 @@ export function webApp({ VITE_WEB_APP: channel, VITE_WEB_BUILD: build } = proces
       return html
         // iPhones zoom into every small text field without maximum-scale.
         .replace('user-scalable=no', 'maximum-scale=1.0, user-scalable=no, viewport-fit=cover')
-        .replace('<title>', `<link rel="manifest" href="./manifest.webmanifest" />
+        // Android already keeps the page above its own buttons, but still reports the
+        // space they take. Leaving that space as well puts an empty strip below the tabs.
+        // Only iPhones and iPads have `standalone`, and only they need viewport-fit.
+        .replace('<title>', `<script>
+      if (!('standalone' in navigator)) {
+        const viewport = document.querySelector('meta[name=viewport]');
+        viewport.content = viewport.content.replace(', viewport-fit=cover', '');
+        document.documentElement.classList.add('no-safe-area');
+      }
+    </script>
+    <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" href="./icon-192.png" />
     <link rel="apple-touch-icon" href="./icon-180.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="${name}" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-    <style>#root, #mage-nav { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }</style>
+    <style>#root, #mage-nav { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+      .no-safe-area #mage-nav { padding-bottom: 0 !important; }
+      .no-safe-area .dice-open { bottom: 14px; }</style>
     <title>`);
     },
     closeBundle() {
