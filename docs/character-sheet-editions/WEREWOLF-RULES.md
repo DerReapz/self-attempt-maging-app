@@ -6,7 +6,7 @@ Edition ID `werewolf-the-apocalypse-2e`, schema 1, in `src/editions/werewolf-the
 
 The 2nd Edition core rulebook and the two-page interactive sheet, both supplied by the project owner. Neither PDF belongs in this repository. Code holds names, numbers and short summaries in our own words, with printed page numbers. What a Gift or rite does stays in the book.
 
-`artwork.js` uses pictures of the two blank pages (`page0.png`, `page1.png`) when they are present. Without them `paper.js` draws plain pages with the same places, so the sheet works either way.
+`page0.png` and `page1.png` are pictures of the two blank pages, included with the owner's approval (2026-12-25). `artwork.js` loads them. If they are missing, `paper.js` draws plain pages with the same places.
 
 ## Creation (chart p. 77)
 
