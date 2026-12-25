@@ -67,6 +67,7 @@ GitHub Pages has to be switched on once, after the first run has made gh-pages: 
 - **Updates:** an older copy moves to the new version by itself when it is opened (since 2.4.6), unless something is tapped first or a second window is open. Then the same Update now as in the Android app is offered on the character list.
 - **Mass rollback:** the Build APK workflow moves the web app too, and open web apps lock as the APKs do. Versions before the web app cannot be published there; iPhones then stay on the version they have. There is no Restore previous version for a single iPhone.
 - **Back** (since 2.4.13), or a swipe from the edge of an iPhone, goes one step back inside Mage, as in the Android app. On the first screen it leaves Mage. See src/lib/webBack.js.
+- **Android:** the web app also works there. Android keeps the page above its own buttons but still reports the space they take, so scripts/web-app.mjs leaves that space only on iPhones.
 - **Exports** open the iPhone's share sheet, which has Save to Files.
 - **Not on iPhones:** recording for transcripts. It is written for Android.
 
