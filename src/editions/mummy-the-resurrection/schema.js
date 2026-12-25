@@ -1,5 +1,7 @@
 // Mummy: The Resurrection, character creation chart p. 56, chapter three pp. 57-71, and the
 // four-page interactive sheet. Names stay in the sheet's printed order.
+import { checkRecords } from '../sheetChecks.js';
+
 export const ID='mummy-the-resurrection';
 export const attributes={
   Physical:['Strength','Dexterity','Stamina'],
@@ -56,7 +58,6 @@ export const flaws={
 };
 export const health=[['Bruised',0],['Hurt',-1],['Injured',-1],['Wounded',-2],['Mauled',-2],['Crippled',-5],['Incapacitated',null],
   ['Broken/Scorched',null],['Crushed/Burned',null],['Dismembered/Incinerated',null],['Pulverized/Cremated',null],['Dust/Ash',null]];
-export const damage=['unmarked','bashing','lethal','aggravated'];
 export const identity=['name','player','chronicle','nature','demeanor','concept','amenti','hamartia','inheritance'];
 export const tables={
   merits:[7,['Merit','Type','Cost']], flaws:[7,['Flaw','Type','Bonus']],
@@ -121,23 +122,6 @@ export function validate(sheet) {
     } else if (typeof value!=='string') errors.push('Expected text in '+key);
   }
   check(sheet,blank(),[]);
-  if (!errors.length) {
-    const strings=(item,keys)=>keys.every(k=>typeof item?.[k]==='string');
-    const unique=list=>new Set(list.map(row=>row?.id)).size===list.length;
-    if (sheet.xpLog!==undefined) {
-      let balance=0;
-      if (!Array.isArray(sheet.xpLog) || sheet.xpLog.some(entry=>{
-        if (!strings(entry,['date','description','note']) || !Number.isSafeInteger(entry.change) || !entry.change) return true;
-        balance+=entry.change;
-        return balance<0 || !Number.isSafeInteger(balance);
-      })) errors.push('Invalid XP history');
-    }
-    const {cabal}=sheet.page4;
-    if (!unique(cabal.members) || !unique(cabal.links) ||
-      cabal.members.some(m=>!strings(m,['id','name']) || ![m.x,m.y].every(n=>Number.isFinite(n)&&n>=0&&n<=100)) ||
-      cabal.links.some(l=>!strings(l,['id','from','to','label']) || ![l.from,l.to].every(id=>cabal.members.some(m=>m.id===id)))) {
-      errors.push('Invalid group chart');
-    }
-  }
+  if (!errors.length) errors.push(...checkRecords(sheet));
   return {valid:!errors.length,errors,warnings:[]};
 }

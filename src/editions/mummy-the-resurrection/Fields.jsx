@@ -1,28 +1,15 @@
-import { useState } from 'react';
 import { Dots, Frame } from '../mage-ascension-2e/Fields.jsx';
-import { allAbilities, amenti, attributes, backgrounds, choices, damage, extraAbilities, health, hekau, identity, tables } from './schema.js';
+import { Boxes, ExperienceNotes, Health, IdentityFields, Options, RatedRows as Rows, Table, Traits as Groups, title } from '../SheetFields.jsx';
+import { allAbilities, amenti, attributes, backgrounds, choices, extraAbilities, health, hekau, identity, tables } from './schema.js';
 import { SPELLS, findSpell } from './hekau.js';
 import './mummy.css';
 
-export { Dots, Frame };
-export const title=s=>s[0].toUpperCase()+s.slice(1);
-export const signed=n=>n<0?'−'+-n:String(n);
+export { Dots, Frame, title };
 const extra=new Set(Object.values(extraAbilities).flat());
 
 export function Identity({sheet,patch}) {
   const type=amenti[sheet.identity.amenti];
-  return <section><h2>Identity</h2><div className="three identity nine">
-    {identity.map(k=>{
-      const props={value:sheet.identity[k],onChange:e=>patch(['identity',k],e.target.value)};
-      return <label key={k}>{k==='name'?'Character name':title(k)}
-        {choices[k]?<select {...props} aria-label={title(k)}>
-          <option value="">Choose…</option>
-          {props.value && !choices[k].includes(props.value) && <option>{props.value}</option>}
-          {choices[k].map(v=><option key={v}>{v}</option>)}
-        </select>:<input {...props}/>}
-      </label>;
-    })}
-  </div>
+  return <section><h2>Identity</h2><IdentityFields keys={identity} choices={choices} sheet={sheet} patch={patch}/>
   {type && <div>
     <h3>{sheet.identity.amenti} · {type.title}</h3>
     <p>{type.path?'Favored path: '+type.path+'.':'No favored path.'} {type.soul && 'New '+type.soul+'. '}{type.without && 'Cannot take '+type.without.join(', ')+'. '}</p>
@@ -31,48 +18,20 @@ export function Identity({sheet,patch}) {
   </section>;
 }
 
-export function Traits({section,sheet,patch,phone=false,table,setTable}) {
-  const [open,setOpen]=useState({});
-  const isAttr=section==='attributes', groups=isAttr?attributes:allAbilities;
-  const text=sheet.specialities;
-  const max=name=>isAttr?Math.max(5,sheet.balance,sheet.attributes[name]):5;
-  return <section><h2>{title(section)}</h2>
-    {phone && <p>Tap a name to edit its speciality.</p>}
-    {phone && <div className="category-switch">{Object.keys(groups).map((name,i)=>
-      <button key={name} aria-pressed={table===i} onClick={e=>{setTable(i);e.currentTarget.closest('.second').scrollTop=0;}}>{name}</button>)}</div>}
-    <div className="three trait-groups">{Object.entries(groups).filter((_,i)=>!phone || i===table).map(([group,names])=><div key={group}>
-      {!phone && <h3>{group}</h3>}
-      {names.map(name=>{
-        const shown=open[name] ?? !!text[name];
-        return <div className="trait" key={name}>
-          <div className="row">{phone ? <button className="trait-name" aria-label={name+' speciality editor'} aria-expanded={shown}
-            onClick={()=>setOpen(o=>({...o,[name]:!shown}))}>{name} <span aria-hidden="true">{shown?'−':'+'}</span></button> : <span>{name}</span>}
-            <Dots label={name} max={max(name)} value={sheet[section][name]} set={v=>patch([section,name],v)}/></div>
-          {(!phone || shown) && <input aria-label={name+' speciality'} placeholder="Speciality" value={text[name]}
-            onChange={e=>{if(phone) setOpen(o=>({...o,[name]:true}));patch(['specialities',name],e.target.value);}}/>}
-        </div>;
-      })}
-    </div>)}</div>
+export function Traits({section,...props}) {
+  const {sheet,phone,table}=props, isAttr=section==='attributes';
+  return <Groups {...props} section={section} groups={isAttr?attributes:allAbilities}
+    max={name=>isAttr?Math.max(5,sheet.balance,sheet.attributes[name]):5}>
     {!isAttr && <p>{[...extra].filter(n=>!phone || Object.values(allAbilities)[table].includes(n)).join(', ')} print under Other Traits.</p>}
-  </section>;
+  </Groups>;
+}
+export function RatedRows({other=false,...props}) {
+  if (other) return <Rows {...props} name="otherTraits" heading="Other Traits" row="Other trait"/>;
+  return <><Options id="mummy-backgrounds" items={backgrounds}/>
+    <Rows {...props} name="backgrounds" heading="Backgrounds" row="Background" list="mummy-backgrounds"/></>;
 }
 
-export function RatedRows({sheet,patch,other=false,from=0,to=99}) {
-  const key=other?'otherTraits':'backgrounds';
-  return <section><h2>{other?'Other Traits':'Backgrounds'}</h2>
-    {!other && <datalist id="mummy-backgrounds">{backgrounds.map(name=><option key={name} value={name}/>)}</datalist>}
-    {sheet[key].map((r,i)=>{
-      if (i<from || i>=to) return null;
-      const label=(other?'Other trait ':'Background ')+(i+1);
-      return <div key={i} className="row">
-        <input list={other?undefined:'mummy-backgrounds'} aria-label={label} placeholder={label} value={r.name} onChange={e=>patch([key,i,'name'],e.target.value)}/>
-        <Dots label={label} value={r.value} set={v=>patch([key,i,'value'],v)}/>
-      </div>;
-    })}
-  </section>;
-}
-
-const SpellNames=()=><datalist id="mummy-spells">{SPELLS.map(s=><option key={s.name} value={s.name}>{s.path+' '+s.level}</option>)}</datalist>;
+const SpellNames=()=><Options id="mummy-spells" items={SPELLS} note={s=>s.path+' '+s.level}/>;
 export const facts=s=>s.path+' '+s.level+' · '+s.kind+' · '+s.trait+', difficulty '+s.difficulty+' · Sekhem '+s.sekhem+' · p. '+s.page;
 
 export function Hekau({sheet,patch}) {
@@ -90,13 +49,6 @@ export function Hekau({sheet,patch}) {
   </section></div>;
 }
 
-function Boxes({name,rating,values,update}) {
-  return <><small className="will-label">{name} remaining · {values.filter(v=>v===1).length}/{rating}</small>
-    <div className="dots" role="group" aria-label={name+' spending'}>{values.map((v,i)=>
-      <button key={i} type="button" className={'will w'+v} disabled={!v} aria-pressed={v===2}
-        aria-label={name+' box '+(i+1)+' '+['unavailable','available','spent'][v]} onClick={()=>update(i,v===1?2:1)}>
-        <span>{v===2?'×':''}</span></button>)}</div></>;
-}
 export function Advantages({sheet,patch}) {
   return <div className="three">
     <section><h2>Advantages</h2>
@@ -109,38 +61,21 @@ export function Advantages({sheet,patch}) {
       <p>Tap a box to spend or restore one point.</p>
       {sheet.sekhem>sheet.balance && <p>Permanent Sekhem may not exceed Balance, which is {sheet.balance}.</p>}
     </section>
-    <section><h2>Health</h2>{health.map(([label,penalty],i)=><div className="row health-row" key={label}>
-      <span>{label}{penalty?' · '+signed(penalty):''}</span>
-      <button aria-label={label+' '+damage[sheet.health[i]]} onClick={()=>patch(['health',i],(sheet.health[i]+1)%4)}>{['□','⧄','☒','✱'][sheet.health[i]]}</button>
-    </div>)}
-      <p>Slash · bashing. Cross · lethal. Star · aggravated.</p>
-    </section>
-    <section><h2>Experience</h2>
-      <label>Experience notes<textarea rows={3} value={sheet.experience} onChange={e=>patch(['experience'],e.target.value)}/></label>
-    </section>
+    <Health levels={health} sheet={sheet} patch={patch}/>
+    <ExperienceNotes sheet={sheet} patch={patch}/>
   </div>;
 }
 
-function Table({name,label=title(name),list,sheet,patch,note}) {
-  const cols=tables[name][1];
-  return <section><h2>{label}</h2><div style={{overflowX:'auto'}}><table className="entry-table">
-    <thead><tr>{cols.map(c=><th key={c}>{c}</th>)}</tr></thead>
-    <tbody>{sheet[name].map((r,i)=><tr key={i}>{cols.map((c,j)=><td key={c} data-label={c}>
-      <input list={j===0?list:undefined} style={{minWidth:j===0?125:68}} aria-label={title(name)+' '+(i+1)+' '+c} value={r[c]} onChange={e=>patch([name,i,c],e.target.value)}/>
-      {j===0 && note?.(r)}
-    </td>)}</tr>)}</tbody>
-  </table></div></section>;
-}
 export function Details({sheet,patch,part}) {
   const props={sheet,patch}, show=name=>!part || part===name;
   return <>
-    {show('merits') && <div className="two"><Table name="merits" {...props}/><Table name="flaws" {...props}/></div>}
+    {show('merits') && <div className="two"><Table name="merits" columns={tables.merits[1]} {...props}/><Table name="flaws" columns={tables.flaws[1]} {...props}/></div>}
     {show('traits') && <div className="two"><RatedRows {...props} other from={6}/></div>}
-    {show('spells') && <><SpellNames/><Table name="spells" label="Spells and rituals" list="mummy-spells" {...props} note={r=>{
+    {show('spells') && <><SpellNames/><Table name="spells" columns={tables.spells[1]} label="Spells and rituals" list="mummy-spells" {...props} note={r=>{
       const spell=findSpell(r.Name);
       return spell && <small>{facts(spell)}</small>;
     }}/></>}
-    {show('weapons') && <><Table name="weapons" {...props}/>
+    {show('weapons') && <><Table name="weapons" columns={tables.weapons[1]} {...props}/>
       <section><h2>Armour</h2><div className="two">{['class','rating','penalty','description'].map(key=>
         <label key={key}>{title(key)}<input value={sheet.armor[key]} onChange={e=>patch(['armor',key],e.target.value)}/></label>)}</div></section></>}
   </>;

@@ -101,7 +101,7 @@ export default function LootWindow({ uid, onOpen }) {
         {offer.items.map(i => <li key={i.id} style={{ padding: '6px 0' }}>
           {rewardLabel(i)} → <strong style={{ color: colourOf(offer.players, i.holder) }}>{who(i.holder) ? label(who(i.holder)) : 'Player'}</strong></li>)}
       </ul>
-      <p>Items go to Equipment (Owned) and talismans to Talismans. A mummy keeps both in Equipment (Owned). Anything still syncing waits under Review rewards.</p>
+      <p>Items go to Equipment (Owned) and talismans to Talismans. Mummies and werewolves keep both in Equipment (Owned). Anything still syncing waits under Review rewards.</p>
     </> : <p>Your DM withdrew these rewards. Nothing was handed out.</p>}
     <div style={controls}><button style={action} disabled={busy} onClick={done}>Done</button></div>
   </Popup>;

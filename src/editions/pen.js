@@ -67,5 +67,20 @@ export function pen(canvas,{width,height,extra=[],pdf=null}) {
       c.beginPath();c.arc(x+i*step,y,3.35,0,Math.PI*2);c.fill();
     }
   }
-  return {c,field,stroke,mark,dots};
+  // Hides part of the page picture. In a PDF the text goes straight onto the page and the
+  // canvas is laid over it, so the white must be on the page too.
+  function cover(x,y,w,h) {
+    if (pdf) {pdf.setFillColor(255);pdf.rect(x,y,w,h,'F');return;}
+    c.save();c.fillStyle='white';c.fillRect(x,y,w,h);c.restore();
+  }
+  // Takes back what the canvas has drawn, such as a line that would run through a box.
+  function erase(x,y,w,h) {c.save();c.clearRect(x,y,w,h);c.restore();}
+  // Words and lines of a page that has no picture of its own.
+  function print(text,x,y,size) {
+    c.save();c.fillStyle='black';c.font='italic bold '+size+'px Georgia, serif';c.fillText(text,x,y);c.restore();
+  }
+  function rule(x,y,end) {
+    c.save();c.lineWidth=.6;c.strokeStyle='black';stroke(x,y,end,y);c.restore();
+  }
+  return {c,field,stroke,mark,dots,cover,erase,print,rule};
 }

@@ -40,14 +40,14 @@ export default function EditionSelectionScreen({ onSelect, onBack, onCancel, for
             has been created or changed.
           </div>
         ) : (
-          <div style={{ display: 'grid', gap: 9 }}>
+          <div style={{ display: 'grid', gap: 7 }}>
             {editions.map((edition) => (
               <button
                 key={edition.id}
                 type="button"
                 onClick={() => onSelect?.(edition.id)}
                 style={{
-                  width: '100%', padding: '11px 14px',
+                  width: '100%', padding: '9px 14px',
                   border: `1px solid ${G.gold}`, borderRadius: 4,
                   background: G.card, color: G.text, cursor: 'pointer',
                   textAlign: 'left', fontFamily: 'inherit',
@@ -74,7 +74,7 @@ export default function EditionSelectionScreen({ onSelect, onBack, onCancel, for
                 {edition.description && (
                   <p style={{
                     margin: '5px 0 0', color: G.textDim,
-                    fontSize: 14, lineHeight: 1.35,
+                    fontSize: 14, lineHeight: 1.3,
                   }}>
                     {edition.description}
                   </p>

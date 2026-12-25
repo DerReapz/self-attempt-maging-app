@@ -1,10 +1,1 @@
-@media(min-width:721px) {
-  .second .identity.nine { grid-template:repeat(3,auto)/repeat(3,1fr); }
-  .second .identity.nine label:last-child { grid-area:auto; }
-}
-.second .step { display:flex; align-items:center; gap:8px; }
-.second .step output { min-width:22px; text-align:center; }
-.second main .row .step button { min-width:44px; min-height:44px; }
 .second .sekhem h3, .second .sekhem .dots { color:var(--blue); }
-.second main .three .health-row button { min-width:44px; }
-.second main .two .merit-row input[type=number] { width:70px; flex:none; }
