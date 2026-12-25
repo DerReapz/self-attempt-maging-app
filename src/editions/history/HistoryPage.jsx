@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { newId } from '../../utils/storage.js';
+import { canvasReadable } from '../../lib/canvasReadable.js';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { chronological, today } from './model.js';
 import Cabal from '../../cabal/Cabal.jsx';
@@ -68,6 +69,10 @@ function Sketch({ value, save }) {
     setError('');
     if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 12 * 1024 * 1024) {
       setError('Choose a JPEG, PNG or WebP image up to 12 MB.');
+      return;
+    }
+    if (!canvasReadable()) {
+      setError('This browser hides pictures from web pages to prevent tracking, so the sketch would be ruined. Allow canvas access for this page, or add the sketch in the Android app.');
       return;
     }
     setBusy(true);
