@@ -5,6 +5,7 @@ import { useAppUpdates, UpdateNotice } from './components/AppUpdates.jsx';
 import { nativeUpdates } from './lib/appUpdates.js';
 import { webUpdates } from './lib/webUpdates.js';
 import { currentScope, subscribeScope } from './utils/accountScope.js';
+import ShownRoll from './dice/ShownRoll.jsx';
 import InventoryOffers from './editions/InventoryOffers.jsx';
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useTheme } from './context/ThemeContext.jsx';
@@ -131,6 +132,7 @@ function AccountApp(props) {
       <RecordingBar />
       <div style={{ flex: 1, minHeight: 0, position: 'relative' }}><AppContent {...props}/></div>
       <InventoryOffers />
+      <ShownRoll uid={isConfigured() ? currentScope().uid : null} />
     </div>
   );
 }
