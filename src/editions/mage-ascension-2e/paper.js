@@ -22,7 +22,7 @@ const starts=[
 ];
 
 export function paint(canvas,s,page,extra=[],pdf=null) {
-  const {c,field,stroke,mark,dots}=pen(canvas,{width:612,height:pdf?792:pageHeight(page),extra,pdf});
+  const {c,field,stroke,mark,dots,erase}=pen(canvas,{width:612,height:pdf?792:pageHeight(page),extra,pdf});
   if (page===0) {
     identity.slice(0,9).forEach((k,i)=>field(label(k),s.identity[k],
       [90,94,111,270,293,281,458,448,436][i],[100,115,130][i%3],[220,395,561][Math.floor(i/3)],1,11));
@@ -112,7 +112,7 @@ export function paint(canvas,s,page,extra=[],pdf=null) {
       extra.push(['Cabal · '+a.name+' / '+b.name,link.label]);
     }
     for (const m of members) {
-      c.save();c.fillStyle='white';c.fillRect(m.x-33,m.y-7,66,14);c.restore();
+      erase(m.x-33,m.y-7,66,14);
       c.strokeRect(m.x-33,m.y-7,66,14);
       field('Cabal member',m.name,m.x-32,m.y+3,m.x+32,1,9);
     }

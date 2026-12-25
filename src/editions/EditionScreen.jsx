@@ -4,6 +4,7 @@ import { UNCONFIRMED_EDITION_ID, resolveEditionId } from '../utils/editionMetada
 import { getEdition, getEditionSchemaStatus } from './registry.js';
 import DiceRoller from '../dice/DiceRoller.jsx';
 import { ID as MUMMY_ID } from './mummy-the-resurrection/schema.js';
+import { ID as WEREWOLF_ID } from './werewolf-the-apocalypse-2e/schema.js';
 import CharacterEditionSettings from './CharacterEditionSettings.jsx';
 
 function UnsupportedEdition({ editionId, status, onBack, onCancel }) {
@@ -99,7 +100,7 @@ export default function EditionScreen({ area, editionId, charId, onConverted, ..
       }}>LOADING EDITION…</div>
     }>
       <Screen {...props} charId={charId} editionId={resolvedEditionId} onEditionSettings={area === 'renderer' ? () => setSettingsOpen(true) : undefined} />
-      {area === 'renderer' && <DiceRoller charId={charId} paradox={resolvedEditionId !== MUMMY_ID} />}
+      {area === 'renderer' && <DiceRoller charId={charId} paradox={![MUMMY_ID, WEREWOLF_ID].includes(resolvedEditionId)} />}
     </Suspense>
   );
 }

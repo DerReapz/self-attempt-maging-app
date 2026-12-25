@@ -39,6 +39,6 @@ test('legacy numbers remain part of names and explicit stacks have bounded quant
 });
 
 test('a talisman is named after the place its sheet keeps it', () => {
-  const roster = { a: { editionId: 'mummy-the-resurrection' }, b: { editionId: 'mage-ascension-2e' } };
-  assert.deepEqual(['a', 'b', 'gone'].map(id => talismanBag(id, roster)), ['Equipment (Owned)', 'Talismans', 'Talismans']);
+  const roster = { a: { editionId: 'mummy-the-resurrection' }, b: { editionId: 'mage-ascension-2e' }, c: { editionId: 'werewolf-the-apocalypse-2e' } };
+  assert.deepEqual(['a', 'b', 'c', 'gone'].map(id => talismanBag(id, roster)), ['Equipment (Owned)', 'Talismans', 'Equipment (Owned)', 'Talismans']);
 });

@@ -3,8 +3,10 @@ import { attributes, allAbilities, amenti, backgrounds, hekau, validate } from '
 import { SPELLS, VARIETIES, findSpell } from './hekau.js';
 import { learnt } from './creation.js';
 import { updateTrack } from './tracks.js';
+import { historyOf } from '../experienceLog.js';
 
-export { balance };
+const {append,award}=historyOf(validate);
+export { award, balance };
 const known=sheet=>sheet.spells.map(row=>row.Name).filter(name=>name.trim());
 
 // What can be bought now. Prices p. 146, one dot at a time from the current rating.
@@ -61,16 +63,6 @@ export function quote(sheet,name,{learned,judged,variety=''}={}) {
   return {...t,errors};
 }
 
-function append(sheet,change,description,note='') {
-  const next={...sheet,xpLog:[...(sheet.xpLog??[]),{date:new Date().toISOString(),change,description,note:note.trim()}]};
-  const check=validate(next);
-  if (!check.valid) throw new Error(check.errors[0]);
-  return next;
-}
-export function award(sheet,amount,note) {
-  if (!Number.isSafeInteger(amount) || amount<=0) throw new Error('Enter a positive whole XP award.');
-  return append(sheet,amount,'XP award',note);
-}
 const put=(list,i,value)=>list.map((old,j)=>j===i?value:old);
 
 export function advance(sheet,name,options={}) {

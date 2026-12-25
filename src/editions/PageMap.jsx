@@ -8,7 +8,7 @@ export default function PageMap({sheet,page,open,regions,paint,width,height,imag
   const place=(x,y,w,h)=>({left:x/width*100+'%',top:y/height*100+'%',width:w/width*100+'%',height:h/height*100+'%'});
   return <div className="sheet-map">
     <p>Tap a section to zoom in and edit.</p>
-    <div className="original-page" style={{aspectRatio:width+'/'+height,backgroundImage:'url('+image+')'}}>
+    <div className="original-page" style={{aspectRatio:width+'/'+height,backgroundImage:image && 'url('+image+')'}}>
       <canvas ref={layer} width={width*2} height={height*2} aria-hidden="true"/>
       {page===3 && sheet.page4?.sketch && <img src={sheet.page4.sketch} alt="" style={sketch && place(...sketch)} />}
       {regions.map(([key,label,x,y,w,h])=>

@@ -6,32 +6,18 @@ import { ID, allAbilities, amenti, attributes, backgrounds, flaws, hekau, merits
 import { costs, draft, evaluate, points, pools, worth } from './creation.js';
 import { SPELLS, VARIETIES, findSpell } from './hekau.js';
 import { Dots, Frame, Identity, facts, title } from './Fields.jsx';
+import { Allocation, Step } from '../SheetFields.jsx';
 import { withField } from '../SheetShell.jsx';
 
 const steps=['Identity','Attributes','Abilities','Backgrounds','Rebirth','Hekau','Merits','Freebies','Review'];
 const sum=list=>list.reduce((a,b)=>a+b,0);
-
-// One trait with buttons that add to a single layer of the draft.
-function Step({name,value,added,set,note,full}) {
-  return <div className="row"><span>{name}{note && <small> · {note}</small>}</span>
-    <span className="step"><button aria-label={'Lower '+name} disabled={!added} onClick={()=>set(added-1)}>−</button>
-      <output>{value}</output>
-      <button aria-label={'Raise '+name} disabled={full} onClick={()=>set(added+1)}>+</button></span></div>;
-}
 
 function Mortal({d,patch,section}) {
   const isAttr=section==='attributes', groups=isAttr?attributes:allAbilities, base=isAttr?1:0;
   return <section><h2>{title(section)} · Second Life</h2>
     <p>The person before the union. {isAttr?'Add '+pools.attributes.join(' / ')+' dots in any priority order. Every Attribute begins at one.':
       'Allocate '+pools.abilities.join(' / ')+' dots in any priority order, up to three per Ability.'}</p>
-    <div className="three trait-groups">{Object.entries(groups).map(([group,names])=><div key={group}>
-      <h3>{group} · {sum(names.map(n=>d.mortal[section][n]||0))}</h3>
-      {names.map(name=><div className="trait" key={name}>
-        <div className="row"><span>{name}</span><Dots label={name} min={base} max={isAttr?5:3} value={base+(d.mortal[section][name]||0)}
-          set={v=>patch(['mortal',section,name],v-base)}/></div>
-        <input aria-label={name+' speciality'} placeholder="Speciality" value={d.specialities[name]} onChange={e=>patch(['specialities',name],e.target.value)}/>
-      </div>)}
-    </div>)}</div>
+    <Allocation groups={groups} given={d.mortal[section]} base={base} max={isAttr?5:3} specialities={d.specialities} patch={patch} layer={['mortal',section]}/>
   </section>;
 }
 

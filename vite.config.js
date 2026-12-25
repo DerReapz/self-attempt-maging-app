@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { webApp } from './scripts/web-app.mjs';
 
@@ -15,9 +16,13 @@ const sheetPages = {
   },
   async load(id) {
     const second = id.endsWith('/mage-ascension-2e/artwork.js');
-    if (!second && !id.endsWith('/mummy-the-resurrection/artwork.js')) return;
-    const pages = await Promise.all(['page0','page1','page2','page3',...(second ? ['page2-screen'] : [])].map(async name => {
+    const werewolf = id.endsWith('/werewolf-the-apocalypse-2e/artwork.js');
+    if (!second && !werewolf && !id.endsWith('/mummy-the-resurrection/artwork.js')) return;
+    const names = werewolf ? ['page0','page1'] : ['page0','page1','page2','page3',...(second ? ['page2-screen'] : [])];
+    const pages = await Promise.all(names.map(async name => {
       const file = id.replace(/artwork.js$/, name+'.png');
+      // This sheet draws its own page where there is no picture.
+      if (werewolf && !existsSync(file)) return '';
       this.addWatchFile(file);
       return 'data:image/png;base64,' + await readFile(file, 'base64');
     }));
