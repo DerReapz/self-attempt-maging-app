@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { Popup, action, controls } from '../editions/Popup.jsx';
-import { MAX_DICE, EASIEST, HARDEST, STANDARD, isSuccess, rollDice, tally } from './dice.js';
+import { MAX_DICE, EASIEST, HARDEST, STANDARD, isSuccess, rerollTens, rollDice, tally, tensToReroll } from './dice.js';
 import './dice.css';
 
 function DieShape() {
@@ -22,12 +22,22 @@ function Stepper({ label, value, set, min = 0, max = MAX_DICE, less = 'Fewer ', 
   </div>;
 }
 
-function Rolled({ label, dice, difficulty, paradox }) {
-  if (!dice.length) return null;
+function Dice({ values, difficulty }) {
+  return <ul>{values.map((value, i) =>
+    <li key={i} className={[value === 10 && 'ten', value === 1 && 'one', isSuccess(value, difficulty) && 'success'].filter(Boolean).join(' ')}><DieShape /><b>{value}</b></li>)}</ul>;
+}
+
+function Rolled({ label, rolls, difficulty, reroll, paradox }) {
+  if (!rolls[0].length) return null;
+  const tens = tensToReroll(rolls);
   return <section className={paradox ? 'dice-rolled paradox-dice' : 'dice-rolled'} aria-label={label + ' rolled'}>
-    <h3>{label} <small>{tally(dice, difficulty)}</small></h3>
-    <ul>{dice.map((value, i) =>
-      <li key={i} className={[value === 10 && 'ten', value === 1 && 'one', isSuccess(value, difficulty) && 'success'].filter(Boolean).join(' ')}><DieShape /><b>{value}</b></li>)}</ul>
+    <h3>{label} <small>{tally(rolls.flat(), difficulty)}</small></h3>
+    {rolls.map((values, i) => <div key={i}>
+      {i > 0 && <p>Re-rolled</p>}
+      <Dice values={values} difficulty={difficulty} />
+    </div>)}
+    {tens > 0 && <button type="button" className="dice-reroll" style={action} onClick={reroll}>
+      {tens === 1 ? 'Re-roll the 10' : `Re-roll ${tens} 10s`}</button>}
   </section>;
 }
 
@@ -41,8 +51,9 @@ export default function DiceRoller({ paradox = true }) {
   const [difficulty, setDifficulty] = useState(STANDARD);
   const [rolled, setRolled] = useState(null);
   const roll = () => setRolled((last) => ({
-    id: (last?.id ?? 0) + 1, dice: rollDice(dice), paradox: rollDice(paradoxDice),
+    id: (last?.id ?? 0) + 1, dice: [rollDice(dice)], paradox: [rollDice(paradoxDice)],
   }));
+  const reroll = (group) => setRolled({ ...rolled, [group]: rerollTens(rolled[group]) });
   return <>
     <button type="button" className="dice-open" aria-label="Roll dice" onClick={() => setOpen(true)}
       style={{ background: G.card, color: G.gold, borderColor: G.gold }}><DieShape /></button>
@@ -56,8 +67,8 @@ export default function DiceRoller({ paradox = true }) {
         <button type="button" style={action} onClick={() => setOpen(false)}>Close</button>
       </div>
       <div role="status">{rolled && <div key={rolled.id} className="dice-result">
-        <Rolled label="D10" dice={rolled.dice} difficulty={difficulty} />
-        <Rolled label="Paradox dice" dice={rolled.paradox} difficulty={difficulty} paradox />
+        <Rolled label="D10" rolls={rolled.dice} difficulty={difficulty} reroll={() => reroll('dice')} />
+        <Rolled label="Paradox dice" rolls={rolled.paradox} difficulty={difficulty} reroll={() => reroll('paradox')} paradox />
       </div>}</div>
     </Popup>}
   </>;

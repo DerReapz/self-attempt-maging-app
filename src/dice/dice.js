@@ -19,6 +19,11 @@ export function rollDice(count, die = d10) {
 // The easiest difficulty is 2, so a 1 is never a success.
 export const isSuccess = (value, difficulty) => value >= difficulty;
 
+// `rolls` is a throw followed by the re-rolls of its 10s, in order. Each 10 stays a
+// success and earns one more die, and a 10 on that die earns another.
+export const tensToReroll = (rolls) => rolls.at(-1).filter((value) => value === 10).length;
+export const rerollTens = (rolls, die) => tensToReroll(rolls) ? [...rolls, rollDice(tensToReroll(rolls), die)] : rolls;
+
 const times = (n, word, many = word + 's') => `${n} ${n === 1 ? word : many}`;
 // Counts what is on the table. 1s are not taken off the successes.
 export function tally(dice, difficulty) {
