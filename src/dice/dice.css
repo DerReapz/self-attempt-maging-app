@@ -16,9 +16,9 @@
 }
 .dice-stepper button:disabled, .dice-roll:disabled { opacity:.4; cursor:default; }
 
-.dice-rolled h3 { display:flex; justify-content:space-between; align-items:baseline; margin:16px 0 8px; font-size:16px; font-weight:500; color:#f8dfac; }
+.dice-rolled h3 { display:flex; flex-wrap:wrap; justify-content:space-between; column-gap:10px; align-items:baseline; margin:16px 0 8px; font-size:16px; font-weight:500; color:#f8dfac; }
 .dice-rolled small { font-size:14px; color:#c9c0ae; }
-.dice-rolled ul { display:flex; flex-wrap:wrap; gap:8px 7px; list-style:none; padding:0; margin:0; }
+.dice-rolled ul { display:flex; flex-wrap:wrap; gap:12px 9px; list-style:none; padding:0; margin:0; }
 .dice-rolled li { position:relative; display:grid; place-items:center; width:42px; height:46px; color:#8d8371; }
 .dice-rolled li svg { position:absolute; inset:0; width:100%; height:100%; }
 .dice-rolled li .facet { display:none; }
@@ -26,6 +26,12 @@
 .paradox-dice h3 { color:#c4a0e8; }
 .paradox-dice li { color:#9a78c0; }
 .dice-rolled li:is(.ten, .one) b { font-weight:700; }
+/* Successes glow. Everything else stays unlit. */
+.dice-rolled .success { color:#7dffc4; --glow:#3dffa8; }
+.dice-rolled .success path { fill:#12382a; }
+.dice-rolled .success b { color:#eafff5; font-weight:700; }
+.dice-rolled .success svg { overflow:visible; filter:drop-shadow(0 0 3px var(--glow)) drop-shadow(0 0 8px var(--glow)); }
+.dice-rolled .ten { --glow:#ffc93d; }
 .dice-rolled .ten { color:#f0cf6a; }
 .dice-rolled .ten path { fill:#e0b93f; }
 .dice-rolled .ten b { color:#191819; }
