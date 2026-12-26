@@ -4,6 +4,14 @@ import { insertCharacter } from '../utils/rosterEdits.js';
 import { prepareEditionSheet } from './registry.js';
 import { Frame } from './mage-ascension-2e/Fields.jsx';
 
+// Saves a finished sheet as a new character and returns its id.
+export function createCharacter(id,sheet) {
+  const prepared=prepareEditionSheet(id,sheet);
+  const ch=createCharacterRecord(prepared.sheet,{editionId:id,schemaVersion:prepared.schemaVersion});
+  insertCharacter(ch);
+  return ch.id;
+}
+
 // The frame of a guided creator: the steps along the top, what is still open below, and the
 // review that saves the character. The last step is the review. `children` draws the others
 // from their number, and `summary` is what the review says about the finished character.
@@ -13,12 +21,8 @@ export default function CreatorFrame({id,label,unnamed,steps,result,summary,onDo
   const bar=useRef(null);
   function create() {
     if (!result.valid) return;
-    try {
-      const prepared=prepareEditionSheet(id,sheet);
-      const ch=createCharacterRecord(prepared.sheet,{editionId:id,schemaVersion:prepared.schemaVersion});
-      insertCharacter(ch);
-      onDone(ch.id);
-    } catch(e) {show(e.message);}
+    try {onDone(createCharacter(id,sheet));}
+    catch(e) {show(e.message);}
   }
   useEffect(()=>{
     bar.current?.querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});

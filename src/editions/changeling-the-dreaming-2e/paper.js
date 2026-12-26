@@ -12,14 +12,42 @@ export const paper=[artwork[0],artwork[1],artwork[0],artwork[0]];
 export const width=612, height=792;
 export const sketch=[320,566,234,168];
 const label=k=>identityNames[k]??k.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase());
-const left=57, right=554;
+export const left=57, right=554;
 // Each column of the first sheet: where its text begins and ends, and its first circles.
-const columns=[{x:57,end:218,dots:182.3},{x:225,end:386,dots:349.5},{x:392,end:553,dots:516.8}];
+export const columns=[{x:57,end:218,dots:182.3},{x:225,end:386,dots:349.5},{x:392,end:553,dots:516.8}];
 // Where the space for a speciality begins, after each printed name.
-const starts={
+export const starts={
   attributes:[95,98,93,266,283,276,438,443,412],
   abilities:[97,96,81,85,95,110,94,101,100,102,250,248,263,260,270,251,277,259,255,259,435,427,433,447,409,436,411,432,423,425],
 };
+// Places that the printed page and the sheet on screen share. Every y is a line of writing.
+export const identityLines=[['name',93],['player',95],['chronicle',113],['court',264],['legacies',271],['house',267],['seeming',440],['kith',421],['motley',433]]
+  .map(([key,start],i)=>({key,start,column:columns[Math.floor(i/3)],y:[121,135,149][i%3]+(i>2?2:0)}));
+// The first circle of the i-th Attribute or Ability, and the distance to the next.
+export function traitPlace(section,i) {
+  const isAttr=section==='attributes', rows=isAttr?3:10, n=Math.floor(i/rows);
+  return {column:columns[n], start:starts[section][i]+1, y:(isAttr?206.5+13.1*(i%rows):292.8+13.02*(i%rows))+(n===2?.8:.2*n),
+    x:(isAttr?[182,349.8,514]:[182.4,349.2,517.2])[n], step:isAttr && n===2?8.55:7.8};
+}
+export const advantagePlace=(n,i)=>({column:columns[n], x:columns[n].dots, y:(n===2?470.8:470)+14*i, step:7.75});
+export const temperPlaces=[['glamour',581.4,598],['willpower',645.4,662],['banality',707,723.6]];
+export const damagePlace=(j,i)=>{
+  const row=i-health.length, x=[485.7,530.7][j];
+  // Extra Bruised levels stand to the left of the printed one.
+  return row<0?{x,y:586+14*i}:{x:x-10.6*(row+1),y:586};
+};
+// The history sheet: the value, its printed name, where the first line starts, the other
+// lines, the height of the first one, the end and the number of lines.
+const h=296;
+export const answers=[
+  ['mortalName','Mortal Name',127,61,136,h,1],['faerieName','Faerie Name',124,61,152,h,1],['trueAge','Mortal Age',118,61,168,h,1],
+  ['profession','Mortal Profession (if any)',186,61,184,h,2],['companions','Chimera/Companions/Treasures',469,314,136,551,5],
+  ['mortalLook','Description · Mortal',96,61,241,h,7],['changelingLook','Description · Changeling',371,314,241,551,7],
+  ['quirks','Quirks',100,61,375,554,2],['goals','Motivations & Goals',162,61,416,554,2],
+  ['mortalLife','Identity · Mortal',97,61,475,h,7],['changelingLife','Identity · Changeling',371,314,475,551,7],
+  ['oathcircle','Oathcircle',61,61,673,302,4],['notes','Other Notes',314,314,673,554,4],
+];
+export const equipmentPlace=[61,605,554,3];
 export const noteBoxes=[['contacts','Contacts'],['dreamers','Dreamers'],['mentor','Mentor'],['remembrance','Remembrance'],
   ['resources','Resources'],['retinue','Retinue'],['title','Title']];
 const bio=[['Mortal age','trueAge'],['Apparent age','apparentAge'],['Date of birth','dob'],...['hair','eyes','race','nationality','height','weight','sex'].map(k=>[label(k),k])];
@@ -40,7 +68,7 @@ export function paint(canvas,sheet,page,extra=[],pdf=null) {
   };
   // A long answer whose first line starts after a printed name.
   function answer(name,value,start,x,y,end,count) {
-    if (own) {print(name,x,y,10);for (let i=0;i<count;i++) rule(i?x:start,y+2+16*i,end);}
+    if (own) {if (start>x) print(name,x,y,10);for (let i=0;i<count;i++) rule(i?x:start,y+2+16*i,end);}
     const text=value.trim().split(/\r?\n/).map(line=>line.trim().replace(/\s+/g,' ')).join('\n');
     if (!text) return;
     c.font='10px Arial, sans-serif';
@@ -53,20 +81,16 @@ export function paint(canvas,sheet,page,extra=[],pdf=null) {
   if (page<2 && own) print('Changeling: The Dreaming',left,60,18);
 
   if (page===0) {
-    const id=s.identity, legacy=[id.seelieLegacy,id.unseelieLegacy].filter(v=>v.trim()).join(' / ');
-    [['Name',id.name,93],['Player',id.player,95],['Chronicle',id.chronicle,113],['Court',id.court,264],['Legacies',legacy,271],
-      ['House',id.house,267],['Seeming',id.seeming,440],['Kith',id.kith,421],['Motley',id.motley,433]].forEach(([name,value,start],i)=>{
-      const col=columns[Math.floor(i/3)], y=[121,135,149][i%3]+(i>2?2:0);
-      if (own) {print(name,col.x,y,10);rule(start,y+2,col.end);}
-      field(name,value,start,y,col.end);
-    });
+    const id={...s.identity,legacies:[s.identity.seelieLegacy,s.identity.unseelieLegacy].filter(v=>v.trim()).join(' / ')};
+    for (const {key,start,column,y} of identityLines) {
+      if (own) {print(label(key),column.x,y,10);rule(start,y+2,column.end);}
+      field(label(key),id[key],start,y,column.end);
+    }
     if (own) for (const [text,y] of [['Attributes',188],['Abilities',274]]) head(text,left,y,right);
-    for (const [section,groups,top,lead] of [['attributes',attributes,206.5,13.1],['abilities',abilities,292.8,13.02]]) {
-      const names=Object.values(groups).flat(), rows=names.length/3;
-      names.forEach((name,i)=>{
-        const n=Math.floor(i/rows), col=columns[n], y=top+lead*(i%rows)+(n===2?.8:.2*n);
-        const x=section==='attributes'?[182,349.8,514][n]:[182.4,349.2,517.2][n], step=section==='attributes' && n===2?8.55:7.8;
-        const value=s[section][name], start=starts[section][i]+1;
+    for (const [section,groups] of [['attributes',attributes],['abilities',abilities]]) {
+      Object.values(groups).flat().forEach((name,i)=>{
+        const {column:col,start,x,y,step}=traitPlace(section,i);
+        const value=s[section][name];
         if (own) {print(name,col.x,y+2.5,10);rule(start,y+4,x-5);}
         rating(x,y,value,step);
         // The sheet has five circles. A kith can lift an Attribute further.
@@ -76,10 +100,10 @@ export function paint(canvas,sheet,page,extra=[],pdf=null) {
     }
     // Five lines are printed. A sixth fits above the rule below them.
     const list=(name,rows,n)=>{
-      const col=columns[n], top=n===2?470.8:470;
+      const col=columns[n];
       if (own) head(name+'s',col.x,452,col.end);
       for (let i=0;i<Math.max(5,Math.min(ratedLines,rows.length));i++) {
-        const row=rows[i]??{name:'',value:0}, y=top+14*i, drawn=own || (i>4 && !!row.name.trim());
+        const row=rows[i]??{name:'',value:0}, {y}=advantagePlace(n,i), drawn=own || (i>4 && !!row.name.trim());
         if (drawn) rule(col.x,y+4,col.dots-5);
         field(name+' '+(i+1),row.name,col.x,y+2.5,col.dots-4);
         rating(col.dots,y,row.value,7.75,drawn);
@@ -96,7 +120,7 @@ export function paint(canvas,sheet,page,extra=[],pdf=null) {
       if (i<traitLines) field('Other trait '+(i+1),v,left,583+13*i,217);
       else if (v.trim()) extra.push(['Other trait '+(i+1),v]);
     });
-    [['glamour',581.4,598],['willpower',645.4,662],['banality',707,723.6]].forEach(([key,y,below])=>{
+    temperPlaces.forEach(([key,y,below])=>{
       if (own) {
         head(label(key),225,y-17,386);
         for (let i=0;i<10;i++) {circle(233+15.91*i,y,5);square(239+14.58*i,below);}
@@ -105,16 +129,14 @@ export function paint(canvas,sheet,page,extra=[],pdf=null) {
       for (let i=0;i<10;i++) if (key==='banality'?i<s.temporaryBanality:s[key+'Boxes'][i]===2) mark(239+14.58*i,below,2);
     });
     damageTracks.forEach(([key,name],j)=>{
-      const x=[485.7,530.7][j];
-      if (own) print(name,x-15,574,8);
+      if (own) print(name,[470.7,515.7][j],574,8);
       const wound=(at,y,v)=>{
         mark(at,y,v);
         if (v===2) {stroke(at-4.6,y,at+4.6,y);stroke(at,y-4.6,at,y+4.6);}
       };
       s[key].forEach((v,i)=>{
-        const row=i-health.length, y=586+(row<0?14*i:0), at=row<0?x:x-10.6*(row+1);
+        const row=i-health.length, {x:at,y}=damagePlace(j,i);
         if (row>=s.extraBruised) return;
-        // Extra Bruised levels stand to the left of the printed one.
         if (own || row>=0) square(at,y);
         wound(at,y,v);
       });
@@ -129,25 +151,12 @@ export function paint(canvas,sheet,page,extra=[],pdf=null) {
     const p=s.page2;
     if (own) for (const [text,y] of [['Character History Sheet',113],['Description',222],['Personality',357],['Identity',455],['Equipment',592]]) head(text,left,y,right);
     if (own) {head('Oathcircle',left,656,302);head('Other Notes',314,656,right);}
-    const x=61, half=296;
-    for (const [name,value,start,y] of [['Mortal Name',p.mortalName,127,138],['Faerie Name',p.faerieName,124,154],['Mortal Age',s.trueAge,118,170]]) {
-      answer(name,value,start,x,y-2,half,1);
-    }
-    answer('Mortal Profession (if any)',p.profession,186,x,184,half,2);
-    answer('Chimera/Companions/Treasures',p.companions,469,314,136,551,5);
-    answer('Description · Mortal',p.mortalLook,96,x,241,half,7);
-    answer('Description · Changeling',p.changelingLook,371,314,241,551,7);
-    answer('Quirks',p.quirks,100,x,375,right,2);
-    answer('Motivations & Goals',p.goals,162,x,416,right,2);
-    answer('Identity · Mortal',p.mortalLife,97,x,475,half,7);
-    answer('Identity · Changeling',p.changelingLife,371,314,475,551,7);
+    for (const [key,name,start,x,y,end,count] of answers) answer(name,key==='trueAge'?s.trueAge:p[key],start,x,y,end,count);
     // Sheet III lists every item, so a full line here is not carried over.
-    const shown=extra.length;
-    field('Equipment',[...s.gearCarried,...s.equipmentOwned].filter(v=>v.trim()).join(', '),x,605,right,3,10,16);
+    const shown=extra.length, [x,y,end,count]=equipmentPlace;
+    field('Equipment',[...s.gearCarried,...s.equipmentOwned].filter(v=>v.trim()).join(', '),x,y,end,count,10,16);
     extra.length=shown;
-    field('Oathcircle',p.oathcircle,x,673,302,4,10,16);
-    field('Other Notes',p.notes,314,673,right,4,10,16);
-    if (own) {for (let i=0;i<3;i++) rule(x,607+16*i,right);for (let i=0;i<4;i++) {rule(x,675+16*i,302);rule(314,675+16*i,right);}}
+    if (own) for (let i=0;i<count;i++) rule(x,y+2+16*i,end);
   }
   const block=(name,value,x,y,end,count)=>{
     for (let i=0;i<count;i++) rule(x,y+2+13*i,end);
