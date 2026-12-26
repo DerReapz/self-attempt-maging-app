@@ -45,7 +45,7 @@ Then register it at the end of `registry.js`, add its printer to `papers` in `sr
 
 - One entry in `editions` in `src/lib/characterEdition.js`: label, `check`, names, list line, and the reward name with its database update.
 - A page such as `WerewolfView.jsx`, built with `BookView.jsx`, added to `views` in `CharacterSheetView.jsx`. Any part of the sheet without a place of its own belongs in `rest`, so that nothing is hidden.
-- Rewards, loot and trades need a database update that repeats the whole list in `reward_editions()` with the new id. Copy `030_changeling_rewards.sql` and its test. Numbers 028 and 029 belong to the Google map and 030 to Changeling, so the next one is 031. If several updates are pending, each must contain all ids of the earlier ones.
+- Rewards, loot and trades need a database update that repeats the whole list in `reward_editions()` with the new id. Copy `030_changeling_rewards.sql` and its test. Numbers 028 and 029 belong to the Google map and 030 to Changeling and 031 to rulebooks, so the next one is 032. If several updates are pending, each must contain all ids of the earlier ones.
 
 From this repository, `node scripts/check-editions.mjs <DM checkout>` checks that the DM app has a page for every edition except M20.
 
