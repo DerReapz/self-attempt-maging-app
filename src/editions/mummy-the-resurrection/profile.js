@@ -1,7 +1,7 @@
 import { ID, blank, validate, attributes, allAbilities, amenti, extraAbilities, hekau } from './schema.js';
 import { costs, points, pools } from './creation.js';
 import { mapForm, validatePdfAssignments } from './pdf.js';
-import { resolveSchemaVersion } from '../../utils/schemaVersion.js';
+import { ownBackups } from '../sheetSchema.js';
 
 const extras=Object.values(extraAbilities).flat();
 // The sheet has no line for nine of the Abilities, so a printed copy carries them as Other
@@ -20,10 +20,6 @@ function normalizeSheet(raw) {
   });
   return sheet;
 }
-function backup(record) {
-  if (record?.editionId!==ID || !record.sheet) return {ok:false,code:'invalid-mummy'};
-  return {ok:true,character:{...record,schemaVersion:resolveSchemaVersion(record.schemaVersion)}};
-}
 export const mummy={
   id:ID, name:'Mummy: The Resurrection', publishedEdition:'Core rulebook', status:'standard',
   description:'Rules for the Amenti · Four-page interactive sheet, Hekau spells and rituals, and guided creation.',
@@ -31,6 +27,9 @@ export const mummy={
   rules:{attributes,abilities:allAbilities,hekau,amenti,pools,points,costs},
   creation:{id:'mummy-creator',load:()=>import('./Creator.jsx')},
   renderer:{id:'mummy-sheet',load:()=>import('./Sheet.jsx')},
-  importMapping:{'app-json-backup-record':backup,'mage-data-pdf-payload':backup},
+  importMapping:ownBackups(ID),
+  card:{unnamed:'Unnamed mummy',line:s=>'Mummy · '+(s?.identity?.amenti || '—'),rating:['Balance',s=>s?.balance ?? '—']},
+  talismans:'Equipment (Owned)', paradox:false,
+  pdfNote:'Checked Willpower and Sekhem boxes count as spent. Add the group chart and sketch separately.',
   mapPdfDraft:mapForm,validatePdfAssignments,
 };

@@ -37,7 +37,7 @@ export function pen(canvas,{width,height,extra=[],pdf=null}) {
       pdf.text(str,x,y);
     } else c.fillText(str,x,y);
   }
-  function field(key,value,x,y,end,count=1,size=10) {
+  function field(key,value,x,y,end,count=1,size=10,leading=13) {
     const text=String(value??'').trim();
     if (!text) return;
     const width=end-x-2;
@@ -53,7 +53,7 @@ export function pen(canvas,{width,height,extra=[],pdf=null}) {
       while (last.length && c.measureText(last.join('')+'...').width>width) last.pop();
       lines[count-1]=last.join('')+'...';
     }
-    lines.slice(0,count).forEach((line,i)=>write(line,x+1,y+i*13,size));
+    lines.slice(0,count).forEach((line,i)=>write(line,x+1,y+i*leading,size));
   }
   function stroke(x,y,a,b) {
     c.beginPath();c.moveTo(x,y);c.lineTo(a,b);c.stroke();
@@ -62,9 +62,9 @@ export function pen(canvas,{width,height,extra=[],pdf=null}) {
     if (n) stroke(x-3.4,y+3.4,x+3.4,y-3.4);
     if (n===2) stroke(x-3.4,y-3.4,x+3.4,y+3.4);
   }
-  function dots(x,y,n,step=8.5) {
+  function dots(x,y,n,step=8.5,radius=3.35) {
     for (let i=0;i<n;i++) {
-      c.beginPath();c.arc(x+i*step,y,3.35,0,Math.PI*2);c.fill();
+      c.beginPath();c.arc(x+i*step,y,radius,0,Math.PI*2);c.fill();
     }
   }
   // Hides part of the page picture. In a PDF the text goes straight onto the page and the

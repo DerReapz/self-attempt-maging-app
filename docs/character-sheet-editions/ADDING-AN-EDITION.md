@@ -1,0 +1,57 @@
+# Adding a World of Darkness edition
+
+Use Werewolf (`werewolf-the-apocalypse-2e`) as the pattern. Mummy shows a four-page sheet. `npm test` runs `src/editions/contract.test.js`, which checks every registered edition and names what is missing.
+
+## What the project owner supplies
+
+- The rulebook as a PDF, and its exact edition.
+- The interactive (fillable) character sheet as a PDF.
+- Permission to include pictures of that sheet's blank pages. Ask for each edition, because both repositories are public. Without it, leave the PNG files out and let `paper.js` draw plain pages, as it does for Werewolf.
+
+Neither PDF goes into a repository. Copy no rulebook prose: only names, numbers and short wording of our own, with page numbers.
+
+## Reading the sources
+
+- `node scripts/read-form.mjs <sheet.pdf>` lists the form's fields with their places.
+- Rulebooks may be scans without text. Use OCR to find passages, and check every table on the page image.
+- Write the summary first: `<EDITION>-RULES.md` in this folder, with the creation chart, freebie and XP prices, readings of unclear rules, and limits. Tell the owner about the readings.
+
+## Player app
+
+Create `src/editions/<id>/`:
+
+| File | Holds | Shared parts |
+| --- | --- | --- |
+| `schema.js` | Trait names in printed order, `blank`, `range`, `validate` | `sheetSchema.js` |
+| `tracks.js` | Ratings with ten boxes, such as Willpower | `ratingBoxes.js` |
+| `creation.js` | The creation chart and freebies: `draft`, `evaluate` | |
+| `experience.js`, `Experience.jsx` | XP prices | `experienceLog.js`, `ExperienceLog.jsx` |
+| `Creator.jsx` | The steps of the guided creator | `CreatorFrame.jsx`, `SheetFields.jsx` |
+| `Fields.jsx`, `Sheet.jsx`, `Overview.jsx` | Sheet screens and tap areas | `SheetShell.jsx`, `PageMap.jsx`, `InventoryPage.jsx`, `HistoryPage.jsx` |
+| `artwork.js`, `paper.js`, `paperPDF.js` | Page pictures and printing on them | `pen.js`, `sheetPDF.js` |
+| `pdf.js` | Which form field fills which trait | `formMapping.js` |
+| `profile.js` | The edition's entry | `ownBackups` |
+
+`profile.js` also describes the edition to the rest of the app:
+
+- `card`: the name for a nameless character, the line in the character list, and the rating shown there.
+- `pdfNote`: how checked boxes on an imported form are read.
+- `talismans`: where an accepted talisman lands, if the sheet has no rows for them.
+- `paradox: false`: removes the Paradox option from the dice roller.
+
+Then register it at the end of `registry.js`, add its printer to `papers` in `src/utils/pdfExport.js`, and add its id to the list in `registry.test.js`. The build finds the pictures by itself. With more than five editions, the edition list leaves out the descriptions, so that about ten fit on a phone.
+
+## DM app
+
+- One entry in `editions` in `src/lib/characterEdition.js`: label, `check`, names, list line, and the reward name with its database update.
+- A page such as `WerewolfView.jsx`, built with `BookView.jsx`, added to `views` in `CharacterSheetView.jsx`. Any part of the sheet without a place of its own belongs in `rest`, so that nothing is hidden.
+- Rewards, loot and trades need a database update that repeats the whole list in `reward_editions()` with the new id. Copy `030_changeling_rewards.sql` and its test. Numbers 028 and 029 belong to the Google map and 030 to Changeling, so the next one is 031. If several updates are pending, each must contain all ids of the earlier ones.
+
+From this repository, `node scripts/check-editions.mjs <DM checkout>` checks that the DM app has a page for every edition except M20.
+
+## Before a release
+
+1. `npm test` in this repository, and `node --test src/lib/*.test.js` in the DM repository.
+2. `node scripts/check-rollback.mjs <new checkout> <previous release>`. The older app must keep the new characters locked and unchanged.
+3. `node scripts/check-web.mjs`, which also checks that every edition is in view at iPhone size.
+4. Open the version pull requests of both repositories together with the feature. Otherwise it does not reach phones.

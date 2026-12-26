@@ -1,11 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
-import { createCharacterRecord } from '../../utils/storage.js';
-import { insertCharacter } from '../../utils/rosterEdits.js';
-import { prepareEditionSheet } from '../registry.js';
+import { useState } from 'react';
+import CreatorFrame from '../CreatorFrame.jsx';
 import { ID, allAbilities, amenti, attributes, backgrounds, flaws, hekau, merits, mortalBackgrounds } from './schema.js';
 import { costs, draft, evaluate, points, pools, worth } from './creation.js';
 import { SPELLS, VARIETIES, findSpell } from './hekau.js';
-import { Dots, Frame, Identity, facts, title } from './Fields.jsx';
+import { Dots, Identity, facts, title } from './Fields.jsx';
 import { Allocation, Step } from '../SheetFields.jsx';
 import { withField } from '../SheetShell.jsx';
 
@@ -131,9 +129,7 @@ function Freebies({d,patch,result}) {
 
 export default function Creator({onDone,onCancel}) {
   const [d,setDraft]=useState(draft);
-  const [step,go]=useState(0), [error,show]=useState('');
-  const result=evaluate(d), {sheet}=result, last=steps.length-1;
-  const bar=useRef(null);
+  const result=evaluate(d), {sheet}=result;
   function patch(path,v) {
     setDraft(old=>{
       const next=withField(old,path,v);
@@ -150,23 +146,12 @@ export default function Creator({onDone,onCancel}) {
     });
   }
   const props={d,patch,sheet,result};
-  function create() {
-    if (!result.valid) return;
-    try {
-      const prepared=prepareEditionSheet(ID,sheet);
-      const ch=createCharacterRecord(prepared.sheet,{editionId:ID,schemaVersion:prepared.schemaVersion});
-      insertCharacter(ch);
-      onDone(ch.id);
-    } catch(e) {show(e.message);}
-  }
-  useEffect(()=>{
-    bar.current?.querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
-    bar.current.closest('.second').scrollTop=0;
-  },[step]);
-  return <Frame>
-    <header><div className="row"><strong>Mummy · {result.left} freebies left</strong><button data-back data-back-confirm="Stop creating this character? Your choices so far will be lost." onClick={onCancel}>Cancel</button></div>
-      <nav ref={bar}>{steps.map((name,i)=><button key={name} aria-current={step===i} onClick={()=>go(i)}>{name}</button>)}</nav>
-    </header>
+  const summary=<>
+      <p>{sheet.identity.amenti} · Balance {sheet.balance} · Willpower {sheet.willpower} · Sekhem {sheet.sekhem}</p>
+      <p>{hekau.filter(n=>sheet.hekau[n]).map(n=>n+' '+sheet.hekau[n]).join(' · ')}</p>
+      {d.spells.length>0 && <p>{d.spells.join(', ')}</p>}
+  </>;
+  return <CreatorFrame id={ID} label="Mummy" unnamed="Review your mummy" steps={steps} result={result} summary={summary} onDone={onDone} onCancel={onCancel}>{step=><>
     {step===0 && <Identity sheet={d} patch={patch}/>}
     {(step===1 || step===2) && <Mortal key={step} {...props} section={steps[step].toLowerCase()}/>}
     {step===3 && <MortalBackgrounds {...props}/>}
@@ -174,19 +159,5 @@ export default function Creator({onDone,onCancel}) {
     {step===5 && <Hekau {...props}/>}
     {step===6 && <Merits {...props}/>}
     {step===7 && <Freebies {...props}/>}
-    {step===last && <section>
-      <h2>{sheet.identity.name || 'Review your mummy'}</h2>
-      <p>{sheet.identity.amenti} · Balance {sheet.balance} · Willpower {sheet.willpower} · Sekhem {sheet.sekhem}</p>
-      <p>{hekau.filter(n=>sheet.hekau[n]).map(n=>n+' '+sheet.hekau[n]).join(' · ')}</p>
-      {d.spells.length>0 && <p>{d.spells.join(', ')}</p>}
-      {steps.map((name,i)=>result.errors[name] && <div key={name}><button onClick={()=>go(i)}>{name}</button><p>{result.errors[name].join(' ')}</p></div>)}
-      {result.warnings.map(text=><p key={text}>{text}</p>)}
-      {result.valid && <p>All allocations complete. Further notes can be added on the sheet.</p>}
-      {error && <p role="alert">{error}</p>}
-    </section>}
-    {step!==last && <p role="status">{result.errors[steps[step]]?.join(' ') || 'Allocation complete.'}</p>}
-    <div className="row"><button data-back={!!step || undefined} disabled={!step} onClick={()=>go(step-1)}>Previous</button>
-      {step<last?<button onClick={()=>go(step+1)}>Next</button>:
-        <button disabled={!result.valid} onClick={create}>Create character</button>}</div>
-  </Frame>;
+  </>}</CreatorFrame>;
 }

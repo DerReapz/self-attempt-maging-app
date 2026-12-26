@@ -6,7 +6,9 @@ export default function EditionSelectionScreen({ onSelect, onBack, onCancel, for
   const editions = listEditions().filter(({ id, creationId }) => forPdf ? getEdition(id).mapPdfDraft && getEdition(id).validatePdfAssignments : creationId);
 
   // Kept short, so that every edition is in view on a phone. A list that ends
-  // exactly at the edge of the screen looks complete.
+  // exactly at the edge of the screen looks complete. More than five only fit
+  // without their descriptions.
+  const short = editions.length > 5;
   return (
     <div style={{
       height: '100%', overflowY: 'auto',
@@ -71,7 +73,7 @@ export default function EditionSelectionScreen({ onSelect, onBack, onCancel, for
                     {edition.id === 'mage-ascension-2e' ? 'PRIMARY →' : 'SELECT →'}
                   </span>
                 </div>
-                {edition.description && (
+                {edition.description && !short && (
                   <p style={{
                     margin: '5px 0 0', color: G.textDim,
                     fontSize: 14, lineHeight: 1.3,
