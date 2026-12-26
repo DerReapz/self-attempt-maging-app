@@ -118,6 +118,8 @@ The Mummy profile is mummy-the-resurrection. See MUMMY-RULES.md. It has no conve
 
 The Werewolf profile is werewolf-the-apocalypse-2e. See WEREWOLF-RULES.md. It has no conversions either, and its own DM view. Form parts, XP history and PDF helpers that both use are in `SheetFields.jsx`, `experienceLog.js`, `sheetChecks.js` and `formMapping.js`.
 
+The Changeling profile is changeling-the-dreaming-2e. See CHANGELING-RULES.md. It has no conversions and its own DM view.
+
 The second registered profile is mage-ascension-m20. Explicit M20 backup wrappers restore through its own schema. New guided sheets use a separate allocation ledger, while blank, restored and experienced sheets use structural validation. See M20-RULES.md for supported scope. The DM app currently displays M20 as original read-only data.
 
 ## Phase 7.1 — Primary ruleset policy

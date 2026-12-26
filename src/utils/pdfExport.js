@@ -1,6 +1,7 @@
 import { paperPDF as secondPDF } from '../editions/mage-ascension-2e/paperPDF.js';
 import { paperPDF as mummyPDF } from '../editions/mummy-the-resurrection/paperPDF.js';
 import { paperPDF as werewolfPDF } from '../editions/werewolf-the-apocalypse-2e/paperPDF.js';
+import { paperPDF as changelingPDF } from '../editions/changeling-the-dreaming-2e/paperPDF.js';
 import { pdfSections } from './pdfSections.js';
 import { registerPlugin } from '@capacitor/core';
 import { M20_ID } from '../editions/mage-ascension-m20/schema.js';
@@ -12,6 +13,7 @@ export const papers = new Map([
   ['mage-ascension-2e', secondPDF],
   ['mummy-the-resurrection', mummyPDF],
   ['werewolf-the-apocalypse-2e', werewolfPDF],
+  ['changeling-the-dreaming-2e', changelingPDF],
 ]);
 
 // ── Legacy HTML renderer (retained for a future print-only export path) ────
