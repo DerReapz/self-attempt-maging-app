@@ -461,10 +461,27 @@ function BattlemapInner({ sessionId, me, isDM }) {
   };
   useEffect(() => { loadSatellite(); }, [sessionId, !!map?.satellite]);
 
-  // Optional, and only on this phone. In src/google.
+  // ── Google Maps, in src/google. Optional, and opened by each person or by "bring all here" ──
   useEffect(() => {
     googleMap(supabase, sessionId).then(({ ready }) => setGoogle(ready ? false : null), () => {});
   }, [sessionId]);
+  const brought = useRef(null); // the shared place known so far, once the map has loaded
+  useEffect(() => {
+    if (!map) return;
+    const at = map.google?.at ?? 0;
+    if (brought.current !== null && brought.current !== at && at) setGoogle((g) => (g === null ? g : true));
+    brought.current = at;
+  }, [map?.id, map?.google?.at]);
+  const bringToGoogle = async (place) => {
+    brought.current = place.at;
+    try {
+      const { data, error } = await supabase.from('battlemaps')
+        .update({ google: place, updated_by: me.id }).eq('id', map.id).select(MAP).single();
+      if (error) throw error;
+      setMap(data);
+      toast2('Everyone now sees this place');
+    } catch (e) { toast2(`Move failed: ${e.message}`, 6000); }
+  };
 
   const saveSatellite = async (satellite) => {
     const { data, error } = await supabase.from('battlemaps')
@@ -611,7 +628,11 @@ function BattlemapInner({ sessionId, me, isDM }) {
 
   return (
     <div style={{ minWidth: 0 }}>
-      {google && <GoogleMap sessionId={sessionId} isDM={isDM} onClose={() => setGoogle(false)} />}
+      {google && (
+        <GoogleMap sessionId={sessionId} me={me} isDM={isDM} people={info?.people || []} onPeople={loadSatellite}
+          home={map?.google} onHome={map && 'google' in map && me && (isDM || !map.background_locked) ? bringToGoogle : undefined}
+          onMsg={(m) => toast2(m, 5000)} onClose={() => setGoogle(false)} />
+      )}
       <div style={{ display: google ? 'none' : 'block' }}>
       {/* Toolbar */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
@@ -671,7 +692,7 @@ function BattlemapInner({ sessionId, me, isDM }) {
           );
         })()}
         {google === false && (
-          <button onClick={() => setGoogle(true)} title="Look around on Google Maps and in Street View. Only you see it"
+          <button onClick={() => setGoogle(true)} title="Look around on Google Maps and in Street View, alone or together"
             style={{
               fontFamily: 'Cinzel,serif', fontSize: 10, letterSpacing: '.12em',
               border: `1px solid ${G.gold}66`, borderRadius: 3, background: 'transparent',
