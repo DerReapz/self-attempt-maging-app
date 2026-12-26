@@ -73,6 +73,10 @@ GitHub Pages has to be switched on once, after the first run has made gh-pages: 
 
 scripts/web-app.mjs adds the web parts only when `VITE_WEB_APP` is set, so APK builds are not affected. scripts/check-web.mjs tries the result in Chrome, not in Safari.
 
+## Rulebooks
+
+The Rulebook button at the end of every sheet (src/rulebook) downloads the book that the DM uploaded for that edition, or takes a PDF from the phone. Books stay in the app's IndexedDB on that phone, outside backups and safety copies. Deleting the app deletes them. The test and full web apps share one address and so also share their books. Never put a book into this repository. How sharing works is in supabase/RULEBOOKS.md in the DM repository.
+
 ## Compatibility and recovery
 
 Avoid irreversible data migrations.

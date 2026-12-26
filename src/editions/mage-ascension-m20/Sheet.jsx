@@ -1,3 +1,4 @@
+import Rulebook from '../../rulebook/Rulebook.jsx';
 import { exportToPDF } from '../../utils/pdfExport.js';
 import { useEffect, useRef, useState } from 'react';
 import { readRosterForUpdate, saveAll } from '../../utils/storage.js';
@@ -77,5 +78,6 @@ export default function Sheet({ charId, onBack, onEditionSettings }) {
     {dirty && <footer><button onClick={() => {
       if (window.confirm('Discard your unsaved edits and return to the roster?')) onBack();
     }}>Discard edits</button><button onClick={save} disabled={!!errors.length}>Save changes</button></footer>}
+    <Rulebook editionId={M20_ID}/>
   </Frame>;
 }

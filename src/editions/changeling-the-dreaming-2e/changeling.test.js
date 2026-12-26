@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ID, abilities, attributes, backgrounds, blank, kiths, legacies, page2, realms, validate } from './schema.js';
-import { draft, evaluate } from './creation.js';
+import { draft, evaluate, fill } from './creation.js';
 import { arts, cantrips, findArt, realmLevels } from './arts.js';
-import { flaws, merits, prices } from './traits.js';
+import { flaws, listed, merits, prices, readTrait } from './traits.js';
 import { advance, award, balance, groups, quote } from './experience.js';
 import { updateTrack } from './tracks.js';
 import { paint } from './paper.js';
@@ -12,89 +12,112 @@ import { buildPDFBytes } from '../../utils/pdfExport.js';
 import { importFromPDF } from '../../utils/backup.js';
 import { createCharacterBackup, createCharacterRecord, parseCharacterBackup } from '../../utils/storage.js';
 
-const give=(names,dots)=>Object.fromEntries(dots.map((v,i)=>[names[i],v]));
-function kithain() {
-  const d=draft(), [phys,soc,men]=Object.values(attributes), [tal,ski,kno]=Object.values(abilities);
-  Object.assign(d.identity,{name:'Maren',court:'Seelie',seelieLegacy:'Troubadour',unseelieLegacy:'Riddler',seeming:'Wilder',kith:'Satyr'});
-  d.threshold='Create Hope';
-  d.own.attributes={...give(soc,[3,2,2]),...give(phys,[1,2,2]),...give(men,[1,1,1])};
-  d.own.abilities={...give(tal,[3,3,3,3,1]),...give(ski,[3,3,3]),...give(kno,[2,2,1])};
-  d.own.backgrounds={Dreamers:3,Resources:2};
-  d.own.arts={Chicanery:2,Wayfare:1};
-  d.own.realms={Actor:3,Fae:2};
-  d.merits=[{name:'Iron Will',points:3}];
-  d.flaws=[{name:'Curiosity',points:2},{name:'Echoes',points:3}];
-  Object.assign(d.extras,{arts:{Primal:1},glamour:3,willpower:0,realms:{Scene:1}});
-  return d;
+const write=(sheet,changes)=>changes.reduce((s,[path,v])=>fill(s,path.split('.'),v),sheet);
+const give=(section,names,dots)=>dots.map((v,i)=>[section+'.'+names[i],v]);
+const rows=(section,list)=>[[section,Object.entries(list).map(([name,value])=>({name,value}))]];
+const traits=(...list)=>[['otherTraits',Array.from({length:8},(_,i)=>list[i]??'')]];
+// Fills in the sheet the way a player does. The dots are those that the sheet shows.
+function kithain(...changes) {
+  const [phys,soc,men]=Object.values(attributes), [tal,ski,kno]=Object.values(abilities);
+  return write(draft(),[
+    ...Object.entries({name:'Maren',court:'Seelie',seelieLegacy:'Troubadour',unseelieLegacy:'Riddler',seeming:'Wilder',kith:'Satyr'}).map(([k,v])=>['identity.'+k,v]),
+    ['threshold','Create Hope'],
+    ...give('attributes',soc,[4,3,3]),...give('attributes',phys,[2,3,4]),...give('attributes',men,[2,2,2]),
+    ...give('abilities',tal,[3,3,3,3,1]),...give('abilities',ski,[3,3,3]),...give('abilities',kno,[2,2,1]),
+    ...rows('backgrounds',{Dreamers:3,Resources:2}),...rows('arts',{Chicanery:2,Primal:1,Wayfare:1}),
+    ['realms.Actor',3],['realms.Fae',2],['realms.Scene',1],['glamour',7],
+    ...traits('Iron Will (Merit 3)','Curiosity (Flaw 2)','Echoes (Flaw 3)'),...changes,
+  ]);
 }
 
 test('creation follows the chart, then freebies, Merits, Flaws and the kith',()=>{
   const r=evaluate(kithain()), s=r.sheet;
   assert.deepEqual(r.errors,{});
   assert.deepEqual([r.gained,r.spent,r.left,r.warnings],[5,20,0,[]]);
+  assert.deepEqual(r.dots,{attributes:{used:15,of:15,extra:0},abilities:{used:27,of:27,extra:0},backgrounds:{used:5,of:5,extra:0},
+    arts:{used:3,of:3,extra:1},realms:{used:5,of:5,extra:1}});
   assert.deepEqual([s.glamour,s.willpower,s.banality,s.temporaryBanality],[7,2,3,0]);
   assert.deepEqual([s.attributes.Charisma,s.attributes.Stamina],[4,4]);
-  assert.deepEqual(s.arts.filter(a=>a.name).map(a=>a.name+a.value),['Chicanery2','Primal1','Wayfare1']);
-  assert.deepEqual([s.realms.Actor,s.realms.Scene,s.realms.Time],[3,1,0]);
-  assert.deepEqual(s.otherTraits.filter(Boolean),['Iron Will (Merit 3)','Curiosity (Flaw 2)','Echoes (Flaw 3)']);
   assert.equal(s.birthrights,"Gift of Pan, Physical Prowess / Passion's Curse (p. 98)");
-  assert.deepEqual([s.arts.length,s.otherTraits.length,s.glamourBoxes.filter(Boolean).length],[5,8,7]);
+  assert.deepEqual([s.otherTraits.length,s.glamourBoxes.filter(Boolean).length],[8,7]);
   assert.equal(validate(prepareEditionSheet(ID,s).sheet).valid,true);
 });
 
 test('creation rejects what the book does not allow',()=>{
-  for (const [step,edit] of [
-    ['Identity',d=>{d.identity.kith='';}],
-    ['Identity',d=>{d.identity.unseelieLegacy='Troubadour';}],
-    ['Identity',d=>{d.identity.kith='Sidhe';}],
-    ['Attributes',d=>{d.own.attributes.Wits=2;}],
-    ['Abilities',d=>{d.own.abilities.Alertness=4;d.own.abilities.Empathy=0;}],
-    ['Backgrounds',d=>{d.own.backgrounds.Title=1;}],
-    ['Arts & Realms',d=>{d.own.arts.Wayfare=0;}],
-    ['Arts & Realms',d=>{d.own.realms.Time=1;}],
-    ['Merits',d=>{d.merits[0].points=2;}],
-    ['Merits',d=>{d.flaws[1].points=6;}],
-    ['Merits',d=>{d.flaws.push({name:'Curiosity',points:2});}],
-    ['Merits',d=>{d.flaws.push({name:' ',points:1});}],
-    ['Merits',d=>{d.merits.push({name:'Concentration',points:1});d.flaws.push({name:'Absent-Minded',points:3});}],
-    ['Merits',d=>{d.merits.push({name:'Winged',points:4});d.flaws.push({name:'Winged',points:2});}],
-    ['Merits',d=>{d.merits.push({name:'Surreal Beauty',points:1});}],
-    ['Merits',d=>{d.identity.kith='Sluagh';d.flaws.push({name:'Speech Impediment',points:1});}],
-    ['Merits',d=>{d.identity.kith='Troll';d.flaws.push({name:'Short',points:1});}],
-    ['Freebies',d=>{d.extras.glamour=2;}],
-    ['Freebies',d=>{d.extras.willpower=1;}],
-    ['Freebies',d=>{d.own.arts={Primal:3};d.extras.arts={Primal:3};}],
+  const trio=['Iron Will (Merit 3)','Curiosity (Flaw 2)','Echoes (Flaw 3)'];
+  for (const [part,...changes] of [
+    ['Identity',['identity.kith','']],
+    ['Identity',['identity.unseelieLegacy','Troubadour']],
+    ['Identity',['identity.kith','Sidhe']],
+    ['Freebies',['attributes.Wits',3]],
+    ['Attributes',['attributes.Wits',1]],
+    ['Abilities',['abilities.Alertness',4],['abilities.Empathy',0]],
+    ['Freebies',...rows('backgrounds',{Dreamers:3,Resources:2,Title:1})],
+    ['Backgrounds',...rows('backgrounds',{Dreamers:3,'':2})],
+    ['Backgrounds',...rows('backgrounds',{Dreamers:5,Resources:0})],
+    ['Arts',['arts',[{name:'Primal',value:2},{name:'Primal',value:2}]]],
+    ['Arts',...rows('arts',{Primal:2})],
+    ['Realms',['realms.Actor',1]],
+    ['Merits',...traits('Iron Will (Merit 2)',...trio.slice(1))],
+    ['Merits',...traits(...trio.slice(0,2),'Echoes (Flaw 6)')],
+    ['Merits',...traits(...trio,'Curiosity')],
+    ['Merits',...traits(...trio,'(Flaw 1)')],
+    ['Merits',...traits('Concentration (Merit 1)','Absent-Minded (Flaw 3)')],
+    ['Merits',...traits('Winged (Merit 4)','Winged (Flaw 2)')],
+    ['Merits',...traits('Surreal Beauty (Merit 1)')],
+    ['Merits',['identity.kith','Sluagh'],...traits('Speech Impediment (Flaw 1)')],
+    ['Merits',['identity.kith','Troll'],...traits('Short (Flaw 1)')],
+    ['Freebies',['glamour',6]],
+    ['Freebies',['willpower',3]],
   ]) {
-    const d=kithain();
-    edit(d);
-    const r=evaluate(d);
-    assert.ok(r.errors[step],step+' '+edit);
+    const r=evaluate(kithain(...changes));
+    assert.ok(r.errors[part],part+' '+JSON.stringify(changes));
     assert.equal(r.valid,false);
   }
 });
 
 test('a kith can pass five, and only what the book names changes at the start',()=>{
-  const d=kithain();
-  Object.assign(d.identity,{kith:'Sidhe',house:'Liam'});
-  d.own.attributes={...d.own.attributes,Charisma:2,Manipulation:1,Appearance:4};
-  d.merits=[{name:'Surreal Beauty',points:1},{name:'Reputation',points:2}];
-  const noble=evaluate(d);
-  assert.deepEqual([noble.errors,noble.sheet.attributes.Appearance,noble.sheet.banality],[{},7,4]);
+  const noble=evaluate(kithain(['identity.kith','Sidhe'],['identity.house','Liam'],['attributes.Charisma',3],['attributes.Manipulation',2],['attributes.Appearance',7],
+    ...traits('Surreal Beauty (Merit 1)','Reputation (Merit 2)','Curiosity (Flaw 2)','Echoes (Flaw 3)')));
+  assert.deepEqual([noble.errors,noble.sheet.attributes.Appearance,noble.sheet.attributes.Stamina,noble.sheet.banality],[{},7,3,4]);
   for (const [seeming,strength,bruised] of [['Childling',2,0],['Wilder',3,1],['Grump',4,2]]) {
-    const troll=kithain();
-    Object.assign(troll.identity,{kith:'Troll',seeming});
-    const {sheet}=evaluate(troll);
+    const troll=[['identity.kith','Troll'],['identity.seeming',seeming]];
+    const {sheet}=evaluate(kithain(...troll));
     assert.deepEqual([sheet.attributes.Strength,sheet.extraBruised],[strength,bruised]);
-    troll.merits=[{name:'Huge Size',points:4}];
-    assert.equal(evaluate(troll).sheet.extraBruised,bruised+1);
+    assert.equal(evaluate(kithain(...troll,...traits('Huge Size (Merit 4)'))).sheet.extraBruised,bruised+1);
   }
-  const plain=kithain();
-  plain.flaws=[{name:'Disfigured',points:2},{name:'Mute',points:4},{name:'Lame',points:3}];
-  const scarred=evaluate(plain);
-  assert.deepEqual([scarred.sheet.attributes.Appearance,scarred.gained,scarred.left],[0,7,2]);
+  const flawed=traits('Disfigured (Flaw 2)','Mute (Flaw 4)','Lame (Flaw 3)');
+  const scarred=evaluate(kithain(...flawed));
+  assert.deepEqual([scarred.sheet.attributes.Appearance,scarred.gained,scarred.left],[0,7,5]);
   assert.match(scarred.warnings.join(),/at most 7/);
-  plain.identity.house='Ailil';
-  assert.equal(evaluate(plain).warnings.filter(w=>w.startsWith('House')).length,2);
+  assert.equal(evaluate(kithain(...flawed,['identity.house','Ailil'])).warnings.filter(w=>w.startsWith('House')).length,2);
+});
+
+test('the sheet of a new character follows the kith and seeming, whatever comes first',()=>{
+  // Dots first, identity after: what was bought stays bought.
+  const early=write(draft(),[['attributes.Strength',5],['willpower',2],['identity.seeming','Grump'],['identity.kith','Troll']]);
+  assert.deepEqual([early.attributes.Strength,early.willpower,early.glamour,early.banality,early.extraBruised],[7,7,3,5,2]);
+  assert.equal(write(early,[['attributes.Strength',1]]).attributes.Strength,3);
+  const back=write(early,[['identity.kith','Pooka'],['identity.seeming','Childling']]);
+  assert.deepEqual([back.attributes.Strength,back.willpower,back.glamour,back.banality,back.extraBruised],[5,3,5,1,0]);
+  assert.match(back.birthrights,/Shapechanging/);
+  // Nothing goes below what the seeming gives, and play has not begun.
+  assert.equal(write(back,[['glamour',2]]).glamour,5);
+  assert.deepEqual(write(back,[['banality',9],['temporaryBanality',3],['health.0',1],['glamourBoxes.0',2]]),back);
+  // The player's own words about Birthrights are kept.
+  assert.equal(write(back,[['birthrights','Mine'],['identity.kith','Eshu']]).birthrights,'Mine');
+});
+
+test('Merits and Flaws are read from the lines of the sheet',()=>{
+  assert.equal(listed.length,new Set(listed.map(t=>t.name)).size);
+  for (const {name} of listed) {
+    const t=readTrait(name), {low,high}=prices(t.kind,t.name);
+    assert.ok(t.points>=low && t.points<=high,name);
+  }
+  assert.deepEqual(readTrait('iron will'),{kind:'merits',name:'Iron Will',points:3});
+  assert.deepEqual(readTrait('Phobia (Mild)'),{kind:'flaws',name:'Phobia (Mild)',points:1});
+  assert.deepEqual(readTrait('Lucky coin (Merit 2)'),{kind:'merits',name:'Lucky coin',points:2});
+  assert.deepEqual([readTrait('A note'),readTrait(''),readTrait('Winged')],[null,null,null]);
 });
 
 test('the rulebook tables are complete',()=>{

@@ -45,9 +45,14 @@ Then register it at the end of `registry.js`, add its printer to `papers` in `sr
 
 - One entry in `editions` in `src/lib/characterEdition.js`: label, `check`, names, list line, and the reward name with its database update.
 - A page such as `WerewolfView.jsx`, built with `BookView.jsx`, added to `views` in `CharacterSheetView.jsx`. Any part of the sheet without a place of its own belongs in `rest`, so that nothing is hidden.
-- Rewards, loot and trades need a database update that repeats the whole list in `reward_editions()` with the new id. Copy `030_changeling_rewards.sql` and its test. Numbers 028 and 029 belong to the Google map and 030 to Changeling, so the next one is 031. If several updates are pending, each must contain all ids of the earlier ones.
+- Rewards, loot and trades need a database update that repeats the whole list in `reward_editions()` with the new id. Copy `030_changeling_rewards.sql` and its test. Numbers 028 and 029 belong to the Google map and 030 to Changeling, 031 to rulebooks and 032 to the command centre, so the next one is 033. If several updates are pending, each must contain all ids of the earlier ones.
+- Health and the other numbers that the DM can change from the command centre are listed in `src/tracks/tracks.js`. Add the edition there, and keep the file identical in both repositories.
 
 From this repository, `node scripts/check-editions.mjs <DM checkout>` checks that the DM app has a page for every edition except M20.
+
+## Rulebook button
+
+A sheet built with `SheetShell.jsx` ends with the Rulebook button without further work, and the DM app lists every edition of `characterEdition.js` for uploading. A sheet with a frame of its own needs `<Rulebook editionId={ID}/>` at its end. `scripts/check-rulebook.mjs` checks every edition.
 
 ## Before a release
 

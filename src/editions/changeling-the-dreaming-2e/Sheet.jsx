@@ -3,6 +3,7 @@ import Experience from './Experience.jsx';
 import { attributes, abilities, validate } from './schema.js';
 import { isTrack, settle, updateTrack } from './tracks.js';
 import { Arts, Backgrounds, Birthrights, Details, Health, Identity, Other, Tempers, Threshold, Traits } from './Fields.jsx';
+import Paper, { Overflow } from './Paper.jsx';
 import { ExperienceNotes } from '../SheetFields.jsx';
 import { noteBoxes } from './paper.js';
 import InventoryPage from '../InventoryPage.jsx';
@@ -21,19 +22,15 @@ const leaf={
   description:[['Further description','appearance',10]],
 };
 
-function Screen({tab,part,setPart,detail,panel,phone,props,charId,sheet,setSheet,commit,card,settings}) {
+function Screen({tab,part,setPart,detail,panel,phone,props,charId,sheet,setSheet,commit,card,settings,open}) {
   const traits=traitTables.find(t=>t.names.includes(part));
+  // On a wide screen the character is edited on the printed pages themselves.
+  if (!phone && tab<2) return <><Paper key={tab} {...props} open={open} pages={tab?[1]:undefined}/><Overflow {...props}/></>;
   if (tab===4) return <Experience sheet={sheet} commit={commit}/>;
-  if (tab===1) return <Details {...props} part={phone?detail:null}/>;
+  if (tab===1) return <Details {...props} part={detail}/>;
   if (tab===2) return <InventoryPage panel={phone?panel:null} charId={charId} sheet={sheet} setSheet={setSheet} card={card} hideVehicles
     notes={notes} possessions={possessions} place={freehold}/>;
   if (tab===3) return <HistoryPage panel={phone?panel:null} sheet={sheet} setSheet={setSheet} card={card} leaf={leaf}/>;
-  if (!phone) return <>
-    <Identity {...props}/><Traits {...props} section="attributes"/><Traits {...props} section="abilities"/>
-    <Backgrounds {...props}/><Arts {...props}/>
-    <div className="two"><Tempers {...props}/><Health {...props}/></div>
-    <Other {...props}/><Birthrights {...props}/><Threshold {...props}/><ExperienceNotes {...props}/>
-  </>;
   if (part==='identity') return <>
     <Identity {...props}/><button className="edition-switch" onClick={settings}>Character edition</button>
   </>;

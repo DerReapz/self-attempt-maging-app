@@ -135,6 +135,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/phone" --ignore-scripts playwright-core@1.56.1
           NODE_PATH="$RUNNER_TEMP/phone/node_modules" node scripts/check-phone.mjs
           [ ! -f scripts/check-sync.mjs ] || NODE_PATH="$RUNNER_TEMP/phone/node_modules" node scripts/check-sync.mjs
+          [ ! -f scripts/check-rulebook.mjs ] || NODE_PATH="$RUNNER_TEMP/phone/node_modules" node scripts/check-rulebook.mjs
       - run: npm install -g @capacitor/cli@6.2.1
       - run: cap add android
       - run: cap sync android
