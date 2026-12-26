@@ -1,5 +1,6 @@
 import { captureZoom, playZoom, stopZoom } from './zoom.js';
 import { endZoom } from '../lib/pinch.js';
+import Rulebook from '../rulebook/Rulebook.jsx';
 import { useLayoutEffect, useEffect, useState, useRef } from 'react';
 import { readRosterForUpdate, subscribe } from '../utils/storage.js';
 import { saveCharacterEdits } from '../utils/rosterEdits.js';
@@ -178,5 +179,6 @@ export default function SheetShell({book,charId,onBack,onEditionSettings}) {
       <Overview sheet={sheet} page={mapPage} open={open}/>
     </>:<Screen {...{tab,part,setPart,detail,panel,phone,props,charId,sheet,setSheet,commit,card}}
       settings={()=>save() && onEditionSettings()}/>}
+    <Rulebook editionId={record.editionId}/>
   </Frame>;
 }

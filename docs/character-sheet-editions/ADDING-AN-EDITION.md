@@ -49,6 +49,10 @@ Then register it at the end of `registry.js`, add its printer to `papers` in `sr
 
 From this repository, `node scripts/check-editions.mjs <DM checkout>` checks that the DM app has a page for every edition except M20.
 
+## Rulebook button
+
+A sheet built with `SheetShell.jsx` ends with the Rulebook button without further work, and the DM app lists every edition of `characterEdition.js` for uploading. A sheet with a frame of its own needs `<Rulebook editionId={ID}/>` at its end. `scripts/check-rulebook.mjs` checks every edition.
+
 ## Before a release
 
 1. `npm test` in this repository, and `node --test src/lib/*.test.js` in the DM repository.

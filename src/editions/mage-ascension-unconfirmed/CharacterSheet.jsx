@@ -1,3 +1,5 @@
+import Rulebook from '../../rulebook/Rulebook.jsx';
+import { UNCONFIRMED_EDITION_ID } from '../../utils/editionMetadata.js';
 import HistoryPage from '../history/HistoryPage.jsx';
 import { adoptChart } from '../../lib/cabalEdits.js';
 import InventoryPage from '../InventoryPage.jsx';
@@ -344,6 +346,7 @@ export default function CharacterSheet({ charId, onBack, onEditionSettings }) {
         {tab === 0 ? Page1 : tab === 1 ? Page2 : tab === 2 ? Page3 : (
           <HistoryPage key={charId} sheet={sheet} setSheet={setSheet} card={card} />
         )}
+        <Rulebook editionId={UNCONFIRMED_EDITION_ID} />
       </div>
       <Toast msg={toast} />
     </div>
