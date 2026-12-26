@@ -5,7 +5,7 @@ import { useLayoutEffect, useEffect, useState, useRef } from 'react';
 import { readRosterForUpdate, subscribe } from '../utils/storage.js';
 import { saveCharacterEdits } from '../utils/rosterEdits.js';
 import { exportToPDF } from '../utils/pdfExport.js';
-import { adoptChart } from '../lib/cabalEdits.js';
+import { adoptEdits } from '../lib/dmEdits.js';
 import { withField } from './withField.js';
 import { Frame } from './mage-ascension-2e/Fields.jsx';
 
@@ -118,8 +118,8 @@ export default function SheetShell({book,charId,onBack,onEditionSettings}) {
   },[sheet,dirty]);
   useEffect(()=>subscribe(roster=>{
     const next=roster[charId];
-    // The DM's chart changes join whatever is being edited here.
-    const adopt=adoptChart(saved.current,next);
+    // The DM's changes join whatever is being edited here.
+    const adopt=adoptEdits(saved.current,next);
     if (adopt) {
       saved.current=next;
       setRecord(next);
