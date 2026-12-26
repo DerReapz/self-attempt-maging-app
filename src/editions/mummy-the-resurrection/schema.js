@@ -1,6 +1,6 @@
 // Mummy: The Resurrection, character creation chart p. 56, chapter three pp. 57-71, and the
 // four-page interactive sheet. Names stay in the sheet's printed order.
-import { checkRecords } from '../sheetChecks.js';
+import { boxes, fields, lines, rated, sheetValidator } from '../sheetSchema.js';
 
 export const ID='mummy-the-resurrection';
 export const attributes={
@@ -66,10 +66,6 @@ export const tables={
 };
 export const quickSpells=6;
 
-const fields=(keys,initial='')=>Object.fromEntries(keys.map(name=>[name,initial]));
-const lines=n=>Array(n).fill('');
-const rated=n=>Array.from({length:n},()=>({name:'',value:0}));
-const boxes=n=>Array.from({length:10},(_,i)=>i<n?1:0);
 export function blank() {
   const attrs=Object.values(attributes).flat(), skills=Object.values(allAbilities).flat();
   return {
@@ -101,27 +97,4 @@ export function range(path) {
     default: return [0,5];
   }
 }
-export function validate(sheet) {
-  const errors=[];
-  function check(value,template,path) {
-    const key=path.join('.');
-    if (Array.isArray(template)) {
-      const expandable=['equipmentOwned','gearCarried','spells'].includes(key);
-      if (!Array.isArray(value) || (template.length && !expandable && value.length!==template.length)) {
-        errors.push('Check rows in '+key); return;
-      }
-      if (template.length) value.forEach((v,i)=>check(v,template[0],[...path,String(i)]));
-      return;
-    }
-    if (typeof template==='object') {
-      if (!value || typeof value!=='object' || Array.isArray(value)) { errors.push('Missing '+key); return; }
-      for (const [k,v] of Object.entries(template)) check(value[k],v,[...path,k]);
-    } else if (typeof template==='number') {
-      const [min,max]=range(path);
-      if (!Number.isInteger(value) || value<min || value>max) errors.push(key+' must be '+min+'–'+max);
-    } else if (typeof value!=='string') errors.push('Expected text in '+key);
-  }
-  check(sheet,blank(),[]);
-  if (!errors.length) errors.push(...checkRecords(sheet));
-  return {valid:!errors.length,errors,warnings:[]};
-}
+export const validate=sheetValidator(blank,range,['equipmentOwned','gearCarried','spells']);

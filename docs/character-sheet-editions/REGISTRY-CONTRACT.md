@@ -27,6 +27,8 @@ Implementation: `src/editions/registry.js`.
 - `migrateEditionSheet(editionId, sheet, fromVersion, targetVersion?)`: runs exact, sequential migration functions and validates the result. It refuses missing migration steps and downgrades.
 - `mapImportedCharacterPayload(editionId, sourceType, payload)`: invokes the matching edition import mapper, checks schema compatibility, normalises without dropping unknown fields and validates the resulting sheet.
 
+To add an edition, follow [ADDING-AN-EDITION.md](ADDING-AN-EDITION.md). `contract.test.js` checks every registered edition.
+
 Edition definitions must provide a stable ID and display name, schema functions/current version/migration map, a rules descriptor, lazy renderer and creation-flow loaders, and an import-mapper map.
 
 ## Initial registered profile
