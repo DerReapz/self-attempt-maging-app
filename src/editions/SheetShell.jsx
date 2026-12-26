@@ -6,15 +6,12 @@ import { readRosterForUpdate, subscribe } from '../utils/storage.js';
 import { saveCharacterEdits } from '../utils/rosterEdits.js';
 import { exportToPDF } from '../utils/pdfExport.js';
 import { adoptChart } from '../lib/cabalEdits.js';
+import { withField } from './withField.js';
 import { Frame } from './mage-ascension-2e/Fields.jsx';
 
 const roman=['I','II','III','IV'];
 const card={background:'var(--paper)',border:'1px solid var(--line)',padding:14,marginBottom:12,borderRadius:6,minWidth:0};
-export function withField(sheet,[key,...rest],value) {
-  const next=Array.isArray(sheet)?sheet.slice():{...sheet};
-  next[key]=rest.length?withField(sheet[key],rest,value):value;
-  return next;
-}
+export { withField };
 
 // `book` is one edition's sheet: its rules, section menu, page map and screens.
 export default function SheetShell({book,charId,onBack,onEditionSettings}) {
@@ -177,7 +174,7 @@ export default function SheetShell({book,charId,onBack,onEditionSettings}) {
       <nav aria-label="Sheet pages">{roman.map((label,i)=>
         <button key={label} aria-current={mapPage===i} onClick={()=>open('map:'+i)}>Sheet {label}</button>)}</nav>
       <Overview sheet={sheet} page={mapPage} open={open}/>
-    </>:<Screen {...{tab,part,setPart,detail,panel,phone,props,charId,sheet,setSheet,commit,card}}
+    </>:<Screen {...{open,tab,part,setPart,detail,panel,phone,props,charId,sheet,setSheet,commit,card}}
       settings={()=>save() && onEditionSettings()}/>}
     <Rulebook editionId={record.editionId}/>
   </Frame>;

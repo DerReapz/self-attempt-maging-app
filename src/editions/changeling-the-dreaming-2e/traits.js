@@ -41,3 +41,17 @@ export function prices(kind,name) {
   const [,low,high=low]=books[kind][name];
   return {low,high};
 }
+
+// Every listed Merit and Flaw as it is written on the sheet, once for each price.
+export const listed=Object.entries({Merit:merits,Flaw:flaws}).flatMap(([label,book])=>Object.entries(book).flatMap(([name,[page,low,high=low]])=>
+  Array.from({length:high-low+1},(_,i)=>({name:name+' ('+label+' '+(low+i)+')',page}))));
+// Reads a line of Other Traits, such as Iron Will (Merit 3). The price of a listed one may be
+// left out when there is only one. Any other text is a note and answers null.
+export function readTrait(text) {
+  const [,said,label,points]=/^(.*?)\s*(?:\((Merit|Flaw)(?:\s+(\d+))?\))?$/i.exec(text.trim());
+  const kinds=label?[label.toLowerCase()+'s']:['merits','flaws'];
+  const found=kinds.flatMap(kind=>Object.keys(books[kind]).filter(name=>name.toLowerCase()===said.toLowerCase()).map(name=>({kind,name})));
+  if (!label && found.length!==1) return null;
+  const {kind,name}=found[0]??{kind:kinds[0],name:said}, known=prices(kind,name);
+  return {kind,name,points:points?Number(points):known?.low===known?.high?known?.low??0:0};
+}
