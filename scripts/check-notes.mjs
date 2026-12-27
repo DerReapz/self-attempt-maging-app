@@ -432,7 +432,7 @@ try {
       // The recording light appears above the pages, and leaves less room.
       const tall = (await shape(page, 'left')).topEdge;
       await drag(page, tall, by(tall, 0, -900));
-      await page.evaluate(() => { const light = document.createElement('div'); light.style.flex = '0 0 60px'; document.querySelector('.notebook-room').before(light); });
+      await page.evaluate(() => { const light = document.createElement('div'); light.style.flex = '0 0 60px'; document.querySelector('.notebook-room').before(light); return new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }); });
       const lower = (await shape(page, 'left')).topEdge;
       await drag(page, lower, by(lower, 0, 100));
       assert.equal((await rect(book(page)))[1], 160, 'Below the recording light, the edge does not follow the mouse');
