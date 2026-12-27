@@ -38,7 +38,7 @@
 .notebook[data-phase=closing] { pointer-events:none; }
 [data-side=left] > .notebook { right:auto; left:0; border-width:1px 1px 0 0; border-radius:0 8px 0 0; box-shadow:8px -6px 36px #000d; }
 .notebook-room > .notebook[data-narrow] { border-width:1px 0 0; border-radius:12px 12px 0 0; }
-.notebook-room > .notebook[data-whole] { width:100%; height:100%; border:0; border-radius:0; box-shadow:none; }
+.notebook-room > .notebook[data-whole] { width:100%; border:0; border-radius:0; box-shadow:none; }
 
 /* Its edges reach a little further than they look, further for a finger than for a mouse. */
 .notebook-grip { --out:4px; --in:8px; position:absolute; touch-action:none; }
@@ -80,6 +80,9 @@
 .notebook[data-whole]:not([data-narrow]) .notebook-readers ~ [role=status] { text-align:right; }
 .notebook .notes-foot > .notes-more { min-height:36px; padding:0; border:0; }
 .notebook .notes-move { flex:1 1 100%; padding:4px 0; }
+
+/* Very low, such as above the keyboard of a phone on its side, only the text is there. */
+.notebook[data-low] :is(.notes-foot,.notes-sync) { display:none; }
 
 /* The list of notes is beside the text where there is room, and otherwise lies over it. */
 .notebook .notes-list { flex:none; width:270px; padding:0 0 calc(8px + env(safe-area-inset-bottom)); border-width:0 1px 0 0; }

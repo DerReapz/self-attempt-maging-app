@@ -90,7 +90,7 @@ try {
   browser = await chromium.launch(process.env.CHROME ? {} : { channel: 'chrome' });
   async function until(test, what) {
     for (let i = 0; i < 100; i++) { if (await test()) return; await new Promise((done) => { setTimeout(done, 50); }); }
-    assert.fail(typeof what === 'function' ? what() : what);
+    assert.fail(typeof what === 'function' ? await what() : what);
   }
   async function open(size, options, me = player()) {
     const page = await (await browser.newContext({ viewport: size, ...options })).newPage();
@@ -323,6 +323,7 @@ try {
     return { left, top, right, bottom, topEdge: [(left + right) / 2, top + 3], sideEdge: [x, (top + bottom) / 2], corner: [x, top + 3] };
   }
   const by = ([x, y], dx, dy) => [x + dx, y + dy];
+  const lines = (page) => text(page).evaluate((e) => (e.clientHeight - 9) / 30);
 
   async function resizing() {
     await devices(async (page, what) => {
@@ -364,6 +365,7 @@ try {
         await drag(page, small, [width / 2, height + 300].map((v, n) => (n || page.touch ? v : side === 'right' ? width + 300 : -300)));
         const least = await shape(page, side);
         assert.deepEqual([least.right - least.left, least.bottom - least.top].map(Math.round), [page.touch ? width : Math.round(280 * zoom), Math.round(200 * zoom)], `${where}: the smallest size`);
+        assert(await lines(page) >= 4, `${where}: the smallest size only shows ${await lines(page)} lines`);
         await drag(page, least[one], [side === 'right' || page.touch ? 9 : width - 9, 9]);
         assert.deepEqual(await rect(book(page)), [0, 0, width, height], `${where}: let go in the corner of the screen, it fills it`);
         await book(page).getByRole('button', { name: 'Smaller' }).click();
@@ -688,7 +690,95 @@ try {
     await until(async () => await book(page).getByLabel('Who can read it').count(), 'After the update, notes cannot be shared');
   }
 
-  const PARTS = { button, writing, pressing, resizing, closing, section, list, sharing, offline, signedOut, before035 };
+  // The notebook stays in the part of the screen that can be seen: above the on-screen keyboard, on
+  // a turned phone, in a smaller window and on a sheet that was magnified.
+  async function keyboard() {
+    const page = await open(null, PHONE), chosen = [0, 290, 390, 763];
+    const is = (wanted, how) => until(async () => (await rect(book(page))).every((edge, i) => Math.abs(edge - wanted[i]) <= 1), async () => `${how}: ${await rect(book(page))} instead of ${wanted}`);
+    // The app on Android lets a sheet be magnified. The notebook would open outside of what can be seen.
+    await sheet(page, 'mage-ascension-2e');
+    await page.evaluate(() => import('/src/lib/pinch.js').then((m) => {
+      m.startPinch();
+      // Here Chrome only looks at the largest size again if the first one changes too.
+      const meta = document.querySelector('meta[name=viewport]');
+      meta.content = meta.content.replace('initial-scale=1,', 'initial-scale=1.0002,');
+    }));
+    await page.waitForTimeout(300);
+    const cdp = page.cdp = await page.context().newCDPSession(page), scale = () => page.evaluate(() => visualViewport.scale);
+    for (let i = 0; i <= 10; i++) {
+      const now = await scale();
+      await cdp.send('Input.dispatchTouchEvent', { type: i ? 'touchMove' : 'touchStart', touchPoints: [-1, 1].map((to, id) => ({ x: (160 + to * (50 + i * 8)) / now, y: 300 / now, id })) });
+      await page.waitForTimeout(16);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await until(async () => await scale() > 1.3, 'The sheet is not magnified');
+    await tab(page).evaluate((e) => e.click());
+    await until(async () => await scale() < 1.01, 'The page stays magnified');
+    await is(chosen, 'After magnifying');
+    await press(page, 'Close');
+    await leave(page);
+
+    // This browser has no on-screen keyboard, so the page is told that there is one. Chrome and
+    // Safari only say how much of the page can still be seen, and Safari may move the page up.
+    await page.evaluate(() => {
+      const view = Object.assign(new EventTarget(), { offsetTop: 0, height: innerHeight, scale: 1 });
+      Object.defineProperty(window, 'visualViewport', { value: view, configurable: true });
+      window.view = (offsetTop, height, scale = 1) => { Object.assign(view, { offsetTop, height, scale }); view.dispatchEvent(new Event('resize')); view.dispatchEvent(new Event('scroll')); };
+    });
+    const view = (...values) => page.evaluate((values) => window.view(...values), values);
+    await tab(page).tap();
+    for (const text of Object.keys(TEXT)) {
+      await look(page, text, 'right');
+      const before = await rect(book(page));
+      await view(0, 463);
+      await is([0, 0, 390, 463], `${text}: with the keyboard`);
+      await view(120, 463);
+      await is([0, 120, 390, 583], `${text}: with the page moved up`);
+      await press(page, 'Whole screen');
+      await is([0, 120, 390, 583], `${text}: the whole screen with the keyboard`);
+      await press(page, 'Smaller');
+      await view(0, 763);
+      await is(before, `${text}: without the keyboard again`);
+      await view(100, 381.5, 2);
+      await is(before, `${text}: magnified by the player`);
+      await view(0, 763);
+    }
+    await look(page, 'normal', 'right');
+    // The line that was tapped stays in sight.
+    await text(page).fill(Array.from({ length: 60 }, (_, i) => `Line ${i + 1}`).join('\n'));
+    await press(page, 'Whole screen');
+    await page.touchscreen.tap(200, 640);
+    const lower = () => text(page).evaluate((e) => e.clientHeight - (e.value.slice(0, e.selectionStart).split('\n').length * 30 + 9 - e.scrollTop));
+    const first = await lower();
+    await view(0, 463);
+    await until(async () => await lower() >= 0, async () => `The line that was tapped is ${-await lower()} pixels too low, and was ${first} above the end`);
+    await view(0, 763);
+    await press(page, 'Smaller');
+    const { topEdge } = await shape(page, 'right');
+    await drag(page, topEdge, by(topEdge, 0, 200));
+    await view(0, 463);
+    await is([0, 190, 390, 463], 'A small notebook above the keyboard');
+    assert(await lines(page) >= 4, `A small notebook above the keyboard only shows ${await lines(page)} lines`);
+    await shot(page, 'keyboard');
+    await view(0, 763);
+
+    // On its side, there is only room for the text itself.
+    await page.setViewportSize({ width: 763, height: 390 });
+    await view(0, 190);
+    await is([343, 0, 763, 190], 'On its side');
+    assert(await lines(page) > 3.5, `On its side it only shows ${await lines(page)} lines`);
+    await shot(page, 'keyboard-side');
+    await view(0, 390);
+
+    // The app on Android makes the whole page smaller instead, like someone who resizes the window.
+    await page.evaluate(() => { delete window.visualViewport; Object.defineProperty(window, 'visualViewport', { value: undefined }); });
+    await page.setViewportSize({ width: 390, height: 230 });
+    await is([0, 0, 390, 230], 'A smaller page');
+    await page.setViewportSize(PHONE.viewport);
+    await is([0, 490, 390, 763], 'The larger page again');
+  }
+
+  const PARTS = { button, writing, pressing, resizing, closing, section, list, sharing, offline, signedOut, before035, keyboard };
   await Promise.all(Object.entries(PARTS).map(async ([name, part]) => {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) return;
     const from = Date.now();

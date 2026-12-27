@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
+import { endZoom } from '../lib/pinch.js';
 import { isConfigured } from '../lib/supabase.js';
 import { currentScope } from '../utils/accountScope.js';
 import PlayerNotes from './PlayerNotes.jsx';
+import { pixels } from './pixels.js';
 import { usePlayerNotebook } from './usePlayerNotebook.js';
 import { firstSize, getSide, keepSize, keptSize, narrow, released, shown, stretch, subscribeSide } from './windowSize.js';
 import './notebook.css';
@@ -12,13 +14,16 @@ import './notebook.css';
 const AFTER = 400;
 const PRESSES = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'dblclick', 'auxclick', 'contextmenu'];
 
-// The room for the notebook in the page's own pixels. Text Size makes them larger than the
-// screen's by `zoom`.
+// The room for the notebook, and how much of the page `above` and `below` it is out of sight. In
+// Safari and in Chrome on Android, the keyboard lies over the page, which may also be moved up.
 function measure(room) {
-  const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1, box = room.getBoundingClientRect();
-  // Older browsers give the box in the page's pixels already.
-  const scale = Math.abs(box.width - room.offsetWidth) < 1 ? 1 : zoom;
-  return { width: box.width / scale, height: box.height / scale, zoom };
+  const { zoom, boxes } = pixels(room), box = room.getBoundingClientRect(), view = window.visualViewport;
+  const top = box.top / boxes, bottom = box.bottom / boxes;
+  const hidden = (length) => (length < 2 ? 0 : length); // not only rounded differently
+  // A page that the player has magnified is another matter.
+  const [above, below] = !view || view.scale > 1.01 ? [0, 0]
+    : [hidden(view.offsetTop / zoom - top), hidden(bottom - (view.offsetTop + view.height) / zoom)];
+  return { width: box.width / boxes, height: Math.max(0, bottom - top - above - below), above, below, zoom };
 }
 
 // The player's notebook: a button at the side of every screen, and the window that it opens over
@@ -41,6 +46,7 @@ function Room({ side, charId, children }) {
   const open = phase === 'open', held = open || phase === 'closing';
 
   function show() {
+    endZoom();
     const now = measure(room.current);
     setArea(now);
     setSize((s) => s || firstSize(now));
@@ -70,13 +76,23 @@ function Room({ side, charId, children }) {
     return () => { for (const type of PRESSES) el.removeEventListener(type, press, true); };
   }, []);
 
-  // The screen can be turned, and a browser's window resized.
+  // The screen can be turned, a browser's window resized, and the keyboard opened.
   useLayoutEffect(() => {
     if (!open) return;
-    const watch = new ResizeObserver(() => setArea(measure(room.current)));
+    const look = () => setArea(measure(room.current)), watch = new ResizeObserver(look), view = window.visualViewport;
     watch.observe(room.current);
-    return () => watch.disconnect();
+    for (const type of ['resize', 'scroll']) view?.addEventListener(type, look);
+    return () => { watch.disconnect(); for (const type of ['resize', 'scroll']) view?.removeEventListener(type, look); };
   }, [open]);
+
+  // A tap into the text brings up the keyboard. The line that was tapped stays in sight.
+  const tapped = useRef(0), before = useRef(null);
+  const tap = (e) => { if (e.target.matches('textarea')) tapped.current = e.target.scrollTop + (e.clientY / area.zoom - e.target.getBoundingClientRect().top / pixels(e.target).boxes); };
+  useLayoutEffect(() => {
+    const field = document.activeElement;
+    if (open && area.height < before.current?.height && frame.current.contains(field) && field.matches('textarea')) field.scrollTop = Math.max(field.scrollTop, tapped.current + 30 - field.clientHeight);
+    before.current = area;
+  }, [area]);
 
   useLayoutEffect(() => {
     if (phase !== 'closing') return;
@@ -126,7 +142,8 @@ function Room({ side, charId, children }) {
     {/* The second half of a double click on the cross can land here. */}
     <button type="button" className="notebook-tab" ref={tab} hidden={open} style={colors} onMouseDown={(e) => e.preventDefault()} onClick={(e) => { if (e.detail < 2) show(); }}><span>Notebook</span></button>
     {phase && <section role="dialog" aria-label="Notebook" className="notebook" tabIndex={-1} ref={frame} hidden={phase === 'closed'} data-phase={phase}
-      data-narrow={narrow(area) || undefined} data-whole={whole || undefined} style={{ ...colors, ...!whole && { width: at.width, height: at.height } }}>
+      data-narrow={narrow(area) || undefined} data-whole={whole || undefined} data-low={at.height < 300 || undefined} onPointerDown={tap}
+      style={{ ...colors, bottom: area.below, ...whole ? { top: area.above } : { width: at.width, height: at.height } }}>
       {notebook.book ? <PlayerNotes {...notebook} charId={charId} open={open} cursor={cursor} wide={at.width >= 700} tools={tools} />
         : <Blank tools={tools(false)}>{scope.uid ? 'Opening…' : <>Sign in from <strong>Settings → DM Sync</strong> to keep notes about your characters and sessions.</>}</Blank>}
       {!whole && (narrow(area) ? ['top'] : ['top', 'side', 'corner']).map((name) => <div key={name} className="notebook-grip" data-grip={name} {...grip(name)} />)}
