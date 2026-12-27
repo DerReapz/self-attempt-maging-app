@@ -129,7 +129,7 @@ function AccountApp(props) {
   useRecordingFeed(isConfigured() ? currentScope().uid : null);
   // The recording light stays above every screen, sheets and character creation included.
   return (
-    <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <RecordingBar />
       <div style={{ flex: 1, minHeight: 0, position: 'relative' }}><AppContent {...props}/></div>
       <InventoryOffers />

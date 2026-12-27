@@ -24,7 +24,9 @@ const TEXT_SIZES = [
 
 export function applyTextSize(id) {
   const found = TEXT_SIZES.find(t => t.id === id) || TEXT_SIZES[0];
-  document.documentElement.style.zoom = found.zoom;
+  // Not on the whole page: browsers disagree on whether `dvh` and `vw` grow with it. Below the
+  // body, sizes in % fit the screen everywhere.
+  document.body.style.zoom = found.zoom;
   localStorage.setItem('mage_text_size', id);
 }
 

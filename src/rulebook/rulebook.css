@@ -6,7 +6,7 @@
 .rulebook-open svg { width:20px; height:17px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linejoin:round; }
 
 .rulebook {
-  width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; border:0; box-sizing:border-box;
+  width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; box-sizing:border-box;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background:var(--base); color:var(--ink); overflow:hidden;
 }
@@ -21,7 +21,7 @@
 .rulebook button:disabled { opacity:.4; cursor:default; }
 .rulebook button.primary { background:var(--gold); color:var(--base); }
 .rulebook-bar { border-top:1px solid var(--line); justify-content:center; }
-.rulebook-bar button { font-size:20px; line-height:1; }
+.rulebook-bar button { flex:0 1 44px; min-width:0; padding:6px 0; font-size:20px; line-height:1; }
 .rulebook-bar i { flex:0 1 16px; }
 .rulebook-bar form { display:flex; align-items:center; gap:6px; white-space:nowrap; font:15px system-ui,sans-serif; color:var(--dim); }
 .rulebook-bar input {

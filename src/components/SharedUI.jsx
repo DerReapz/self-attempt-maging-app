@@ -177,7 +177,7 @@ export function Toast({ msg }) {
   const G = useTheme();
   if (!msg) return null;
   return (
-    <div style={{ position: 'fixed', bottom: 80, left: '50%', transform: 'translateX(-50%)', background: G.card, border: `1px solid ${G.gold}`, borderRadius: 4, padding: '10px 20px', fontFamily: 'Cinzel,serif', fontSize: 11, letterSpacing: '.15em', color: G.gold, boxShadow: '0 4px 20px #00000088', zIndex: 999, maxWidth: '90vw', textAlign: 'center', whiteSpace: 'nowrap' }}>
+    <div style={{ position: 'fixed', bottom: 80, left: '50%', transform: 'translateX(-50%)', background: G.card, border: `1px solid ${G.gold}`, borderRadius: 4, padding: '10px 20px', fontFamily: 'Cinzel,serif', fontSize: 11, letterSpacing: '.15em', color: G.gold, boxShadow: '0 4px 20px #00000088', zIndex: 999, maxWidth: '90%', textAlign: 'center', whiteSpace: 'nowrap' }}>
       {msg}
     </div>
   );
