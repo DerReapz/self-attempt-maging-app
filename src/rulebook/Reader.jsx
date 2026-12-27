@@ -50,7 +50,8 @@ function Pages({book,editionId}) {
   const size=room && frame(room.width,book.ratio,zoom);
 
   useLayoutEffect(()=>{
-    const measure=()=>setRoom({width:view.current.clientWidth,height:view.current.clientHeight});
+    // While the book closes it has no size and jumps to its start. That is not a place to keep.
+    const measure=()=>{ if (view.current?.clientHeight) setRoom({width:view.current.clientWidth,height:view.current.clientHeight}); };
     measure();
     const watch=new ResizeObserver(measure);
     watch.observe(view.current);
@@ -65,7 +66,7 @@ function Pages({book,editionId}) {
     setTop(view.current.scrollTop);
   },[size?.width,size?.height,room?.width]);
   function moved() {
-    if (!size) return;
+    if (!size || !view.current?.clientHeight) return;
     const {scrollTop,scrollLeft}=view.current;
     spot.current={page:scrollTop/pageTop(2,size.height),across:(scrollLeft+room.width/2)/Math.max(size.width,room.width)};
     setTop(scrollTop);
