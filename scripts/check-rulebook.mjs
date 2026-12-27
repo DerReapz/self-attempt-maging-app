@@ -133,8 +133,17 @@ try {
   await page.waitForFunction(()=>document.querySelector('.rulebook-pages').clientWidth>500);
   assert.equal(await field.inputValue(),'31');
   assert.ok(await page.locator('.rulebook-page').count()<=5);
+  // A closing book is hidden for a moment before it is gone, and hidden boxes scroll to their start.
+  await page.evaluate(async ()=>{
+    const dialog=document.querySelector('dialog');
+    dialog.style.display='none';
+    await new Promise(done=>setTimeout(done,200));
+    document.querySelector('.rulebook-view').dispatchEvent(new Event('scroll'));
+    dialog.style.display='';
+  });
   await page.keyboard.press('Escape');
   await page.locator('dialog').waitFor({state:'detached'});
+  assert.equal(await page.evaluate(()=>localStorage.getItem('mage_rulebook_page:mummy-the-resurrection')),'31','Closing the book lost the page');
 
   // Later, without a connection to Supabase: at once, at the same page.
   server.closeAllConnections(); server.close();
