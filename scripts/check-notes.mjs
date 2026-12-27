@@ -300,6 +300,11 @@ try {
         await beside(page, place + name, press, twice);
         assert.deepEqual(page.me.written, [], `${place}${name}: something was saved`);
       }
+      // The keyboard reaches the page again as soon as the notebook has closed.
+      await tab(page).click();
+      await press(6, 100);
+      await page.getByRole('button', { name: 'Left', exact: true }).press('Enter');
+      await until(async () => (await rect(tab(page)))[0] === 0, `${place}after a press beside the notebook, the keyboard does not reach the page`);
     });
   }
 
@@ -394,7 +399,7 @@ try {
     const bars = await chromium.launch({ ...chrome, ignoreDefaultArgs: ['--hide-scrollbars'] });
     async function computer() {
       const page = await open(COMPUTER, {}, player(), bars);
-      const still = async (what) => { await page.waitForTimeout(100); assert(await book(page).isVisible(), `${what} closes it`); };
+      const still = async (what) => { await page.waitForTimeout(100); assert(await tab(page).isHidden(), `${what} closes it`); };
       await look(page, 'normal', 'left');
       await tab(page).click();
       await type(page, 'One two three');
@@ -424,6 +429,13 @@ try {
       const { corner } = await shape(page, 'left');
       await drag(page, corner, by(corner, 100, -60), () => type(page, '.'));
       assert.equal(await textOf(page), 'One two thr.ee');
+      // The recording light appears above the pages, and leaves less room.
+      const tall = (await shape(page, 'left')).topEdge;
+      await drag(page, tall, by(tall, 0, -900));
+      await page.evaluate(() => { const light = document.createElement('div'); light.style.flex = '0 0 60px'; document.querySelector('.notebook-room').before(light); });
+      const lower = (await shape(page, 'left')).topEdge;
+      await drag(page, lower, by(lower, 0, 100));
+      assert.equal((await rect(book(page)))[1], 160, 'Below the recording light, the edge does not follow the mouse');
       // A smaller window has less room. The chosen size comes back with the room.
       const chosen = await rect(book(page));
       for (const [width, height] of [[700, 400], [480, 380], [350, 250]]) {
@@ -437,6 +449,8 @@ try {
       const page = await open(null, PHONE);
       page.touch = true;
       await tab(page).tap();
+      // The cursor in the text would bring up the on-screen keyboard.
+      await until(() => book(page).evaluate((e) => e === document.activeElement), 'The notebook itself is not selected');
       await drag(page, [200, 270], [200, 120]);
       await until(async () => await scrolled(page) > 50, 'A swipe does not scroll the page');
       await page.waitForTimeout(400);
@@ -503,7 +517,7 @@ try {
     for (const [way, act] of Object.entries(ways)) {
       await act();
       await until(async () => await book(page).isHidden() && await tab(page).isVisible(), `${way} does not close it`);
-      await page.waitForTimeout(100);
+      await page.waitForTimeout(way === 'Back' ? 600 : 100);
       assert(await book(page).isHidden(), `${way} opens it again`);
       same(await state(page), before, `${way} changes the page`);
       // With the keyboard, the next press of Enter opens it. A mouse must not leave a key that does so.
@@ -566,6 +580,7 @@ try {
     const ways = {
       'Its cross': () => press(page, 'Close the list'),
       Escape: () => page.keyboard.press('Escape'),
+      'Escape in the list': () => item(page, 'General notes').press('Escape'),
       Back: () => back(page),
       'A press on the note beside it': () => page.mouse.click(1440, 500),
     };
@@ -575,7 +590,7 @@ try {
       await shot(page, 'list-over');
       await act();
       await until(async () => !await aside(page).count(), `${way} does not close the list`);
-      assert(await book(page).isVisible(), `${way} closes the notebook too`);
+      assert(await tab(page).isHidden(), `${way} closes the notebook too`);
     }
     await press(page, 'Show the list of notes');
     await page.mouse.click(400, 400);
