@@ -205,6 +205,54 @@ try {
     }
     createRoot(document.querySelector('#root')).render(<ThemeProvider><Fixture/></ThemeProvider>);
   `);
+  // The short messages at the bottom can be read to the end, also a long file name without spaces.
+  await writeFile(dir+'/messages.html', `<meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>*{box-sizing:border-box;margin:0;padding:0}html,body,#root{height:100%}</style>
+    <div id="root"></div><script type="module" src="./messages.jsx"></script>`);
+  await writeFile(dir+'/messages.jsx', `
+    import {createRoot} from 'react-dom/client';
+    import {useState} from 'react';
+    import {ThemeProvider} from '/src/context/ThemeContext.jsx';
+    import {Toast} from '/src/components/SharedUI.jsx';
+    import Settings,{applyTextSize} from '/src/screens/SettingsScreen.jsx';
+    import {useAppUpdates} from '/src/components/AppUpdates.jsx';
+    window.applyTextSize=applyTextSize;
+    const Screen=()=><Settings updates={useAppUpdates()}/>;
+    function Message(){ const [text,say]=useState(''); window.say=say; return <Toast msg={text}/>; }
+    createRoot(document.querySelector('#root')).render(<ThemeProvider>{location.search?<Screen/>:<Message/>}</ThemeProvider>);
+  `);
+  const messages=['Cloud pull failed \u2014 open Settings \u2192 DM Sync for details','Saved to file:///storage/emulated/0/Documents/mage_characters.json'];
+  const complete=async (text,size,where) => {
+    await page.evaluate(size=>applyTextSize(size),size);
+    const wrong=await page.getByText(text).last().evaluate(el=>{
+      const box=el.getBoundingClientRect(), range=document.createRange();
+      range.selectNodeContents(el);
+      return [box.left<0||box.right>innerWidth?'the box is outside the screen':'',
+        [...range.getClientRects()].some(l=>l.left<box.left||l.right>box.right)?'the text is outside the box':'',
+        box.width<innerWidth*.6?'the box is narrow':''].filter(Boolean);
+    });
+    assert.deepEqual(wrong,[],where+', '+size+': '+text);
+  };
+  await page.goto(vite.resolvedUrls.local[0]+dir+'/messages.html');
+  for (const width of [320,360,390]) {
+    await page.setViewportSize({width,height:680});
+    for (const size of ['normal','large','xl']) for (const text of messages) {
+      await page.waitForFunction(text=>window.say&&(say(text),true),text);
+      await page.getByText(text).waitFor();
+      await complete(text,size,width+'px');
+    }
+  }
+  // Settings shows its own in the same way: here, why the export has failed.
+  for (const text of messages) {
+    await page.goto(vite.resolvedUrls.local[0]+dir+'/messages.html?settings');
+    await button('\u2193 Export .mage (JSON)').waitFor();
+    await page.evaluate(text=>{URL.createObjectURL=()=>{throw Error(text);};},text);
+    await button('\u2193 Export .mage (JSON)').tap();
+    await page.getByText(text).waitFor();
+    await complete(text,'xl','Settings');
+  }
+  await page.evaluate(()=>applyTextSize('normal'));
+  console.log('Long messages passed');
   for (const track of ['public','staging']) {
     await page.setViewportSize({width:320,height:680});
     await page.goto(vite.resolvedUrls.local[0]+dir+'/updates.html?'+track);

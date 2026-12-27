@@ -6,6 +6,7 @@ import { useState, useEffect, useSyncExternalStore } from 'react';
 import { useTheme, useSetTheme, THEMES, buildCustomTheme } from '../context/ThemeContext.jsx';
 import { PROVIDERS, WEB_PROVIDERS, getStoredProvider, getStoredKey, getStoredMode, storeMode, getStoredWebProvider, storeWebProvider } from '../utils/aiProvider.js';
 import ProviderBar from '../components/ProviderBar.jsx';
+import { Toast } from '../components/SharedUI.jsx';
 import { getSide, setSide, subscribeSide } from '../notes/windowSize.js';
 import { isConfigured } from '../lib/supabase.js';
 import { exportCharsToJson } from '../utils/storage.js';
@@ -631,16 +632,7 @@ export default function SettingsScreen({updates}) {
         </Section>
       </div>
 
-      {toast ? (
-        <div style={{
-          position: 'fixed', bottom: 80, left: '50%', transform: 'translateX(-50%)',
-          background: G.card, border: `1px solid ${G.gold}`, borderRadius: 3,
-          padding: '8px 18px', color: G.gold, fontFamily: 'Cinzel,serif', fontSize: 11,
-          zIndex: 200, whiteSpace: 'nowrap',
-        }}>
-          {toast}
-        </div>
-      ) : null}
+      <Toast msg={toast} />
     </div>
   );
 }
