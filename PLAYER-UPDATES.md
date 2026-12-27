@@ -69,7 +69,7 @@ GitHub Pages has to be switched on once, after the first run has made gh-pages: 
 - **Back** (since 2.4.13), or a swipe from the edge of an iPhone, goes one step back inside Mage, as in the Android app. On the first screen it leaves Mage. See src/lib/webBack.js.
 - **Android:** the web app also works there. Android keeps the page above its own buttons but still reports the space they take, so scripts/web-app.mjs leaves that space only on iPhones.
 - **Exports** open the iPhone's share sheet, which has Save to Files.
-- **Not on iPhones:** recording for transcripts. It is written for Android.
+- **Not on iPhones:** listening for transcripts. It is written for Android. Before a recording, players in the web app are asked as well and can answer (since 2.4.24).
 
 scripts/web-app.mjs adds the web parts only when `VITE_WEB_APP` is set, so APK builds are not affected. scripts/check-web.mjs tries the result in Chrome, not in Safari.
 
