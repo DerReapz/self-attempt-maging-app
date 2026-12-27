@@ -62,7 +62,8 @@ window.addEventListener('unhandledrejection', (e) => {
 const style = document.createElement('style');
 style.textContent = `
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  html, body, #root { height: 100%; height: 100dvh; background: #080808; color: #e8d9b0; font-family: 'EB Garamond', Georgia, serif; overscroll-behavior: none; }
+  html, body, #root { height: 100%; background: #080808; color: #e8d9b0; font-family: 'EB Garamond', Georgia, serif; overscroll-behavior: none; }
+  html { height: 100dvh; }
   input, textarea, button { font-family: inherit; font-size: inherit; }
   input[type=number]::-webkit-outer-spin-button,
   input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }

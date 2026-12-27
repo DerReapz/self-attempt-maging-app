@@ -1,0 +1,118 @@
+/* The Notebook button at the side of the screen, and the notebook that it opens over the page. */
+.notebook-room { flex:1; min-height:0; position:relative; }
+.notebook-pages { position:relative; height:100%; }
+
+/* As marked by a player: with its middle 61% of the way down. It moves up where the room below it
+   would be too little for the dice button, reward notices and tabs. */
+.notebook-tab {
+  --long:148px; position:absolute; z-index:210; right:0; width:32px; height:var(--long);
+  top:clamp(8px, 61% - var(--long)/2, 100% - 134px - env(safe-area-inset-bottom) - var(--long));
+  display:grid; place-items:center; padding:0; border:1px solid var(--edge); border-right:0; border-radius:4px 0 0 4px; box-shadow:-3px 0 14px #000b;
+  background:var(--card); background:linear-gradient(90deg, var(--card), color-mix(in srgb, var(--accent) 10%, var(--card)) 45%, var(--card));
+  cursor:pointer; touch-action:manipulation; -webkit-user-select:none; user-select:none;
+}
+.notebook-tab span { writing-mode:vertical-rl; transform:rotate(180deg); font:600 13px/1 Cinzel,serif; letter-spacing:.14em; color:var(--accent); white-space:nowrap; }
+.notebook-tab::before, .notebook-tab::after { content:''; position:absolute; left:0; right:0; height:4px; border:solid var(--edge); border-width:1px 0; }
+.notebook-tab::before { top:9px; } .notebook-tab::after { bottom:9px; }
+.notebook-tab[hidden] { visibility:hidden; }
+.notebook-tab:focus-visible { outline:2px solid var(--accent); outline-offset:-4px; }
+[data-side=left] > .notebook-tab { right:auto; left:0; border:1px solid var(--edge); border-left:0; border-radius:0 4px 4px 0; box-shadow:3px 0 14px #000b; }
+[data-side=left] > .notebook-tab span { transform:none; }
+/* Maps have buttons of their own at both edges, so they end where the Notebook button begins. */
+.battlemap-page { --beside:36px; padding:10px; }
+[data-side=right] > .notebook-pages .battlemap-page { padding-right:var(--beside); }
+[data-side=left] > .notebook-pages .battlemap-page { padding-left:var(--beside); }
+@media (max-width:720px) {
+  .notebook-tab { --long:130px; width:28px; }
+  .notebook-tab span { font-size:12px; letter-spacing:.1em; }
+  .battlemap-page { --beside:32px; }
+}
+
+/* The open notebook. */
+.notebook {
+  position:absolute; z-index:210; right:0; bottom:0; max-width:100%; max-height:100%; display:flex; flex-direction:column; outline:0;
+  background:var(--card); color:var(--ink); border:solid var(--edge); border-width:1px 0 0 1px; border-radius:8px 0 0; box-shadow:-8px -6px 36px #000d;
+  font:17px/1.5 'EB Garamond',Georgia,serif; animation:notebook-open .2s ease-out;
+}
+.notebook[hidden] { display:none; }
+.notebook[data-phase=closing] { z-index:209; pointer-events:none; animation:notebook-close .18s ease-in forwards; }
+@keyframes notebook-open { from { clip-path:var(--tab); } to { clip-path:inset(-60px); } }
+@keyframes notebook-close { from { clip-path:inset(-60px); } to { clip-path:var(--tab); visibility:hidden; } }
+[data-side=left] > .notebook { right:auto; left:0; border-width:1px 1px 0 0; border-radius:0 8px 0 0; box-shadow:8px -6px 36px #000d; }
+.notebook-room > .notebook[data-narrow] { border-width:1px 0 0; border-radius:12px 12px 0 0; }
+.notebook-room > .notebook[data-whole] { width:100%; border:0; border-radius:0; box-shadow:none; }
+
+/* Its edges reach a little further than they look, further for a finger than for a mouse. */
+.notebook-grip { --out:4px; --in:8px; position:absolute; touch-action:none; }
+@media (pointer:coarse) { .notebook-grip { --out:10px; --in:14px; } }
+.notebook-grip[data-grip=top] { top:calc(-1*var(--out)); left:0; right:0; height:calc(var(--out) + var(--in)); cursor:ns-resize; }
+.notebook-grip[data-grip=side] { top:0; bottom:0; left:calc(-1*var(--out)); width:calc(var(--out) + 8px); cursor:ew-resize; }
+.notebook-grip[data-grip=corner] { top:-6px; left:-6px; width:20px; height:20px; cursor:nwse-resize; }
+[data-side=left] > .notebook > .notebook-grip[data-grip=side] { left:auto; right:calc(-1*var(--out)); }
+[data-side=left] > .notebook > .notebook-grip[data-grip=corner] { left:auto; right:-6px; cursor:nesw-resize; }
+.notebook-grip::after { content:''; position:absolute; background:var(--edge); border-radius:3px; }
+.notebook-grip[data-grip=top]::after { top:calc(var(--out) + 4px); left:50%; width:40px; height:3px; margin-left:-20px; }
+.notebook-grip[data-grip=side]::after { left:calc(var(--out) + 4px); top:50%; width:3px; height:40px; margin-top:-20px; }
+[data-side=left] > .notebook > .notebook-grip[data-grip=side]::after { left:auto; right:calc(var(--out) + 4px); }
+.notebook[data-narrow] > .notebook-grip[data-grip=top]::after { top:calc(var(--out) + 7px); width:48px; height:4px; margin-left:-24px; }
+
+.notebook-hint { padding:18px 20px; }
+.notebook-hint strong { color:var(--accent); }
+
+/* Beside it, the page can be scrolled, but not used: the press that closes the notebook does nothing else. */
+.notebook-pages[data-held] { -webkit-user-select:none; user-select:none; }
+.notebook-pages[data-held] :is(a,button,input,select,textarea,label,summary,iframe,video,audio,[contenteditable],[draggable=true]) { pointer-events:none !important; }
+
+.notebook .notes { flex:1; min-height:0; display:flex; overflow:hidden; border-radius:inherit; }
+.notebook .notes-page { flex:1; min-width:0; display:flex; flex-direction:column; }
+.notebook .notes-top { flex:none; display:flex; align-items:center; gap:2px; margin:0; padding:14px 8px 8px 10px; border-bottom:1px solid var(--line); }
+.notebook .notes-top :is(input,strong) { flex:1; min-width:0; padding:4px 6px; border:0; background:none; font:600 18px/1.3 Cinzel,serif; color:var(--accent); text-overflow:ellipsis; }
+.notebook .notes-top button { flex:none; display:grid; place-items:center; width:38px; min-height:38px; padding:0; border:0; background:none; color:var(--ink); cursor:pointer; }
+.notebook-icon svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.notebook .notes-page textarea {
+  flex:1; min-height:0; max-width:800px; margin:0 auto; padding:9px 18px 0; border:0; border-radius:0; outline:0; resize:none; line-height:30px;
+  background:repeating-linear-gradient(transparent 0 29px,var(--rule) 29px 30px) 0 9px no-repeat local;
+}
+.notebook .notes-foot { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; box-sizing:border-box; width:100%; max-width:800px; margin:0 auto; padding:10px 16px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); font-size:16px; }
+.notebook .notes-foot > p { flex:1; margin:0; }
+.notebook .notes-foot > [role=alert] { flex:1 1 100%; color:#e0706a; }
+.notebook .notes-foot > .notebook-unseen { flex:1 1 100%; }
+.notebook-readers { flex:1 1 100%; display:flex; align-items:center; gap:10px; min-width:0; color:var(--dim); white-space:nowrap; }
+.notebook .notebook-readers select { flex:1; max-width:none; min-height:38px; padding:4px 8px; }
+.notebook[data-whole]:not([data-narrow]) .notebook-readers { flex:0 1 380px; }
+.notebook[data-whole]:not([data-narrow]) .notebook-readers ~ [role=status] { text-align:right; }
+.notebook[data-whole]:not([data-narrow]) .notes-foot > :is([role=alert],.notebook-unseen) { order:1; }
+.notebook .notes-foot > .notes-more { min-height:36px; padding:0; border:0; }
+.notebook .notes-move { flex:1 1 100%; padding:4px 0; }
+
+/* Very low, such as above the keyboard of a phone on its side, only the text is there. */
+.notebook[data-low] :is(.notes-foot,.notes-sync) { display:none; }
+
+/* The list of notes is beside the text where there is room, and otherwise lies over it. */
+.notebook .notes-list { flex:none; width:270px; padding:0 0 calc(8px + env(safe-area-inset-bottom)); border-width:0 1px 0 0; }
+.notebook .notes:not(.notes-wide) .notes-list { position:absolute; z-index:1; inset:0 auto 0 0; width:min(320px,86%); animation:notebook-list .16s ease-out; }
+.notebook .notes-shade { position:absolute; z-index:1; inset:0; animation:notebook-shade .16s; }
+@keyframes notebook-list { from { transform:translateX(-100%); } }
+@keyframes notebook-shade { from { opacity:0; } }
+.notebook .notes-list-top { gap:8px; padding:12px; }
+.notebook .notes-list-top button { min-height:38px; padding:0 8px; border-color:var(--edge); }
+.notebook .notes-list-top .notes-close { width:38px; border:0; color:var(--ink); }
+.notebook .notes-row { padding-left:calc(var(--depth)*20px); }
+.notebook .notes-row > button { min-height:36px; }
+.notebook .notes-row > button:first-child { display:flex; align-items:center; padding:2px 12px 2px 0; }
+.notebook .notes-row > button:only-child { padding-left:34px; }
+.notebook .notes-row > button:only-child > [aria-hidden]:not(:empty) { flex:none; width:20px; margin:0 0 0 -20px; }
+.notebook .notes-row > button:not(:only-child) > [aria-hidden] { display:none; }
+.notebook .notes-row > button > span:nth-child(2) { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.notebook-eye { flex:none; width:16px; height:16px; margin-left:8px; fill:none; stroke:var(--edge); stroke-width:1.6; }
+.notebook .notes-row .notes-fold { order:-1; width:34px; font-size:0; }
+.notebook .notes-row .notes-fold::before { content:'▾'; font-size:13px; }
+.notebook .notes-sync { padding:8px 12px 0; }
+.notebook .notes-sync p { margin:0; font-size:14px; line-height:1.35; }
+.notebook .notes-sync button { width:auto; min-height:34px; padding:0; border:0; font-size:15px; }
+@media (pointer:coarse) {
+  .notebook .notes-top { padding:11px 4px 5px 6px; }
+  .notebook .notes-top button { width:44px; min-height:44px; }
+  .notebook .notes-row > button, .notebook .notes-list-top button, .notebook .notes-foot > .notes-more, .notebook .notebook-readers select { min-height:44px; }
+}
+@media (prefers-reduced-motion:reduce) { .notebook, .notebook :is(.notes-list,.notes-shade) { animation-duration:1ms !important; } }
