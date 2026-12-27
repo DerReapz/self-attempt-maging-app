@@ -99,7 +99,8 @@ try {
     page.setDefaultTimeout(15000);
     page.on('pageerror', (error) => { console.error(error); process.exitCode = 1; });
     await page.route('**/*', (route) => (new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort()));
-    await page.goto(home);
+    // All parts start together, so on a busy machine the first load takes longer than any later step.
+    await page.goto(home, { timeout: 60000 });
     if (!me) return page;
     await page.evaluate(async (email) => {
       const { supabase } = await import('/src/lib/supabase.js');
