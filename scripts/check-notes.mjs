@@ -7,14 +7,22 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)('playwright-core');
 
-const ME = 'a0000000-0000-4000-8000-000000000001', DM = 'd0000000-0000-4000-8000-000000000001';
+const DM = 'd0000000-0000-4000-8000-000000000001';
 const db = {
   player_notes: [], player_note_tree: [],
-  game_sessions: [{ id: 'c1', name: 'The Salt Road', dm_id: DM }, { id: 'c2', name: 'My own table', dm_id: ME }],
+  game_sessions: [{ id: 'c1', name: 'The Salt Road', dm_id: DM }, { id: 'c2', name: 'My own table', dm_id: 'me' }],
   battlemaps: [{ id: 'm1', session_id: 'c1', width: 1200, height: 800, satellite: { lat: 52.09, lng: 5.12, zoom: 16 } }],
 };
-const user = { id: ME, aud: 'authenticated', role: 'authenticated', email: 'alex@example.test', app_metadata: {}, user_metadata: {} };
-const token = `x.${Buffer.from(JSON.stringify({ sub: ME, exp: 4e9 })).toString('base64url')}.x`;
+// Every page of this check signs in as a player of its own, so that they don't disturb each other.
+const players = new Map();
+function player() {
+  const id = `a0000000-0000-4000-8000-${String(players.size + 1).padStart(12, '0')}`;
+  const token = `x.${Buffer.from(JSON.stringify({ sub: id, exp: 4e9 })).toString('base64url')}.x`;
+  const me = { id, token, email: `player${players.size + 1}@example.test`, written: [] }; // written: whatever the app writes that is not a note
+  me.user = { id, aud: 'authenticated', role: 'authenticated', email: me.email, app_metadata: {}, user_metadata: {} };
+  players.set(token, me);
+  return me;
+}
 let made = 0;
 
 // The few kinds of questions that the notebook asks PostgREST.
@@ -35,19 +43,25 @@ function rows(name, method, params, sent) {
   }
   return [201, table.slice(-1)];
 }
-function answer(path, method, params, sent) {
-  if (path === '/auth/v1/token') return [200, { access_token: token, refresh_token: 'r', token_type: 'bearer', expires_in: 1e6, expires_at: 4e9, user }];
-  if (path === '/auth/v1/user') return [200, user];
+function answer(me, path, method, params, sent) {
+  if (path === '/auth/v1/token') {
+    const { token, user } = [...players.values()].find((p) => p.email === sent.email);
+    return [200, { access_token: token, refresh_token: 'r', token_type: 'bearer', expires_in: 1e6, expires_at: 4e9, user }];
+  }
+  if (path === '/auth/v1/user') return [200, me.user];
   if (path === '/rest/v1/rpc/satellite_map') return [200, { key: 'k', people: [] }];
   const name = path.match(/^\/rest\/v1\/(\w+)$/)?.[1];
-  return name in db ? rows(name, method, params, sent) : [200, []];
+  if (method !== 'GET' && !/^player_note/.test(name) && !/\/rpc\//.test(path)) me?.written.push(`${method} ${path}`);
+  const found = name in db ? rows(name, method, params, sent) : [200, []];
+  return name === 'game_sessions' ? [200, found[1].map((c) => ({ ...c, dm_id: c.dm_id === 'me' ? me.id : c.dm_id }))] : found;
 }
 const server = http.createServer(async (request, reply) => {
   const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'content-type': 'application/json' };
   if (request.method === 'OPTIONS') return reply.writeHead(200, headers).end();
   let body = ''; for await (const part of request) body += part;
   const { pathname, searchParams } = new URL(request.url, 'http://x');
-  const [status, data] = answer(pathname, request.method, searchParams, body && JSON.parse(body));
+  const me = players.get(request.headers.authorization?.slice(7));
+  const [status, data] = answer(me, pathname, request.method, searchParams, body && JSON.parse(body));
   reply.writeHead(status, headers).end(JSON.stringify(data));
 });
 await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
@@ -60,17 +74,22 @@ try {
   await vite.listen();
   const home = vite.resolvedUrls.local[0];
   browser = await chromium.launch(process.env.CHROME ? {} : { channel: 'chrome' });
-  async function open(size, options) {
+  async function until(test, what) {
+    for (let i = 0; i < 100; i++) { if (await test()) return; await new Promise((done) => { setTimeout(done, 50); }); }
+    assert.fail(typeof what === 'function' ? what() : what);
+  }
+  async function open(size, options, me = player()) {
     const page = await (await browser.newContext({ viewport: size, ...options })).newPage();
+    page.me = me;
     page.setDefaultTimeout(15000);
     page.on('pageerror', (error) => { console.error(error); process.exitCode = 1; });
     await page.route('**/*', (route) => (new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort()));
     await page.goto(home);
-    await page.evaluate(async () => {
+    await page.evaluate(async (email) => {
       const { supabase } = await import('/src/lib/supabase.js');
-      await supabase.auth.signInWithPassword({ email: 'alex@example.test', password: 'x' });
-    });
-    await page.waitForFunction(() => import('/src/utils/accountScope.js').then((m) => m.currentScope().uid));
+      await supabase.auth.signInWithPassword({ email, password: 'x' });
+    }, me.email);
+    await until(() => page.evaluate(() => import('/src/utils/accountScope.js').then((m) => m.currentScope().uid)), 'Not signed in');
     await page.evaluate(async () => {
       const { createEditionDefaultSheet, getEdition, listEditions } = await import('/src/editions/registry.js');
       const { createCharacterRecord, saveAll } = await import('/src/utils/storage.js');
@@ -142,16 +161,363 @@ try {
     applyTextSize('normal');
     return found;
   }
-  const page = await open({ width: 1486, height: 756 }), found = [];
-  await everywhere(page, async (where) => {
-    for (const [what, [width, height]] of Object.entries(SCREENS)) {
-      await page.setViewportSize({ width, height });
-      found.push(...(await page.evaluate(faults)).map((fault) => `${where}, ${what}, ${fault}`));
-      if (what === 'a computer' || what === 'a phone') await shot(page, `button-${where}-${what}`);
-    }
-    await page.setViewportSize({ width: 1486, height: 756 });
+  async function button() {
+    const page = await open(COMPUTER), found = [];
+    await everywhere(page, async (where) => {
+      for (const [what, [width, height]] of Object.entries(SCREENS)) {
+        await page.setViewportSize({ width, height });
+        found.push(...(await page.evaluate(faults)).map((fault) => `${where}, ${what}, ${fault}`));
+        if (what === 'a computer' || what === 'a phone') await shot(page, `button-${where}-${what}`);
+      }
+      await page.setViewportSize(COMPUTER);
+    });
+    assert.equal(found.length, 0, `${found.length} faults, such as\n${found.slice(0, 12).join('\n')}`);
+  }
+
+  const COMPUTER = { width: 1486, height: 756 }, PHONE = { viewport: { width: 390, height: 763 }, hasTouch: true, isMobile: true };
+  const devices = (check) => Promise.all([['a computer', COMPUTER], ['a phone', null, PHONE]].map(async ([what, ...size]) => {
+    const page = await open(...size);
+    page.touch = what === 'a phone';
+    await check(page, what);
+  }));
+  const tab = (page) => page.getByRole('button', { name: 'Notebook', exact: true });
+  const book = (page) => page.getByRole('dialog', { name: 'Notebook' });
+  const title = (page) => book(page).getByRole('textbox', { name: 'Title' });
+  const text = (page) => book(page).getByRole('textbox', { name: /^Text of/ });
+  // Once the note is read, a computer has the cursor in the text.
+  async function type(page, words) {
+    await until(() => text(page).evaluate((e) => !e.readOnly && e === document.activeElement), 'The cursor is not in the text');
+    await page.keyboard.type(words);
+  }
+  const textOf = (page) => text(page).inputValue();
+  const says = (page, words) => book(page).getByText(words, { exact: true }).waitFor();
+  const sheet = async (page, id) => { await page.getByText(`Ana (${id})`).first().click(); await page.locator('.dice-open').waitFor(); };
+  const rect = (locator) => locator.evaluate((e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); });
+  const note = (page, subject) => db.player_notes.find((row) => row.user_id === page.me.id && row.subject === subject);
+
+  // The page of the character whose sheet is open, and typing in it.
+  async function writing() {
+    const page = await open(COMPUTER);
+    await sheet(page, 'mage-ascension-2e');
+    await tab(page).click();
+    assert.deepEqual(await rect(book(page)), [1066, 227, 1486, 756], 'It opens at the lower right, 420 by 529');
+    assert.equal(await title(page).inputValue(), 'Ana (mage-ascension-2e)');
+    assert(await tab(page).isHidden(), 'The button is still there');
+    await type(page, 'Met a stranger at the docks.');
+    await says(page, 'Saved');
+    assert.equal(note(page, 'mage-ascension-2e').content, 'Met a stranger at the docks.');
+    await shot(page, 'open-a computer');
+  }
+
+  // Everything that a press on the page could have changed.
+  const state = (page) => page.evaluate(() => {
+    const pages = document.querySelector('.notebook-pages');
+    const values = [...pages.querySelectorAll('input,select,textarea')].map((e) => [e.value, e.checked]);
+    const kept = Object.entries(localStorage).filter(([key]) => !/^mage_note/.test(key)).sort();
+    return JSON.stringify([pages.innerHTML, values, kept, !!document.querySelector('dialog[open]')]);
   });
-  assert.equal(found.length, 0, `${found.length} faults, such as\n${found.slice(0, 12).join('\n')}`);
+  // One control of each kind that can be pressed beside the notebook, and a place without any. The
+  // edge of the notebook reaches 10 pixels further than it looks.
+  const controls = (page) => page.evaluate(() => {
+    const kinds = new Map(), edge = document.querySelector('[role=dialog]').getBoundingClientRect();
+    for (const e of document.querySelectorAll('.notebook-pages *')) {
+      if (!e.matches('button,input,select,textarea,a,label,summary,canvas,.leaflet-container') && !(e.onclick || e.style.cursor === 'pointer')) continue;
+      const b = e.getBoundingClientRect(), x = b.left + Math.min(b.width / 2, 200), y = b.top + b.height / 2;
+      if (b.width && x > 0 && y > 0 && y < innerHeight && x < innerWidth && !(x > edge.left - 12 && x < edge.right + 12 && y > edge.top - 12)) kinds.set(`${e.localName} ${e.type || ''} ${e.className || e.getAttribute('style')}`.trim(), [x, y]);
+    }
+    return [...kinds, ['the page itself', [6, edge.top / 2]]];
+  });
+  function same(now, before, what) {
+    let at = 0;
+    while (at < now.length && now[at] === before[at]) at++;
+    assert(now === before, `${what}: ${before.slice(at - 60, at + 100)} -> ${now.slice(at - 60, at + 100)}`);
+  }
+  // The state once nothing changes any more. The app's own backup of the characters changes a button.
+  async function settled(page, where) {
+    await until(() => page.evaluate(() => import('/src/lib/vault.js').then((m) => ['idle', 'error'].includes(m.getVaultStatus()))), 'The backup takes too long');
+    let now;
+    await until(async () => { const last = now; now = await state(page); await page.waitForTimeout(300); return now === last; }, `${where} keeps changing by itself`);
+    return now;
+  }
+  async function beside(page, where, press, twice) {
+    const before = await settled(page, where);
+    await tab(page).click();
+    const found = await controls(page);
+    assert(found.length > 3, `${where}: only ${found.map(([what]) => what)}`);
+    for (const [what, [x, y]] of found) for (const act of [press, twice]) {
+      if (await tab(page).isVisible()) await tab(page).click();
+      await act(x, y);
+      await until(() => tab(page).isVisible(), `${where}: a press on ${what} beside the notebook does not close it`);
+      same(await state(page), before, `${where}: a press on ${what} beside the notebook changes the page`);
+      assert(!await page.evaluate(() => document.querySelector('.notebook-pages').contains(document.activeElement)), `${where}: a press on ${what} beside the notebook selects it`);
+    }
+    await page.waitForTimeout(500);
+    assert(await book(page).isHidden(), `${where}: still open`);
+    return found;
+  }
+  async function pressing() {
+    await devices(async (page, what) => {
+      const { touch } = page;
+      const press = (x, y) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+      const twice = async (x, y) => { if (!touch) return page.mouse.dblclick(x, y); await press(x, y); await press(x, y); };
+      const place = `${what}, `;
+      await beside(page, `${place}Characters`, press, twice);
+      await sheet(page, 'mage-ascension-2e');
+      const [, [x, y]] = (await beside(page, `${place}a sheet`, press, twice)).find(([kind]) => /^button/.test(kind));
+      const before = await state(page);
+      await press(x, y);
+      await until(async () => await state(page) !== before, 'After it has closed, the page can be used again');
+      await leave(page);
+      for (const name of ['Map', 'Settings']) {
+        await page.locator('#mage-nav').getByRole('button', { name }).click();
+        if (name === 'Map') { await page.locator('.leaflet-control-zoom').waitFor(); await page.getByRole('button', { name: 'DRAW', exact: true }).click(); }
+        page.me.written.length = 0;
+        await beside(page, place + name, press, twice);
+        assert.deepEqual(page.me.written, [], `${place}${name}: something was saved`);
+      }
+    });
+  }
+
+  // Drags with the mouse or a finger. `held` is asked before letting go.
+  async function drag(page, from, to, held) {
+    const frame = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+    const points = [1, 2, 3, 4, 5].map((i) => from.map((start, n) => start + (to[n] - start) * i / 5));
+    if (!page.touch) {
+      await page.mouse.move(...from);
+      await page.mouse.down();
+      for (const point of points) await page.mouse.move(...point);
+      await frame(); await held?.();
+      return page.mouse.up();
+    }
+    page.cdp ||= await page.context().newCDPSession(page);
+    const send = (type, ...at) => page.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) });
+    await send('touchStart', from);
+    for (const point of points) await send('touchMove', point);
+    await frame(); await held?.();
+    await send('touchEnd');
+    await frame();
+  }
+  const look = (page, text, side) => page.evaluate(async ([text, side]) => {
+    (await import('/src/screens/SettingsScreen.jsx')).applyTextSize(text);
+    (await import('/src/notes/windowSize.js')).setSide(side);
+  }, [text, side]);
+  const TEXT = { normal: 1, large: 1.12, xl: 1.25 };
+  // The notebook in the screen's pixels, and the places to drag it by.
+  async function shape(page, side) {
+    const [left, top, right, bottom] = await rect(book(page)), x = side === 'right' ? left + 3 : right - 3;
+    return { left, top, right, bottom, topEdge: [(left + right) / 2, top + 3], sideEdge: [x, (top + bottom) / 2], corner: [x, top + 3] };
+  }
+  const by = ([x, y], dx, dy) => [x + dx, y + dy];
+
+  async function resizing() {
+    await devices(async (page, what) => {
+      const { width, height } = page.viewportSize();
+      await tab(page).click();
+      for (const [text, zoom] of Object.entries(TEXT)) for (const side of ['right', 'left']) {
+        await look(page, text, side);
+        const where = `${what}, ${text}, ${side}`, out = side === 'right' ? -1 : 1;
+        const start = await shape(page, side);
+        const is = async (wider, higher, how) => {
+          const wanted = [start.left - (side === 'right' ? wider : 0), start.top - higher, start.right + (side === 'left' ? wider : 0), start.bottom];
+          const now = await rect(book(page));
+          assert(now.every((edge, i) => Math.abs(edge - wanted[i]) <= 1), `${where}, ${how}: ${now} instead of ${wanted}`);
+        };
+        const pull = async (edge, wider, higher, result = [wider, higher]) => {
+          const from = (await shape(page, side))[edge];
+          await drag(page, from, by(from, out * wider, -higher), () => is(...result, `${edge} by ${wider} and ${higher}, held`));
+          await is(...result, `${edge} by ${wider} and ${higher}`);
+        };
+        await pull('topEdge', 0, 0);
+        // A finger at the side of a phone scrolls the text, or nothing.
+        if (page.touch) await pull('sideEdge', 40, 0, [0, 0]);
+        await pull('topEdge', 50, 40, [0, 40]);
+        const from = (await shape(page, side)).topEdge;
+        await drag(page, from, by(from, 0, 40));
+        await is(0, 0, 'back');
+        if (!page.touch) {
+          await pull('sideEdge', 60, 30, [60, 0]);
+          const { corner } = await shape(page, side);
+          await drag(page, corner, by(corner, -60 * out, 30));
+          await is(0, -30, 'the corner');
+          const again = (await shape(page, side)).corner;
+          await drag(page, again, by(again, 0, -30));
+          await is(0, 0, 'back');
+        }
+
+        // As small as it can be, and as large.
+        const one = page.touch ? 'topEdge' : 'corner', small = (await shape(page, side))[one];
+        await drag(page, small, [width / 2, height + 300].map((v, n) => (n || page.touch ? v : side === 'right' ? width + 300 : -300)));
+        const least = await shape(page, side);
+        assert.deepEqual([least.right - least.left, least.bottom - least.top].map(Math.round), [page.touch ? width : Math.round(280 * zoom), Math.round(200 * zoom)], `${where}: the smallest size`);
+        await drag(page, least[one], [side === 'right' || page.touch ? 9 : width - 9, 9]);
+        assert.deepEqual(await rect(book(page)), [0, 0, width, height], `${where}: let go in the corner of the screen, it fills it`);
+        await book(page).getByRole('button', { name: 'Smaller' }).click();
+        const before = await shape(page, side);
+        assert.deepEqual([before.right - before.left, before.bottom - before.top].map(Math.round), [page.touch ? width : Math.round(280 * zoom), Math.round(200 * zoom)], `${where}: the size before the whole screen`);
+        await drag(page, before[one], start[one]);
+        await is(0, 0, 'at the start again');
+      }
+    });
+  }
+
+  // The ways to close it, after which it opens again as it was: the same note, size and cursor.
+  async function closing() {
+    const page = await open(COMPUTER);
+    await sheet(page, 'mage-ascension-2e');
+    await tab(page).click();
+    await type(page, 'One two');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
+    const { corner } = await shape(page, 'right');
+    await drag(page, corner, by(corner, -100, 200)); // now the cross is right above the button
+    const size = await rect(book(page)), before = await settled(page, 'The sheet');
+    const x = book(page).getByRole('button', { name: 'Close' });
+    const ways = {
+      Escape: () => page.keyboard.press('Escape'),
+      'The cross': () => x.click(),
+      'A double click on the cross': () => x.dblclick(),
+      Back: () => back(page),
+      'A press beside it': () => page.mouse.click(400, 400),
+      'The cross, with the keyboard': () => x.press('Enter'),
+    };
+    let text = 'One ';
+    for (const [way, act] of Object.entries(ways)) {
+      await act();
+      await until(async () => await book(page).isHidden() && await tab(page).isVisible(), `${way} does not close it`);
+      await page.waitForTimeout(100);
+      assert(await book(page).isHidden(), `${way} opens it again`);
+      same(await state(page), before, `${way} changes the page`);
+      // With the keyboard, the next press of Enter opens it. A mouse must not leave a key that does so.
+      const focused = await tab(page).evaluate((e) => e === document.activeElement);
+      assert.equal(focused, /Escape|Back|keyboard/.test(way), `${way}: the button is ${focused ? '' : 'not '}selected`);
+      if (focused) await page.keyboard.press('Enter'); else await tab(page).click();
+      assert.deepEqual(await rect(book(page)), size, `${way}: another size`);
+      await type(page, '.');
+      text += '.';
+      assert.equal(await textOf(page), `${text}two`, `${way}: another place for the cursor`);
+    }
+    await says(page, 'Saved');
+    await page.reload();
+    await page.locator('#mage-nav').getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Left', exact: true }).click();
+    await tab(page).click();
+    const [left, top, right, bottom] = await rect(book(page));
+    assert.deepEqual([left, 1486 - right, top, bottom], [0, size[0], size[1], size[3]], 'After a restart: the same size, on the other side');
+    await until(async () => await textOf(page) === `${text}two`, 'After a restart: another note than the one that was open');
+  }
+
+  // On a phone, a section of the sheet can be open under the notebook.
+  async function section() {
+    const page = await open(null, PHONE);
+    await sheet(page, 'mage-ascension-2e');
+    await page.waitForTimeout(300);
+    await page.touchscreen.tap(120, 330);
+    await page.getByRole('button', { name: 'Back to sheet' }).waitFor();
+    await page.locator('.zoom-layer').waitFor({ state: 'detached' });
+    const before = await settled(page, 'The section');
+    for (const [way, act] of [['Escape', () => page.keyboard.press('Escape')], ['Back', () => back(page)]]) {
+      await tab(page).tap();
+      await act();
+      await until(() => book(page).isHidden(), `${way} does not close the notebook`);
+      same(await state(page), before, `${way} also closes the section`);
+      await shot(page, `section-${way}`);
+    }
+  }
+
+  // The list of notes and folders: where it is, how it closes, and what can be done in it.
+  const aside = (page) => book(page).getByRole('complementary', { name: 'Notes and folders' });
+  const item = (page, name) => aside(page).getByRole('button', { name, exact: true });
+  const press = (page, name) => book(page).getByRole('button', { name, exact: true }).click();
+  // The row that this page's player has stored under a title, and the title of what it is in.
+  function stored(page, wanted) {
+    const mine = db.player_note_tree.filter((r) => r.user_id === page.me.id), row = mine.find((r) => r.title === wanted);
+    const up = mine.find((r) => r.subject === row?.parent);
+    return row && { kind: row.kind, in: row.parent && (up?.title || row.parent), position: row.position, removed: !!row.removed };
+  }
+  const isStored = (page, wanted, values) => until(() => {
+    const row = stored(page, wanted);
+    return row && Object.entries(values).every(([key, value]) => row[key] === value);
+  }, () => `${wanted} should be ${JSON.stringify(values)}, but is ${JSON.stringify(stored(page, wanted))}`);
+
+  async function list() {
+    const page = await open(COMPUTER);
+    await tab(page).click();
+    assert.equal(await title(page).inputValue(), 'General notes', 'The first page to open where there is no character');
+    const ways = {
+      'Its cross': () => press(page, 'Close the list'),
+      Escape: () => page.keyboard.press('Escape'),
+      Back: () => back(page),
+      'A press on the note beside it': () => page.mouse.click(1440, 500),
+    };
+    for (const [way, act] of Object.entries(ways)) {
+      await press(page, 'Show the list of notes');
+      assert.deepEqual(await rect(aside(page)), [1067, 228, 1387, 756], 'The list lies over the note');
+      await shot(page, 'list-over');
+      await act();
+      await until(async () => !await aside(page).count(), `${way} does not close the list`);
+      assert(await book(page).isVisible(), `${way} closes the notebook too`);
+    }
+
+    // On the whole screen it is always there, and the lines stay short enough to read.
+    await press(page, 'Whole screen');
+    assert.deepEqual(await rect(aside(page)), [0, 0, 270, 756]);
+    assert.deepEqual(await rect(text(page)).then(([left, , right]) => [left, right]), [478, 1278]);
+    assert.equal(await book(page).getByRole('button', { name: 'Show the list of notes' }).count(), 0);
+    await shot(page, 'list-whole');
+
+    // A new folder and a note in it. After its name, the text follows.
+    await press(page, '＋ Folder');
+    await page.keyboard.type('Sessions');
+    await page.keyboard.press('Enter');
+    await isStored(page, 'Sessions', { kind: 'folder', in: null });
+    await press(page, '＋ Note');
+    await page.keyboard.type('Session 12');
+    await page.keyboard.press('Enter');
+    await type(page, 'The chantry has a cellar.');
+    await isStored(page, 'Session 12', { kind: 'note', in: 'Sessions' });
+    await says(page, 'Saved');
+    await item(page, 'General notes').click();
+    assert.equal(await textOf(page), '');
+    await item(page, 'Session 12').click();
+    await until(async () => await textOf(page) === 'The chantry has a cellar.', 'The note is empty');
+
+    // Elsewhere: chosen below the note, or dragged.
+    await press(page, 'Move or delete');
+    await book(page).getByLabel('Under').selectOption({ label: 'Characters' });
+    await isStored(page, 'Session 12', { in: 'folder:characters' });
+    const middle = async (name, part = 0.5) => { const [left, top, , bottom] = await rect(item(page, name)); return [left + 60, top + (bottom - top) * part]; };
+    await drag(page, await middle('Session 12'), await middle('Sessions'));
+    await isStored(page, 'Session 12', { in: 'Sessions' });
+    await drag(page, await middle('Session 12'), await middle('General notes', 0.1));
+    await isStored(page, 'Session 12', { in: null, position: -3 }); // above General notes, which is at -2
+
+    // Renamed, deleted and restored.
+    await title(page).fill('The cellar');
+    await isStored(page, 'The cellar', { in: null, removed: false });
+    await press(page, 'Delete note');
+    await isStored(page, 'The cellar', { removed: true });
+    assert.equal(await item(page, 'The cellar').count(), 0);
+    await aside(page).getByText('Deleted (1)').click();
+    await press(page, 'Restore');
+    await isStored(page, 'The cellar', { removed: false });
+    await until(async () => await textOf(page) === 'The chantry has a cellar.', 'The restored note is empty');
+
+    // A character's page stays as long as the character.
+    await item(page, 'Characters').click();
+    await item(page, 'Ana (mummy-the-resurrection)').click();
+    assert.equal(await title(page).inputValue(), 'Ana (mummy-the-resurrection)');
+    assert.equal(await book(page).getByRole('button', { name: /delete/i }).count(), 0, 'A character has to be deleted in the app, not here');
+    const names = await aside(page).getByText('Ana (', { exact: false }).evaluateAll((all) => all.map((e) => [getComputedStyle(e).textOverflow, e.getBoundingClientRect().right < 270]));
+    assert(names.length >= 6 && names.every(([end, inside]) => end === 'ellipsis' && inside), `Long names do not end in …: ${JSON.stringify(names)}`);
+    await shot(page, 'list-tree');
+  }
+
+  const PARTS = { button, writing, pressing, resizing, closing, section, list };
+  await Promise.all(Object.entries(PARTS).map(async ([name, part]) => {
+    if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) return;
+    const from = Date.now();
+    await part();
+    console.log(name, `${((Date.now() - from) / 1000).toFixed(1)} s`);
+  }));
 } finally {
   await browser?.close();
   await vite?.close();
