@@ -32,10 +32,12 @@
 .notebook {
   position:absolute; z-index:210; right:0; bottom:0; max-width:100%; max-height:100%; display:flex; flex-direction:column; outline:0;
   background:var(--card); color:var(--ink); border:solid var(--edge); border-width:1px 0 0 1px; border-radius:8px 0 0; box-shadow:-8px -6px 36px #000d;
-  font:17px/1.5 'EB Garamond',Georgia,serif;
+  font:17px/1.5 'EB Garamond',Georgia,serif; animation:notebook-open .2s ease-out;
 }
 .notebook[hidden] { display:none; }
-.notebook[data-phase=closing] { pointer-events:none; }
+.notebook[data-phase=closing] { z-index:209; pointer-events:none; animation:notebook-close .18s ease-in forwards; }
+@keyframes notebook-open { from { clip-path:var(--tab); } to { clip-path:inset(-60px); } }
+@keyframes notebook-close { from { clip-path:inset(-60px); } to { clip-path:var(--tab); visibility:hidden; } }
 [data-side=left] > .notebook { right:auto; left:0; border-width:1px 1px 0 0; border-radius:0 8px 0 0; box-shadow:8px -6px 36px #000d; }
 .notebook-room > .notebook[data-narrow] { border-width:1px 0 0; border-radius:12px 12px 0 0; }
 .notebook-room > .notebook[data-whole] { width:100%; border:0; border-radius:0; box-shadow:none; }
@@ -86,8 +88,10 @@
 
 /* The list of notes is beside the text where there is room, and otherwise lies over it. */
 .notebook .notes-list { flex:none; width:270px; padding:0 0 calc(8px + env(safe-area-inset-bottom)); border-width:0 1px 0 0; }
-.notebook .notes:not(.notes-wide) .notes-list { position:absolute; z-index:1; inset:0 auto 0 0; width:min(320px,86%); }
-.notebook .notes-shade { position:absolute; z-index:1; inset:0; }
+.notebook .notes:not(.notes-wide) .notes-list { position:absolute; z-index:1; inset:0 auto 0 0; width:min(320px,86%); animation:notebook-list .16s ease-out; }
+.notebook .notes-shade { position:absolute; z-index:1; inset:0; animation:notebook-shade .16s; }
+@keyframes notebook-list { from { transform:translateX(-100%); } }
+@keyframes notebook-shade { from { opacity:0; } }
 .notebook .notes-list-top { gap:8px; padding:12px; }
 .notebook .notes-list-top button { min-height:38px; padding:0 8px; border-color:var(--edge); }
 .notebook .notes-list-top .notes-close { width:38px; border:0; color:var(--ink); }
@@ -109,3 +113,4 @@
   .notebook .notes-top button { width:44px; min-height:44px; }
   .notebook .notes-row > button, .notebook .notes-list-top button, .notebook .notes-foot > .notes-more, .notebook .notebook-readers select { min-height:44px; }
 }
+@media (prefers-reduced-motion:reduce) { .notebook, .notebook :is(.notes-list,.notes-shade) { animation-duration:1ms !important; } }

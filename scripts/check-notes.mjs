@@ -207,7 +207,12 @@ try {
   const textOf = (page) => text(page).inputValue();
   const says = (page, words) => book(page).getByText(words, { exact: true }).waitFor();
   const sheet = async (page, id) => { await page.getByText(`Ana (${id})`).first().click(); await page.locator('.dice-open').waitFor(); };
-  const rect = (locator) => locator.evaluate((e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); });
+  // Where something is, once it has arrived there.
+  async function rect(locator) {
+    await locator.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime < Infinity).map((a) => a.finished)));
+    const { x, y, width, height } = await locator.boundingBox();
+    return [x, y, x + width, y + height].map(Math.round);
+  }
   const note = (page, subject) => db.player_notes.find((row) => row.user_id === page.me.id && row.subject === subject);
 
   // The page of the character whose sheet is open, and typing in it.
@@ -294,7 +299,7 @@ try {
   }
 
   // Drags with the mouse or a finger. `held` is asked before letting go.
-  async function drag(page, from, to, held) {
+  async function drag(page, from, to, held, hold = 0) {
     const frame = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
     const points = [1, 2, 3, 4, 5].map((i) => from.map((start, n) => start + (to[n] - start) * i / 5));
     if (!page.touch) {
@@ -307,6 +312,7 @@ try {
     page.cdp ||= await page.context().newCDPSession(page);
     const send = (type, ...at) => page.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) });
     await send('touchStart', from);
+    await page.waitForTimeout(hold);
     for (const point of points) await send('touchMove', point);
     await frame(); await held?.();
     await send('touchEnd');
@@ -473,6 +479,11 @@ try {
       await until(async () => !await aside(page).count(), `${way} does not close the list`);
       assert(await book(page).isVisible(), `${way} closes the notebook too`);
     }
+    await press(page, 'Show the list of notes');
+    await page.mouse.click(400, 400);
+    await book(page).waitFor({ state: 'hidden' });
+    await tab(page).click();
+    assert.equal(await aside(page).count(), 0, 'It opens on the list instead of the note');
 
     // On the whole screen it is always there, and the lines stay short enough to read.
     await press(page, 'Whole screen');
@@ -541,6 +552,49 @@ try {
     await press(page, 'Move or delete');
     await press(page, 'Delete note');
     await isStored(page, 'Ana (mummy-the-resurrection)', { removed: true });
+  }
+
+  // A row follows the mouse or finger and lands where that is, at every text size.
+  async function dragging() {
+    await devices(async (page, what) => {
+      const name = 'Ana (mage-ascension-2e)', next = 'Ana (mage-ascension-unconfirmed)';
+      const first = () => aside(page).locator('[data-row]').evaluateAll((all) => all.findIndex((r) => r.dataset.row === 'mage-ascension-2e'));
+      for (const older of [false, true]) {
+        // Browsers from before 2024 tell where something is as if the text had its normal size.
+        if (older) await page.evaluate(() => {
+          const real = Element.prototype.getBoundingClientRect;
+          Element.prototype.getBoundingClientRect = function () {
+            const b = real.call(this), zoom = document.body.contains(this) && parseFloat(document.body.style.zoom) || 1;
+            return new DOMRect(b.x / zoom, b.y / zoom, b.width / zoom, b.height / zoom);
+          };
+        });
+        for (const [size, zoom] of Object.entries(TEXT)) {
+          await look(page, size, 'right');
+          await tab(page).click();
+          const where = `${what}, ${size}${older ? ', an older browser' : ''}`, { topEdge, top } = await shape(page, 'right');
+          await drag(page, topEdge, by(topEdge, 0, -30));
+          assert.equal((await rect(book(page)))[1], top - 30, `${where}: the notebook does not follow`);
+          await drag(page, by(topEdge, 0, -30), topEdge);
+          await press(page, 'Show the list of notes');
+          if (await item(page, 'Characters').locator('..').getAttribute('data-fold') === 'closed') await item(page, 'Characters').click().then(() => press(page, 'Show the list of notes'));
+          for (const [place, index] of [['General notes', 0], [next, 2]]) {
+            const at = async (name, part) => { const [left, top, , bottom] = await rect(item(page, name)); return [left + 60, top + (bottom - top) * part]; };
+            const to = await at(place, 0.1);
+            await drag(page, await at(name, 0.5), to, async () => {
+              const [left, top, , bottom] = await rect(book(page).locator('.notes-ghost'));
+              const off = [left - 12 * zoom - to[0], (top + bottom) / 2 - to[1]];
+              assert(off.every((v) => Math.abs(v) <= 2), `${where}: its name is ${off} away`);
+              assert.equal(await item(page, place).locator('..').getAttribute('data-drop'), 'before', `${where}: it would land elsewhere`);
+            }, 400);
+            await until(async () => await first() === index, async () => `${where}: it landed at ${await first()} instead of ${index}`);
+            await page.waitForTimeout(60); // right after it was let go, a press does not count
+          }
+          await press(page, 'Close the list');
+          await press(page, 'Close');
+          await book(page).waitFor({ state: 'hidden' });
+        }
+      }
+    });
   }
 
   // The player decides for each note whether the DM can read it. Only what the server has
@@ -778,7 +832,56 @@ try {
     await is([0, 490, 390, 763], 'The larger page again');
   }
 
-  const PARTS = { button, writing, pressing, resizing, closing, section, list, sharing, offline, signedOut, before035, keyboard };
+  // It grows out of the button and shrinks back into it. In the page: what can be seen at the start
+  // and at the end of the movement that `act` begins, and where the button is.
+  const moves = (page, act) => page.evaluate(async (act) => {
+    document.querySelector({ open: '.notebook-tab', close: '.notebook [aria-label=Close]', list: '.notebook [aria-label="Show the list of notes"]' }[act]).click();
+    await null; // React draws after the press
+    const frame = document.querySelector(act === 'list' ? '.notebook .notes-list' : '.notebook'), [move] = frame.getAnimations();
+    const box = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
+    const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1, seen = () => {
+      const { clipPath, visibility } = getComputedStyle(frame), [left, top, right, bottom] = box(frame);
+      const [t, r = t, b = t, l = r] = (clipPath.match(/^inset\((.*)\)$/)?.[1].split(' ') || ['0']).map((v) => parseFloat(v) * zoom);
+      return visibility === 'hidden' ? null : [left + l, top + t, right - r, bottom - b].map(Math.round);
+    };
+    const found = { button: box(document.querySelector('.notebook-tab')).map(Math.round), box: null, lasts: move?.effect.getComputedTiming().duration ?? 0 };
+    if (move) { move.pause(); move.currentTime = 0; }
+    found.start = seen();
+    if (move) move.currentTime = found.lasts - 0.001;
+    found.end = seen();
+    move?.finish();
+    await new Promise((done) => { requestAnimationFrame(done); });
+    return { ...found, box: box(frame).map(Math.round), after: seen() };
+  }, act);
+  const near = (a, b, off = 2) => a?.every((v, i) => Math.abs(v - b[i]) <= off);
+  const holds = (outer, inner) => outer && outer[0] <= inner[0] && outer[1] <= inner[1] && outer[2] >= inner[2] && outer[3] >= inner[3];
+  async function growing() {
+    await devices(async (page, what) => {
+      for (const text of ['normal', 'xl']) for (const side of ['right', 'left']) {
+        await look(page, text, side);
+        const where = `${what}, ${text}, ${side}`;
+        const opened = await moves(page, 'open'), told = (m) => `${where}: ${JSON.stringify(m)}`;
+        assert(opened.lasts >= 100 && opened.lasts <= 300, `It takes ${opened.lasts} ms to open`);
+        assert(near(opened.start, opened.button), `It does not start as the button. ${told(opened)}`);
+        assert(holds(opened.end, opened.box) && holds(opened.after, opened.box), `Something is cut off when it is open. ${told(opened)}`);
+        const listed = await moves(page, 'list');
+        assert(listed.lasts >= 100 && listed.lasts <= 300 && listed.start[2] <= opened.box[0] + 2 && near(listed.after, listed.box), `The list does not slide in. ${told(listed)}`);
+        await press(page, 'Close the list');
+        const closed = await moves(page, 'close');
+        assert(closed.lasts >= 100 && closed.lasts <= 300, `It takes ${closed.lasts} ms to close`);
+        assert(holds(closed.start, closed.box) && near(closed.end, closed.button), `It does not shrink into the button. ${told(closed)}`);
+        assert.equal(closed.after, null, `${where}: it can still be seen when it has closed`);
+        await book(page).waitFor({ state: 'hidden' });
+      }
+      // Without movement, for those who have asked their device for that.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      for (const act of ['open', 'list']) assert((await moves(page, act)).lasts <= 1, `${what}: ${act} moves all the same`);
+      await press(page, 'Close the list');
+      assert((await moves(page, 'close')).lasts <= 1, `${what}: closing moves all the same`);
+    });
+  }
+
+  const PARTS = { button, writing, pressing, resizing, closing, section, list, dragging, sharing, offline, signedOut, before035, keyboard, growing };
   await Promise.all(Object.entries(PARTS).map(async ([name, part]) => {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) return;
     const from = Date.now();

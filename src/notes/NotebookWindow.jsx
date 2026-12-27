@@ -94,6 +94,13 @@ function Room({ side, charId, children }) {
     before.current = area;
   }, [area]);
 
+  // It grows out of the button and shrinks back into it.
+  useLayoutEffect(() => {
+    if (!held) return;
+    const [all, small] = [frame, tab].map(({ current: e }) => [e.offsetTop, -e.offsetLeft - e.offsetWidth, -e.offsetTop - e.offsetHeight, e.offsetLeft]);
+    frame.current.style.setProperty('--tab', `inset(${small.map((edge, i) => `${edge - all[i]}px`).join(' ')})`);
+  }, [phase]);
+
   useLayoutEffect(() => {
     if (phase !== 'closing') return;
     if (byKeys.current) tab.current.focus({ preventScroll: true });

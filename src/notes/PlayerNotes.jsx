@@ -25,7 +25,7 @@ export default function PlayerNotes({ book, uid, email, characters, charId, open
     if (open && online) listMySessions().then((all) => setChronicles(all.filter((c) => c.dm_id !== uid)), () => {});
   }, [open, online]);
 
-  return <Notes key={start.times} book={book} email={email} words={WORDS} wide={wide} always={pages(characters)} first={charId ?? undefined} cursor={cursor} fold tools={tools}
+  return <Notes key={start.times} book={book} email={email} words={WORDS} wide={wide} always={pages(characters)} first={charId ?? undefined} closed={!open} cursor={cursor} fold tools={tools}
     former={{ title: 'Unknown character', parent: CHARACTERS, position: characters.length }}
     mark={(row) => book.shared(row.subject) && <Eye />}
     readers={(row) => row.kind === 'note' && !missing && <Readers book={book} subject={row.subject} chronicles={chronicles} />} />;
