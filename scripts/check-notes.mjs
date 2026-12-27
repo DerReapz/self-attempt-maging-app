@@ -87,13 +87,14 @@ try {
   vite = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
   await vite.listen();
   const home = vite.resolvedUrls.local[0];
-  browser = await chromium.launch(process.env.CHROME ? {} : { channel: 'chrome' });
+  const chrome = process.env.CHROME ? {} : { channel: 'chrome' };
+  browser = await chromium.launch(chrome);
   async function until(test, what) {
     for (let i = 0; i < 100; i++) { if (await test()) return; await new Promise((done) => { setTimeout(done, 50); }); }
     assert.fail(typeof what === 'function' ? await what() : what);
   }
-  async function open(size, options, me = player()) {
-    const page = await (await browser.newContext({ viewport: size, ...options })).newPage();
+  async function open(size, options, me = player(), from = browser) {
+    const page = await (await from.newContext({ viewport: size, ...options })).newPage();
     page.me = me;
     page.setDefaultTimeout(15000);
     page.on('pageerror', (error) => { console.error(error); process.exitCode = 1; });
@@ -252,9 +253,11 @@ try {
     while (at < now.length && now[at] === before[at]) at++;
     assert(now === before, `${what}: ${before.slice(at - 60, at + 100)} -> ${now.slice(at - 60, at + 100)}`);
   }
-  // The state once nothing changes any more. The app's own backup of the characters changes a button.
+  // The state once nothing changes any more. The app's own backup of the characters changes a button,
+  // and a message at the bottom disappears after a while.
   async function settled(page, where) {
     await until(() => page.evaluate(() => import('/src/lib/vault.js').then((m) => ['idle', 'error'].includes(m.getVaultStatus()))), 'The backup takes too long');
+    await page.locator('.notebook-pages [style*="bottom: 80px"]').waitFor({ state: 'detached' });
     let now;
     await until(async () => { const last = now; now = await state(page); await page.waitForTimeout(300); return now === last; }, `${where} keeps changing by itself`);
     return now;
@@ -285,8 +288,10 @@ try {
       await sheet(page, 'mage-ascension-2e');
       const [, [x, y]] = (await beside(page, `${place}a sheet`, press, twice)).find(([kind]) => /^button/.test(kind));
       const before = await state(page);
+      await tab(page).click();
+      await press(6, 100);
       await press(x, y);
-      await until(async () => await state(page) !== before, 'After it has closed, the page can be used again');
+      await until(async () => await state(page) !== before, `${place}right after it has closed, a press elsewhere is lost`);
       await leave(page);
       for (const name of ['Map', 'Settings']) {
         await page.locator('#mage-nav').getByRole('button', { name }).click();
@@ -383,6 +388,98 @@ try {
     });
   }
 
+  // The page beside it can be scrolled. Only a press that begins and ends there closes the notebook.
+  async function around() {
+    const scrolled = (page) => page.evaluate(() => Math.max(...[...document.querySelectorAll('.notebook-pages *')].map((e) => e.scrollTop)));
+    const bars = await chromium.launch({ ...chrome, ignoreDefaultArgs: ['--hide-scrollbars'] });
+    async function computer() {
+      const page = await open(COMPUTER, {}, player(), bars);
+      const still = async (what) => { await page.waitForTimeout(100); assert(await book(page).isVisible(), `${what} closes it`); };
+      await look(page, 'normal', 'left');
+      await tab(page).click();
+      await type(page, 'One two three');
+      await page.mouse.move(900, 400);
+      await page.mouse.wheel(0, 60);
+      await until(async () => await scrolled(page) === 60, 'The wheel does not scroll the page');
+      await still('The wheel');
+      await page.mouse.wheel(0, -60);
+      await until(async () => await scrolled(page) === 0, 'The wheel does not scroll back');
+      await drag(page, [1484, 60], [1484, 120]); // it is 4 pixels wide
+      await until(async () => await scrolled(page) > 20, 'The scroll bar does not scroll the page');
+      await still('The scroll bar');
+      const [left, top] = await rect(text(page));
+      await drag(page, [left + 25, top + 25], [900, 400]);
+      await still('Selecting text and letting go outside');
+      assert.notEqual(await page.evaluate(() => getSelection().toString()), '', 'No text is selected');
+      await drag(page, [900, 400], [left + 25, top + 25]);
+      await still('A press that ends in the notebook');
+      // Escape closes a question that lies over the notebook, and not the notebook too.
+      await page.evaluate(() => { const ask = document.body.appendChild(document.createElement('dialog')); ask.append('Is that right?'); ask.showModal(); });
+      await page.keyboard.press('Escape');
+      await page.locator('dialog[open]').waitFor({ state: 'detached' });
+      await still('Escape on a question');
+      await text(page).focus();
+      // The cursor stays where it is while an edge is dragged.
+      for (const key of ['End', 'ArrowLeft', 'ArrowLeft']) await page.keyboard.press(key);
+      const { corner } = await shape(page, 'left');
+      await drag(page, corner, by(corner, 100, -60), () => type(page, '.'));
+      assert.equal(await textOf(page), 'One two thr.ee');
+      // A smaller window has less room. The chosen size comes back with the room.
+      const chosen = await rect(book(page));
+      for (const [width, height] of [[700, 400], [480, 380], [350, 250]]) {
+        await page.setViewportSize({ width, height });
+        await until(async () => { const [l, t, r, b] = await rect(book(page)); return l === 0 && t >= 0 && r <= width && b === height; }, async () => `In a window of ${width} by ${height} it is at ${await rect(book(page))}`);
+      }
+      await page.setViewportSize(COMPUTER);
+      await until(async () => `${await rect(book(page))}` === `${chosen}`, async () => `With enough room again it is at ${await rect(book(page))} instead of ${chosen}`);
+    }
+    async function phone() {
+      const page = await open(null, PHONE);
+      page.touch = true;
+      await tab(page).tap();
+      await drag(page, [200, 270], [200, 120]);
+      await until(async () => await scrolled(page) > 50, 'A swipe does not scroll the page');
+      await page.waitForTimeout(400);
+      assert(await book(page).isVisible(), 'A swipe closes it');
+      const before = await settled(page, 'The list of characters');
+      await page.touchscreen.tap(200, 200);
+      await until(() => book(page).isHidden(), 'After a swipe, a press does not close it');
+      same(await state(page), before, 'The press after a swipe');
+    }
+    try { await Promise.all([computer(), phone()]); } finally { await bars.close(); }
+  }
+
+  // The page that it opens on: that of the character whose sheet is open, and otherwise the last one.
+  async function opening() {
+    const page = await open(COMPUTER), first = 'Ana (mage-ascension-2e)', other = 'Ana (mummy-the-resurrection)';
+    const opens = async (wanted, where) => {
+      await tab(page).click();
+      await until(async () => await title(page).inputValue() === wanted, async () => `${where}: it opens on ${await title(page).inputValue()} instead of ${wanted}`);
+    };
+    const choose = async (name) => { await press(page, 'Show the list of notes'); await item(page, name).click(); };
+    const close = async () => { await press(page, 'Close'); await book(page).waitFor({ state: 'hidden' }); };
+    await opens('General notes', 'The first time');
+    await close();
+    await sheet(page, 'mage-ascension-2e');
+    await opens(first, 'On a sheet');
+    await choose('General notes');
+    await close();
+    await opens('General notes', 'Again on the same sheet');
+    await close();
+    await leave(page);
+    await sheet(page, 'mummy-the-resurrection');
+    await opens(other, 'On another sheet');
+    await close();
+    await leave(page);
+    await page.locator('#mage-nav').getByRole('button', { name: 'Spells' }).click();
+    await opens(other, 'On a tab, where it was left');
+    await choose('General notes');
+    await close();
+    await page.locator('#mage-nav').getByRole('button', { name: 'Characters' }).click();
+    await sheet(page, 'mummy-the-resurrection');
+    await opens(other, 'On that sheet again');
+  }
+
   // The ways to close it, after which it opens again as it was: the same note, size and cursor.
   async function closing() {
     const page = await open(COMPUTER);
@@ -443,6 +540,7 @@ try {
       await until(() => book(page).isHidden(), `${way} does not close the notebook`);
       same(await state(page), before, `${way} also closes the section`);
       await shot(page, `section-${way}`);
+      await page.waitForTimeout(300); // two quick taps on the button would be a double tap
     }
   }
 
@@ -881,7 +979,7 @@ try {
     });
   }
 
-  const PARTS = { button, writing, pressing, resizing, closing, section, list, dragging, sharing, offline, signedOut, before035, keyboard, growing };
+  const PARTS = { button, writing, pressing, resizing, around, opening, closing, section, list, dragging, sharing, offline, signedOut, before035, keyboard, growing };
   await Promise.all(Object.entries(PARTS).map(async ([name, part]) => {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) return;
     const from = Date.now();

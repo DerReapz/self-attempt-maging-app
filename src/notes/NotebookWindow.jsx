@@ -9,9 +9,9 @@ import { usePlayerNotebook } from './usePlayerNotebook.js';
 import { firstSize, getSide, keepSize, keptSize, narrow, released, shown, stretch, subscribeSide } from './windowSize.js';
 import './notebook.css';
 
-// For this long after closing, a press on the page still belongs to the notebook. So the second
-// half of a double click changes nothing either.
-const AFTER = 400;
+// For this long after closing, another press at the same place still belongs to the notebook. So the
+// second half of a double click changes nothing either.
+const AFTER = 400, SAME = 40;
 const PRESSES = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'dblclick', 'auxclick', 'contextmenu'];
 
 // The room for the notebook, and how much of the page `above` and `below` it is out of sight. In
@@ -55,22 +55,23 @@ function Room({ side, charId, children }) {
   }
   // Closed with the keyboard, the next press of Enter opens it again. A press with the mouse or a
   // finger leaves nothing selected.
-  const byKeys = useRef(false);
-  const close = (e) => { byKeys.current = !e.detail; setPhase('closing'); };
+  const byKeys = useRef(false), last = useRef(null);
+  const close = (e) => { byKeys.current = !e.detail; last.current = e.nativeEvent || e; setPhase('closing'); };
   const resize = (next) => { setSize(next); keepSize(next); };
-  const now = useRef(); now.current = { open, held, close };
+  const now = useRef(); now.current = { phase, close };
 
   // A press on the page beside the open notebook only closes it. The page can still be scrolled.
   useEffect(() => {
     const el = pages.current;
     let ours = false; // whether this press began while the notebook was open
     const press = (e) => {
-      if (e.type === 'pointerdown') ours = now.current.held;
+      const { phase, close } = now.current;
+      if (e.type === 'pointerdown') ours = phase === 'open' || phase === 'closing' && Math.hypot(e.clientX - last.current.clientX, e.clientY - last.current.clientY) < SAME;
       // The keyboard and the app itself still reach the page.
       if (!ours || !e.isTrusted || (e.type === 'click' && !e.detail)) return;
       e.stopPropagation();
       if (!/^(pointer|touch)/.test(e.type)) e.preventDefault();
-      if (e.type === 'click' && now.current.open) now.current.close(e);
+      if (e.type === 'click' && phase === 'open') close(e);
     };
     for (const type of PRESSES) el.addEventListener(type, press, { capture: true, passive: type.startsWith('touch') });
     return () => { for (const type of PRESSES) el.removeEventListener(type, press, true); };
@@ -145,7 +146,7 @@ function Room({ side, charId, children }) {
     <button type="button" className="notebook-icon" aria-label="Close" data-back={open && !covered ? '' : undefined} onClick={close}><Icon d="M6 6l12 12M18 6L6 18" /></button>
   </>;
   return <div className="notebook-room" ref={room} data-side={side}>
-    <div className="notebook-pages" ref={pages} data-held={held || undefined}>{children}</div>
+    <div className="notebook-pages" ref={pages} data-held={open || undefined}>{children}</div>
     {/* The second half of a double click on the cross can land here. */}
     <button type="button" className="notebook-tab" ref={tab} hidden={open} style={colors} onMouseDown={(e) => e.preventDefault()} onClick={(e) => { if (e.detail < 2) show(); }}><span>Notebook</span></button>
     {phase && <section role="dialog" aria-label="Notebook" className="notebook" tabIndex={-1} ref={frame} hidden={phase === 'closed'} data-phase={phase}
