@@ -67,13 +67,15 @@ function answer(me, path, method, params, sent) {
   const found = name in db ? rows(name, method, params, sent) : [200, []];
   return name !== 'game_sessions' ? found : [200, found[1].filter((c) => c.dm_id === 'me' || !me.left).map((c) => ({ ...c, dm_id: c.dm_id === 'me' ? me.id : c.dm_id }))];
 }
+// Before database update 035.
+const missing = (path) => /\/player_note/.test(path) ? [404, { code: 'PGRST205' }] : /share_note/.test(path) ? [404, { code: 'PGRST202' }] : null;
 const server = http.createServer(async (request, reply) => {
   const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'content-type': 'application/json' };
   if (request.method === 'OPTIONS') return reply.writeHead(200, headers).end();
   let body = ''; for await (const part of request) body += part;
   const { pathname, searchParams } = new URL(request.url, 'http://x');
   const me = players.get(request.headers.authorization?.slice(7));
-  const [status, data] = answer(me, pathname, request.method, searchParams, body && JSON.parse(body));
+  const [status, data] = me?.old && missing(pathname) || answer(me, pathname, request.method, searchParams, body && JSON.parse(body));
   reply.writeHead(status, headers).end(JSON.stringify(data));
 });
 await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
@@ -97,6 +99,7 @@ try {
     page.on('pageerror', (error) => { console.error(error); process.exitCode = 1; });
     await page.route('**/*', (route) => (new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort()));
     await page.goto(home);
+    if (!me) return page;
     await page.evaluate(async (email) => {
       const { supabase } = await import('/src/lib/supabase.js');
       await supabase.auth.signInWithPassword({ email, password: 'x' });
@@ -590,7 +593,102 @@ try {
     await until(async () => await who.locator('option').count() === 1, 'The chronicle that the player has left can still be chosen');
   }
 
-  const PARTS = { button, writing, pressing, resizing, closing, section, list, sharing };
+  // Without a connection, and with a second device of the same player.
+  const online = (url) => url.port === String(server.address().port);
+  const cut = (page) => page.route(online, (route) => route.abort());
+  const connect = async (page) => { await page.unroute(online); await page.evaluate(() => window.dispatchEvent(new Event('online'))); };
+  const KEPT = 'Not saved online yet. Kept on this device, trying again.';
+  async function offline() {
+    const page = await open(COMPUTER);
+    await tab(page).click();
+    await type(page, 'One.');
+    await says(page, 'Saved');
+    await press(page, 'Whole screen');
+    await item(page, 'Characters').click();
+    await press(page, 'Close Characters');
+    await item(page, 'General notes').click();
+    await until(async () => await textOf(page) === 'One.', 'General notes are empty');
+
+    await cut(page);
+    await type(page, ' Two.');
+    await says(page, KEPT);
+    await press(page, '＋ Note');
+    await page.keyboard.type('Session 12');
+    await page.keyboard.press('Enter');
+    await type(page, 'Written on the train.');
+    // The app is closed and opened again, still without a connection.
+    await page.reload();
+    await tab(page).click();
+    await until(async () => await textOf(page) === 'Written on the train.', 'After a restart: the new note is empty');
+    await type(page, ' And at home.');
+    await item(page, 'General notes').click();
+    await until(async () => await textOf(page) === 'One. Two.', 'After a restart: the changed note is not there');
+
+    // Meanwhile the player's phone changes the same note.
+    const phone = await open(null, PHONE, page.me);
+    phone.touch = true;
+    await tab(phone).tap();
+    await until(async () => await textOf(phone) === 'One.', 'The other device does not show the note');
+    await text(phone).fill('One. Changed on the phone.');
+    await says(phone, 'Saved');
+    await connect(page);
+    await until(() => stored(page, 'Session 12'), 'The new note does not go online');
+    const here = 'One. Two.', there = 'One. Changed on the phone.', kept = () => note(page, '').content;
+    await until(() => kept().includes(here) && kept().includes(there), () => `Both texts should stay: ${JSON.stringify(kept())}`);
+    await until(() => db.player_notes.some((r) => r.user_id === page.me.id && r.content === 'Written on the train. And at home.'), 'The text of the new note does not go online');
+    await until(async () => (await textOf(page)).includes(there), 'The page does not show what the phone wrote');
+
+    // A device that has none of the notes yet: it can be written on all the same, but it doesn't
+    // claim to know who can read a note.
+    const fresh = await open(COMPUTER, {}, page.me);
+    await cut(fresh);
+    await fresh.route('**/empty', (route) => route.fulfill({ contentType: 'text/html', body: '' })); // where the app doesn't run
+    await fresh.goto(`${home}empty`);
+    await fresh.evaluate(() => new Promise((done, failed) => {
+      for (const key of Object.keys(localStorage)) if (/^mage_note/.test(key)) localStorage.removeItem(key);
+      Object.assign(indexedDB.deleteDatabase('mage_notebook'), { onsuccess: done, onerror: failed });
+    }));
+    await fresh.goto(home);
+    await tab(fresh).click();
+    await until(() => book(fresh).getByLabel('Who can read it').evaluate((e) => e.disabled && e.selectedOptions[0].text === 'Checking…'), 'It says who can read the note without knowing it');
+    await says(fresh, 'Not online. Your changes are kept on this device, trying again.');
+    await type(fresh, 'Three.');
+    await says(fresh, KEPT);
+    await connect(fresh);
+    await until(() => [here, there, 'Three.'].every((words) => kept().includes(words)), () => `All texts should stay: ${JSON.stringify(kept())}`);
+    await until(() => book(fresh).getByLabel('Who can read it').evaluate((e) => !e.disabled && e.selectedOptions[0].text === 'Only you'), 'It does not say who can read the note');
+  }
+
+  // Signed out, there is no notebook, but a hint. The account's notes come with signing in.
+  async function signedOut() {
+    const page = await open(null, PHONE, null);
+    await tab(page).tap();
+    await book(page).getByText('Sign in from Settings → DM Sync to keep notes about your characters and sessions.').waitFor();
+    await shot(page, 'signed-out');
+    await back(page);
+    await until(() => book(page).isHidden(), 'Back does not close the hint');
+  }
+
+  // Before database update 035, notes stay on the device and cannot be shared.
+  async function before035() {
+    const me = player();
+    me.old = true;
+    const page = await open(COMPUTER, {}, me), hint = 'Notes need database update 035. Until then they stay on this device.';
+    await tab(page).click();
+    await until(async () => await book(page).getByText(hint).count(), 'It does not say what is missing');
+    assert.equal(await book(page).getByLabel('Who can read it').count(), 0);
+    await type(page, 'Before the update.');
+    await shot(page, 'before-035');
+    await page.reload();
+    await tab(page).click();
+    await until(async () => await textOf(page) === 'Before the update.', 'After a restart: the text is gone');
+    me.old = false;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await until(() => db.player_notes.some((r) => r.user_id === me.id && r.content === 'Before the update.'), 'After the update, the text does not go online');
+    await until(async () => await book(page).getByLabel('Who can read it').count(), 'After the update, notes cannot be shared');
+  }
+
+  const PARTS = { button, writing, pressing, resizing, closing, section, list, sharing, offline, signedOut, before035 };
   await Promise.all(Object.entries(PARTS).map(async ([name, part]) => {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) return;
     const from = Date.now();
