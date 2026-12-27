@@ -128,7 +128,8 @@ console.log('Two fingers zoom the character sheet, and only the sheet.');
   for (const [size, zoom] of [['normal', 1], ['xl', 1.25]]) {
     await page.evaluate((size) => localStorage.setItem('mage_text_size', size), size);
     await page.reload();
-    await page.getByText('Drill Character').click({ timeout: 60000 });
+    // Not Playwright's own click: on an enlarged page in an older browser, it clicks beside the element.
+    await page.getByText('Drill Character').evaluate((e) => e.click(), null, { timeout: 60000 });
     await page.getByLabel('Sheet section').waitFor({ timeout: 60000 });
     const [width, full] = [await page.evaluate(() => innerWidth), await height()];
     const button = await place('.notebook-tab');
