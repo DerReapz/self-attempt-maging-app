@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { supabase, isConfigured } from '../lib/supabase.js';
 import { pullVaultNow } from '../lib/vault.js';
-import { readStack, talismanBag } from './inventory.js';
+import { readStack } from './inventory.js';
+import { talismanBag } from './talismanBag.js';
 import { rewardFields, rewardLabel } from '../lib/loot.js';
 import LootWindow from './LootWindow.jsx';
 import { Popup, action, controls } from './Popup.jsx';
@@ -10,6 +11,9 @@ import { useTheme } from '../context/ThemeContext.jsx';
 const input = { ...action, width: '100%', boxSizing: 'border-box', margin: '4px 0 12px', background: '#151515' };
 const message = error => ['42P01','PGRST202','PGRST205'].includes(error.code)
   ? 'Transfers need database update 013. Your inventory is unchanged.' : error.message;
+
+// The DM app shows the same sheets for enemies, who have nobody to offer things to.
+export const offers = true;
 
 export function SendOffer({ selection, charId, close, sent }) {
   const { raw, bag, slot } = selection;
