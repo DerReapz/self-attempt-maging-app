@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { Divider, Lines } from '../components/SharedUI.jsx';
-import { SendOffer, PendingSent } from './InventoryOffers.jsx';
+import { SendOffer, PendingSent, offers } from './InventoryOffers.jsx';
 import { moveItem, readStack } from './inventory.js';
 
 const backgrounds = [
@@ -77,7 +77,7 @@ export default function InventoryPage({ charId, sheet, setSheet, panel, card, hi
               }} />}
           </div>
           {enabled && <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', marginTop: 4 }}>
-          <button type="button" style={button} onClick={() => setSelection({ bag: key, slot: i, raw: item })}>Offer</button>
+          {offers && <button type="button" style={button} onClick={() => setSelection({ bag: key, slot: i, raw: item })}>Offer</button>}
           <button type="button" aria-label={action + ' ' + item + ' — row ' + (i + 1)} style={button}
             onClick={() => {
               setSheet(s => moveItem(s, key, i));
@@ -105,7 +105,7 @@ export default function InventoryPage({ charId, sheet, setSheet, panel, card, hi
       <PendingSent charId={charId} />
       {selection && <SendOffer selection={selection} charId={charId} close={() => setSelection(null)}
         sent={() => { setSelection(null); setNotice('Offer sent. Waiting for the recipient.'); }} />}
-      <p style={{ color: G.goldDim, fontSize: 13 }}>Set quantity beside the item. Offer sends a request to another campaign character.</p>
+      <p style={{ color: G.goldDim, fontSize: 13 }}>Set quantity beside the item.{offers && ' Offer sends a request to another campaign character.'}</p>
       <div style={grid}>
         {list('gearCarried', 'Gear (Carried)', 'Store', 'Equipment (Owned)')}
         {list('equipmentOwned', 'Equipment (Owned)', 'Carry', 'Gear (Carried)')}
