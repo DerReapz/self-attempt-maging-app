@@ -136,6 +136,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/phone/node_modules" node scripts/check-phone.mjs
           [ ! -f scripts/check-sync.mjs ] || NODE_PATH="$RUNNER_TEMP/phone/node_modules" node scripts/check-sync.mjs
           [ ! -f scripts/check-rulebook.mjs ] || NODE_PATH="$RUNNER_TEMP/phone/node_modules" node scripts/check-rulebook.mjs
+          [ ! -f scripts/check-notes.mjs ] || NODE_PATH="$RUNNER_TEMP/phone/node_modules" node scripts/check-notes.mjs
       - run: npm install -g @capacitor/cli@6.2.1
       - run: cap add android
       - run: cap sync android

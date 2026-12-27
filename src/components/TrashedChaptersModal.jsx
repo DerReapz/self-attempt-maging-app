@@ -53,7 +53,7 @@ export default function TrashedChaptersModal({ sessionId, isDM, onClose, onResto
     }}>
       <div onClick={(e) => e.stopPropagation()} style={{
         background: G.bg, border: `1px solid ${G.gold}55`, borderRadius: 6,
-        width: '100%', maxWidth: 460, maxHeight: '85dvh',
+        width: '100%', maxWidth: 460, maxHeight: '85%',
         display: 'flex', flexDirection: 'column', overflow: 'hidden',
         boxShadow: '0 10px 40px #000a',
       }}>

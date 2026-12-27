@@ -127,6 +127,18 @@ try {
   assert.ok(await inked(30));
   assert.equal(await field.inputValue(),'30');
   await shot('reading');
+  // With the largest text everything is still on the screen, also on a small phone.
+  const textSize=id=>page.evaluate(size=>import('/src/screens/SettingsScreen.jsx').then(m=>m.applyTextSize(size)),id);
+  await textSize('xl');
+  for (const [width,height] of [[320,568],[390,763]]) {
+    await page.setViewportSize({width,height});
+    for (const name of ['‹ Sheet','Change','Previous page','Next page','Zoom out','Zoom in']) {
+      const box=await button(name).boundingBox();
+      assert.ok(box.x>=0 && box.x+box.width<=width && box.y+box.height<=height,`At ${width} px, ${name} is outside the screen`);
+    }
+  }
+  await shot('reading-xl');
+  await textSize('normal');
   await button('Next page').tap();
   await drawn(31);
   await button('Zoom in').tap();

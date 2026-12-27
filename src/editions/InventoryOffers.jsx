@@ -222,7 +222,7 @@ function Inbox({ uid, paused }) {
       <button style={action} disabled={busy} onClick={() => resolve('accept')}>Accept</button>
     </div>
   </Popup>;
-  return <div style={{ position: 'fixed', right: 12, bottom: 86, zIndex: 220, maxWidth: '90vw' }}>
+  return <div style={{ position: 'fixed', right: 12, bottom: 86, zIndex: 220, maxWidth: '90%' }}>
     {notice && <button style={action} onClick={() => setNotice('')}>{notice} ×</button>}
     {rewards.length > 0 && <button style={action} onClick={() => setLater([])}>Review rewards ({rewards.length})</button>}
     {pending.length > 0 && <button style={action} onClick={() => setLater([])}>Review offers ({pending.length})</button>}

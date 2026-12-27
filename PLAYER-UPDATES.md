@@ -28,6 +28,8 @@ Keep native-android/ApkFeed.java, AppUpdates.java, RecoveryActivity.java and the
 
 The recorder for automatic transcripts is shared in the same way: native-android/Recorder.java, RecorderService.java, RecorderTest.java and the five Speech files, src/lib/transcripts.js, src/lib/recordingView.js and its test, src/lib/chronicleExport.js and its test, src/components/RecordingBar.jsx and src/components/TranscriptPanel.jsx. How it works and how to set up the server is in supabase/TRANSCRIPTS.md in the DM repository.
 
+So are the notes: src/lib/notebook.js, note.js and noteTree.js with their tests, src/lib/notebookFake.js, and in src/notes/ Notes.jsx, useRowDrag.js, pixels.js and notes.css. How they are stored and shared is in supabase/COMMAND.md in the DM repository. Every release checks the Notebook button and its window with scripts/check-notes.mjs.
+
 ## Going back to an earlier version
 
 Android never installs a lower version code over a higher one, and uninstalling deletes local characters. So going back means building the older version's code again with a higher code and the same key. It installs like any update and keeps the app's data.

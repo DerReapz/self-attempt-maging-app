@@ -17,7 +17,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 const release = (channel, build, options) => {
   const out = join(dir, `${channel}-${build}`);
   execFileSync('npx', ['vite', 'build', '--outDir', out, '--logLevel', 'error'], { stdio: 'inherit', env: { ...process.env,
-    VITE_WEB_APP: channel, VITE_WEB_BUILD: String(build), VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '', GITHUB_RUN_ID: String(build) } });
+    VITE_WEB_APP: channel, VITE_WEB_BUILD: String(build), VITE_SUPABASE_URL: 'https://mage.invalid', VITE_SUPABASE_ANON_KEY: 'none', GITHUB_RUN_ID: String(build) } });
   place(out, site, options);
 };
 const server = createServer(async (request, reply) => {
@@ -129,6 +129,11 @@ try {
   await place(3);
   await press();
   await web.locator('#mage-nav [aria-current]', { hasText: 'Characters' }).waitFor();
+  await place(0);
+  await button(web, 'Notebook').tap();
+  await place(3);
+  await press();
+  await web.getByRole('dialog', { name: 'Notebook' }).waitFor({ state: 'hidden' });
   await place(0);
   await web.getByText('CREATE OR IMPORT CHARACTER').tap();
   await place(3);
