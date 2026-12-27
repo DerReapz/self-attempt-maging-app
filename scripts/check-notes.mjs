@@ -50,10 +50,22 @@ function answer(me, path, method, params, sent) {
   }
   if (path === '/auth/v1/user') return [200, me.user];
   if (path === '/rest/v1/rpc/satellite_map') return [200, { key: 'k', people: [] }];
+  if (path === '/rest/v1/rpc/share_note') {
+    if (sent.p_session && me.left) return [400, { code: 'P0001', message: 'You are not in this chronicle.' }];
+    const mine = (row) => row.user_id === me.id && row.subject === sent.p_subject;
+    if (!db.player_notes.some(mine)) rows('player_notes', 'POST', params, { user_id: me.id, subject: sent.p_subject, content: '' });
+    db.player_notes.find(mine).shared_with = sent.p_session;
+    return [204];
+  }
+  if (path === '/rest/v1/session_members' && method === 'DELETE') {
+    me.left = true;
+    for (const row of db.player_notes) if (row.user_id === me.id) row.shared_with = null;
+    return [204];
+  }
   const name = path.match(/^\/rest\/v1\/(\w+)$/)?.[1];
   if (method !== 'GET' && !/^player_note/.test(name) && !/\/rpc\//.test(path)) me?.written.push(`${method} ${path}`);
   const found = name in db ? rows(name, method, params, sent) : [200, []];
-  return name === 'game_sessions' ? [200, found[1].map((c) => ({ ...c, dm_id: c.dm_id === 'me' ? me.id : c.dm_id }))] : found;
+  return name !== 'game_sessions' ? found : [200, found[1].filter((c) => c.dm_id === 'me' || !me.left).map((c) => ({ ...c, dm_id: c.dm_id === 'me' ? me.id : c.dm_id }))];
 }
 const server = http.createServer(async (request, reply) => {
   const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'content-type': 'application/json' };
@@ -509,9 +521,76 @@ try {
     const names = await aside(page).getByText('Ana (', { exact: false }).evaluateAll((all) => all.map((e) => [getComputedStyle(e).textOverflow, e.getBoundingClientRect().right < 270]));
     assert(names.length >= 6 && names.every(([end, inside]) => end === 'ellipsis' && inside), `Long names do not end in …: ${JSON.stringify(names)}`);
     await shot(page, 'list-tree');
+
+    // Without the character, a page with text keeps the character's name. The others go.
+    await type(page, 'Buried at Abydos.');
+    await says(page, 'Saved');
+    await page.evaluate(async () => {
+      const { loadAll, saveAll } = await import('/src/utils/storage.js');
+      const { 'mummy-the-resurrection': mummy, 'mage-ascension-m20': mage, ...others } = loadAll();
+      saveAll(others);
+    });
+    await isStored(page, 'Ana (mummy-the-resurrection)', { kind: 'note', in: 'folder:characters', removed: false });
+    assert.equal(await item(page, 'Ana (mage-ascension-m20)').count(), 0);
+    await until(async () => await textOf(page) === 'Buried at Abydos.', 'The note on a character who is gone is empty');
+    await press(page, 'Move or delete');
+    await press(page, 'Delete note');
+    await isStored(page, 'Ana (mummy-the-resurrection)', { removed: true });
   }
 
-  const PARTS = { button, writing, pressing, resizing, closing, section, list };
+  // The player decides for each note whether the DM can read it. Only what the server has
+  // confirmed is shown.
+  async function sharing() {
+    const page = await open(COMPUTER), ana = 'Ana (mage-ascension-2e)', dm = 'You and the DM of The Salt Road';
+    await sheet(page, 'mage-ascension-2e');
+    await tab(page).click();
+    const who = book(page).getByLabel('Who can read it');
+    const shows = (words) => until(() => who.evaluate((e, words) => !e.disabled && e.selectedOptions[0].text === words, words), () => `It should say ${words}`);
+    const reads = () => note(page, 'mage-ascension-2e')?.shared_with ?? null;
+    await shows('Only you');
+    await until(async () => await who.locator('option').count() > 1, 'No DM to share it with');
+    // Not with the chronicle that the player runs as its DM.
+    assert.deepEqual(await who.locator('option').allTextContents(), ['Only you', dm]);
+
+    // Shared before there is any text. What is written later goes to the same note.
+    await who.selectOption({ label: dm });
+    await shows(dm);
+    assert.equal(reads(), 'c1');
+    await text(page).click();
+    await type(page, 'Ana suspects Viktor.');
+    await says(page, 'Saved');
+    assert.deepEqual([note(page, 'mage-ascension-2e').content, reads()], ['Ana suspects Viktor.', 'c1']);
+    await shot(page, 'sharing');
+
+    // In the list, an eye marks it.
+    await press(page, 'Whole screen');
+    await shot(page, 'sharing-whole');
+    await item(page, `${ana} Shared with the DM`).waitFor();
+    await item(page, 'Characters').click();
+    assert.equal(await who.count(), 0, 'A folder cannot be shared');
+    await item(page, `${ana} Shared with the DM`).click();
+    await shows(dm);
+    await who.selectOption('');
+    await shows('Only you');
+    assert.equal(reads(), null);
+    await item(page, ana).waitFor();
+
+    // After the player has left the chronicle, nobody else can read it, and the app says so at once.
+    await who.selectOption({ label: dm });
+    await item(page, `${ana} Shared with the DM`).waitFor();
+    await page.evaluate(() => import('/src/lib/dmSync.js').then((m) => m.leaveSession('c1')));
+    await shows('Only you');
+    await item(page, ana).waitFor();
+    // The list of chronicles is from before, and the server refuses.
+    await who.selectOption({ label: dm });
+    await book(page).getByText('You are no longer in that chronicle.').waitFor();
+    await shows('Only you');
+    await press(page, 'Close');
+    await tab(page).click();
+    await until(async () => await who.locator('option').count() === 1, 'The chronicle that the player has left can still be chosen');
+  }
+
+  const PARTS = { button, writing, pressing, resizing, closing, section, list, sharing };
   await Promise.all(Object.entries(PARTS).map(async ([name, part]) => {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) return;
     const from = Date.now();
