@@ -47,17 +47,20 @@ export function Traits({section,groups,max=()=>5,sheet,patch,phone=false,table,s
   </section>;
 }
 
-// Rows with a name of the player's own and up to five dots.
-export function RatedRows({name,heading,row,list,sheet,patch,from=0,to=99}) {
+// Rows with a name of the player's own and up to five dots. `grow` lets the player add rows.
+export function RatedRows({name,heading,row,list,sheet,patch,from=0,to=99,grow=false,facts,children}) {
   return <section><h2>{heading}</h2>
     {sheet[name].map((r,i)=>{
       if (i<from || i>=to) return null;
       const label=row+' '+(i+1);
-      return <div key={i} className="row">
+      const note=facts?.(r);
+      return <div key={i}><div className="row">
         <input list={list} aria-label={label} placeholder={label} value={r.name} onChange={e=>patch([name,i,'name'],e.target.value)}/>
         <Dots label={label} value={r.value} set={v=>patch([name,i,'value'],v)}/>
-      </div>;
+      </div>{note && <small>{note}</small>}</div>;
     })}
+    {grow && sheet[name].every(r=>r.name.trim()) && <button onClick={()=>patch([name],[...sheet[name],{name:'',value:0}])}>+ Add {row.toLowerCase()}</button>}
+    {children}
   </section>;
 }
 export const Options=({id,items,note})=><datalist id={id}>{items.map(item=>{

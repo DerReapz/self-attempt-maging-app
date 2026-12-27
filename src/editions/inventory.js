@@ -1,4 +1,5 @@
 import { loadAll } from '../utils/storage.js';
+import { getEdition } from './registry.js';
 
 // Preserve positional slots for PDF rows and older character backups.
 export function moveItem(sheet, from, index) {
@@ -23,5 +24,5 @@ export function readStack(raw) {
 
 // Where an accepted talisman lands. Only the Mage sheets have rows of their own for them.
 export function talismanBag(charId, roster = loadAll()) {
-  return ['mummy-the-resurrection', 'werewolf-the-apocalypse-2e'].includes(roster[charId]?.editionId) ? 'Equipment (Owned)' : 'Talismans';
+  return getEdition(roster[charId]?.editionId)?.talismans ?? 'Talismans';
 }

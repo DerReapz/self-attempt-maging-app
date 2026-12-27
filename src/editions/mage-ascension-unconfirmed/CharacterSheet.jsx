@@ -1,5 +1,7 @@
+import Rulebook from '../../rulebook/Rulebook.jsx';
+import { UNCONFIRMED_EDITION_ID } from '../../utils/editionMetadata.js';
 import HistoryPage from '../history/HistoryPage.jsx';
-import { adoptChart } from '../../lib/cabalEdits.js';
+import { adoptEdits } from '../../lib/dmEdits.js';
 import InventoryPage from '../InventoryPage.jsx';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTheme } from '../../context/ThemeContext.jsx';
@@ -37,7 +39,7 @@ export default function CharacterSheet({ charId, onBack, onEditionSettings }) {
   useEffect(() => subscribe(roster => {
     const row = roster[charId];
     // The DM's chart changes join whatever is being edited here.
-    const adopt = adoptChart(source.current, row);
+    const adopt = adoptEdits(source.current, row);
     if (adopt) {
       const before = savedSheet.current, after = adopt(before);
       source.current = row;
@@ -344,6 +346,7 @@ export default function CharacterSheet({ charId, onBack, onEditionSettings }) {
         {tab === 0 ? Page1 : tab === 1 ? Page2 : tab === 2 ? Page3 : (
           <HistoryPage key={charId} sheet={sheet} setSheet={setSheet} card={card} />
         )}
+        <Rulebook editionId={UNCONFIRMED_EDITION_ID} />
       </div>
       <Toast msg={toast} />
     </div>

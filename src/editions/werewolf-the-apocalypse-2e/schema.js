@@ -1,6 +1,6 @@
 // Werewolf: The Apocalypse, 2nd Edition. Creation pp. 76-113, forms pp. 216-218, and the
 // two-page interactive sheet. Names stay in the sheet's printed order.
-import { checkRecords } from '../sheetChecks.js';
+import { boxes, fields, lines, rated, sheetValidator } from '../sheetSchema.js';
 
 export const ID='werewolf-the-apocalypse-2e';
 export const attributes={
@@ -64,10 +64,6 @@ export const tables={
 export const giftLines=10, riteLines=18;
 export const tracks=['rage','gnosis','willpower'];
 
-const fields=(keys,initial='')=>Object.fromEntries(keys.map(name=>[name,initial]));
-const lines=n=>Array(n).fill('');
-const rated=n=>Array.from({length:n},()=>({name:'',value:0}));
-const boxes=n=>Array.from({length:10},(_,i)=>i<n?1:0);
 export function blank() {
   const attrs=Object.values(attributes).flat(), skills=Object.values(abilities).flat();
   return {
@@ -93,30 +89,7 @@ export function range([key]) {
   if (key.endsWith('Boxes')) return [0,2];
   return [0,tracks.includes(key) || key==='renown' || key==='temporary' ? 10 : 5];
 }
-const growing=['gifts','rites','gearCarried','equipmentOwned'];
-export function validate(sheet) {
-  const errors=[];
-  function check(value,template,path) {
-    const key=path.join('.');
-    if (Array.isArray(template)) {
-      if (!Array.isArray(value) || (template.length && !growing.includes(key) && value.length!==template.length)) {
-        errors.push('Check rows in '+key); return;
-      }
-      if (template.length) value.forEach((v,i)=>check(v,template[0],[...path,String(i)]));
-      return;
-    }
-    if (typeof template==='object') {
-      if (!value || typeof value!=='object' || Array.isArray(value)) { errors.push('Missing '+key); return; }
-      for (const [k,v] of Object.entries(template)) check(value[k],v,[...path,k]);
-    } else if (typeof template==='number') {
-      const [min,max]=range(path);
-      if (!Number.isInteger(value) || value<min || value>max) errors.push(key+' must be '+min+'–'+max);
-    } else if (typeof value!=='string') errors.push('Expected text in '+key);
-  }
-  check(sheet,blank(),[]);
-  if (!errors.length) errors.push(...checkRecords(sheet));
-  return {valid:!errors.length,errors,warnings:[]};
-}
+export const validate=sheetValidator(blank,range,['gifts','rites','gearCarried','equipmentOwned']);
 
 // What rank n of an auspice asks for, in words, or '' where the book names nothing.
 export function renownFor(auspice,n) {

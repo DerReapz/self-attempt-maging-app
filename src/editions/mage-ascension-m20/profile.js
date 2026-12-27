@@ -1,5 +1,6 @@
 import { ID as SECOND } from "../mage-ascension-2e/schema.js";
 import { fromM20 } from "../mage-ascension-2e/convert.js";
+import { mageCard } from '../mageCard.js';
 import { defaultM20, M20_ID, normalizeM20, validateM20, damage } from './schema.js';
 import { attributes, primaryAbilities, spheres } from './creation.js';
 import { affinities } from './guided.js';
@@ -77,6 +78,7 @@ export const m20Profile = {
   publishedEdition: 'M20', status: 'standard',
   description: 'M20 core traits, focus and Spheres. Guided creation covers standard allocations and freebie purchases.',
   schema: { currentVersion: 1, defaultSheet: defaultM20, normalizeSheet: normalizeM20, validateSheet: validateM20, migrations: {} },
+  card: { ...mageCard(), line: s => 'M20 · ' + (s?.identity?.affiliation || 'Unaffiliated') },
   rules: { attributes, primaryAbilities, spheres, affinities },
   creation: { id: 'm20-creator', load: () => import('./Creator.jsx') },
   renderer: { id: 'm20-sheet', load: () => import('./Sheet.jsx') },

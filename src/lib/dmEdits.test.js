@@ -7,7 +7,8 @@ const disk = new Map();
 globalThis.localStorage = { getItem: (k) => disk.get(k) ?? null, setItem: (k, v) => disk.set(k, v), removeItem: (k) => disk.delete(k) };
 const mock = 'data:text/javascript,export const supabase={}; export const isConfigured=()=>false;';
 const hooks = registerHooks({ resolve: (s, c, next) => (s === './supabase.js' ? { url: mock, shortCircuit: true } : next(s, c)) });
-const { adoptChart, receiveEdits, takeEdits } = await import('./cabalEdits.js').finally(() => hooks.deregister());
+const { createEditionDefaultSheet, validateEditionSheet } = await import('../editions/registry.js');
+const { adoptEdits, receiveEdits, subscribeDmChanges, takeEdits } = await import('./dmEdits.js').finally(() => hooks.deregister());
 
 const m = (id, x = 10) => ({ id, name: id, x, y: 20 });
 const start = (cabal = { members: [m('a'), m('b')], links: [] }) => {
@@ -57,14 +58,59 @@ test('an open sheet keeps its unsaved edits when the chart changes', () => {
   takeEdits([edit(1, { a: { x: 50 } })], links);
   const after = loadAll().mage;
   const draft = { ...before.sheet, notes: 'Unsaved', page4: { ...before.sheet.page4, cabal: { members: [m('a'), m('b', 99)], links: [] } } };
-  const merged = adoptChart(before, after)(draft);
+  const merged = adoptEdits(before, after)(draft);
   assert.equal(merged.notes, 'Unsaved');
   assert.deepEqual(merged.page4.cabal.members, [m('a', 50), m('b', 99)]);
-  assert.equal(adoptChart(before, before), null);
-  assert.equal(adoptChart(before, { ...after, sheet: { ...after.sheet, notes: 'Restored from a backup' } }), null);
+  assert.equal(adoptEdits(before, before), null);
+  assert.equal(adoptEdits(before, { ...after, sheet: { ...after.sheet, notes: 'Restored from a backup' } }), null);
 });
 
 test('without the database update the player app asks again rarely', async () => {
   const query = { select: () => query, eq: () => query, order: () => query, limit: async () => ({ error: { code: 'PGRST205' } }) };
   assert.equal(await receiveEdits({ from: () => query }, 'me'), 300000);
+});
+
+const track = (id, patch) => ({ id, session_id: 's', source_id: 'mage', patch });
+const editions = ['mage-ascension-2e', 'mummy-the-resurrection', 'werewolf-the-apocalypse-2e', 'changeling-the-dreaming-2e'];
+function play(editionId, change = (sheet) => sheet) {
+  const record = createCharacterRecord(change(createEditionDefaultSheet(editionId)), { id: 'mage', editionId });
+  saveAll({ mage: record });
+  return record;
+}
+
+test('the DM’s health changes reach every edition’s sheet, and the player is told', () => {
+  for (const edition of editions) {
+    play(edition);
+    const told = [], stop = subscribeDmChanges((change) => told.push(change.text));
+    assert.deepEqual(takeEdits([track(1, { health: { 0: 1 } }), track(2, { health: { 1: 1 }, willpower: 1 })], links, 'sheet_edits'), [1, 2]);
+    assert.deepEqual(takeEdits([track(1, { health: { 0: 1 } })], links, 'sheet_edits'), [1], 'again');
+    stop();
+    const { sheet } = loadAll().mage;
+    assert.deepEqual(sheet.health.slice(0, 3), [1, 1, 0], edition);
+    assert.ok(validateEditionSheet(edition, sheet).valid);
+    assert.equal(told.length, 1);
+    assert.match(told[0], /^Health: Hurt −1 · Willpower: 1$/);
+  }
+});
+
+test('an open sheet keeps unsaved edits when the DM changes health, also during combat', () => {
+  const combat = { turn: 2, initiative: null, magic: false, stunned: false, stunNext: false, armour: 0, wounds: ['Aggravated', 'Normal', 'Normal', '', '', '', ''], treated: 3, dead: false, log: [] };
+  const before = play('mage-ascension-2e', (s) => ({ ...s, health: [1, 1, 1, 0, 0, 0, 0], combat }));
+  assert.ok(validateEditionSheet('mage-ascension-2e', before.sheet).valid);
+  takeEdits([track(1, { health: { 2: 0, 1: 0 } }), track(2, { health: { 1: 1 } })], links, 'sheet_edits');
+  const after = loadAll().mage;
+  const merged = adoptEdits(before, after)({ ...before.sheet, appearance: 'Unsaved' });
+  assert.equal(merged.appearance, 'Unsaved');
+  assert.deepEqual([merged.health, merged.combat], [after.sheet.health, after.sheet.combat]);
+  assert.ok(validateEditionSheet('mage-ascension-2e', merged).valid);
+  assert.equal(adoptEdits(before, { ...after, sheet: { ...after.sheet, appearance: 'Restored' } }), null);
+});
+
+test('a sheet that needs review, or an edition without tracks, is not touched', () => {
+  play('mage-ascension-2e', (s) => ({ ...s, arete: 99 }));
+  assert.deepEqual(takeEdits([track(1, { health: { 0: 1 } })], links, 'sheet_edits'), []);
+  play('mage-ascension-m20');
+  const m20 = JSON.stringify(loadAll());
+  assert.deepEqual(takeEdits([track(1, { health: { 0: 1 } })], links, 'sheet_edits'), [1]);
+  assert.equal(JSON.stringify(loadAll()), m20);
 });
