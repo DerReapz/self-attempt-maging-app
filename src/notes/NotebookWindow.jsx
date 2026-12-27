@@ -68,7 +68,7 @@ function Room({ side, charId, children }) {
       const { phase, close } = now.current;
       if (e.type === 'pointerdown') ours = phase === 'open' || phase === 'closing' && Math.hypot(e.clientX - last.current.clientX, e.clientY - last.current.clientY) < SAME;
       // The keyboard and the app itself still reach the page.
-      if (!ours || !e.isTrusted || (e.type === 'click' && !e.detail)) return;
+      if (!ours || (e.type === 'click' && !e.detail)) return;
       e.stopPropagation();
       if (!/^(pointer|touch)/.test(e.type)) e.preventDefault();
       if (e.type === 'click' && phase === 'open') close(e);
