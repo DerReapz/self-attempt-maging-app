@@ -27,7 +27,7 @@ async function until(what, test, seconds = 60) {
 const within = (seconds, what, work) => Promise.race([work, sleep(seconds * 1000).then(() => { throw Error(`Timed out: ${what}`); })]);
 
 // ── The server ────────────────────────────────────────────────────────────
-// Like migration 023 with one phone: whatever is well above the noise is its owner.
+// Like migration 034 with one phone: whatever is well above the noise is its owner.
 let frames, spans, uploads, decided, end, busy, hold;
 let last = {};
 const fresh = () => { frames = new Map(); spans = []; uploads = []; decided = Math.floor(Date.now() / 250); end = null; busy = hold = false; };
