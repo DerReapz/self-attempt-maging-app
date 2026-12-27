@@ -27,6 +27,8 @@ Implementation: `src/editions/registry.js`.
 - `migrateEditionSheet(editionId, sheet, fromVersion, targetVersion?)`: runs exact, sequential migration functions and validates the result. It refuses missing migration steps and downgrades.
 - `mapImportedCharacterPayload(editionId, sourceType, payload)`: invokes the matching edition import mapper, checks schema compatibility, normalises without dropping unknown fields and validates the resulting sheet.
 
+To add an edition, follow [ADDING-AN-EDITION.md](ADDING-AN-EDITION.md). `contract.test.js` checks every registered edition.
+
 Edition definitions must provide a stable ID and display name, schema functions/current version/migration map, a rules descriptor, lazy renderer and creation-flow loaders, and an import-mapper map.
 
 ## Initial registered profile
@@ -112,6 +114,12 @@ Draft review contains unknown, missing and ambiguous evidence plus parser warnin
 A source profile may declare conversions[targetId] with sourceVersion, targetVersion and a deterministic convert(sheet) function returning { sheet, losses }. The converter must report every omission in losses, an array of descriptions. The registry cannot infer semantic loss. Use only reviewed converters pinned to current source and target versions. The only registered direction is unconfirmed v1 to mage-ascension-m20 v1. Save a separate copy after explicit confirmation and acknowledgement of any losses.
 
 ## M20 v1
+The Mummy profile is mummy-the-resurrection. See MUMMY-RULES.md. It has no conversions, and the DM app has its own view for it.
+
+The Werewolf profile is werewolf-the-apocalypse-2e. See WEREWOLF-RULES.md. It has no conversions either, and its own DM view. Form parts, XP history and PDF helpers that both use are in `SheetFields.jsx`, `experienceLog.js`, `sheetChecks.js` and `formMapping.js`.
+
+The Changeling profile is changeling-the-dreaming-2e. See CHANGELING-RULES.md. It has no conversions and its own DM view.
+
 The second registered profile is mage-ascension-m20. Explicit M20 backup wrappers restore through its own schema. New guided sheets use a separate allocation ledger, while blank, restored and experienced sheets use structural validation. See M20-RULES.md for supported scope. The DM app currently displays M20 as original read-only data.
 
 ## Phase 7.1 — Primary ruleset policy

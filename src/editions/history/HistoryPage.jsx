@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { newId } from '../../utils/storage.js';
+import { canvasReadable } from '../../lib/canvasReadable.js';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { chronological, today } from './model.js';
 import Cabal from '../../cabal/Cabal.jsx';
@@ -11,6 +12,13 @@ const bio = [
   ['Date of Awakening','awakening'], ['Hair','hair'], ['Eyes','eyes'],
   ['Race','race'], ['Nationality','nationality'], ['Height','height'], ['Weight','weight'], ['Sex','sex'],
 ];
+const mage = {
+  bio,
+  story: [['Awakening','awakeningStory',6], ['Goals / Destiny','goals',4]],
+  journals: [['Seekings','Seeking','seekings'],['Quiets','Quiet','quiets']],
+  description: [['Physical description','appearance',8], ['Appearance / Nature of Avatar','avatarDescription',5]],
+  chart: 'Cabal chart',
+};
 const shared = new Set(['trueAge','apparentAge','dob','awakening','appearance']);
 
 function Journal({ title, singular, entries, change }) {
@@ -63,6 +71,10 @@ function Sketch({ value, save }) {
       setError('Choose a JPEG, PNG or WebP image up to 12 MB.');
       return;
     }
+    if (!canvasReadable()) {
+      setError('This browser hides pictures from web pages to prevent tracking, so the sketch would be ruined. Allow canvas access for this page, or add the sketch in the Android app.');
+      return;
+    }
     setBusy(true);
     try {
       const image = new Image();
@@ -101,7 +113,8 @@ function Sketch({ value, save }) {
   </>;
 }
 
-export default function HistoryPage({ sheet, setSheet, panel, card }) {
+// `leaf` lists what an edition prints on its fourth page.
+export default function HistoryPage({ sheet, setSheet, panel, card, leaf = mage }) {
   const G = useTheme();
   const page = sheet.page4 || {};
   function update(key, fn) {
@@ -118,11 +131,10 @@ export default function HistoryPage({ sheet, setSheet, panel, card }) {
   return <div className="history-iv" style={chartColours(G)}>
     {(!panel || panel==='history') && <section style={card}>
       <h2>History</h2>
-      {field('Awakening', 'awakeningStory', 6)}
-      {field('Goals / Destiny', 'goals', 4)}
-      <p>Journal entries appear oldest first. Change the date to match your chronicle.</p>
+      {leaf.story.map(row => field(...row))}
+      {leaf.journals.length > 0 && <p>Journal entries appear oldest first. Change the date to match your chronicle.</p>}
       <div className="iv-grid">
-        {[['Seekings','Seeking','seekings'],['Quiets','Quiet','quiets']].map(([title,singular,key]) =>
+        {leaf.journals.map(([title,singular,key]) =>
           <Journal key={key} title={title} singular={singular} entries={page[key] || []}
             change={fn => update(key, list => fn(list || []))} />)}
       </div>
@@ -130,12 +142,12 @@ export default function HistoryPage({ sheet, setSheet, panel, card }) {
     {(!panel || panel==='description') && <section style={card}>
       <h2>Description</h2>
       <div className="iv-grid">
-        <div>{bio.map(([title,key]) => field(title,key))}</div>
-        <div>{field('Physical description','appearance',8)}{field('Appearance / Nature of Avatar','avatarDescription',5)}</div>
+        <div>{leaf.bio.map(([title,key]) => field(title,key))}</div>
+        <div>{leaf.description.map(row => field(...row))}</div>
       </div>
     </section>}
     {(!panel || panel==='cabal') && <section style={card}>
-      <h2>Cabal chart</h2>
+      <h2>{leaf.chart}</h2>
       <Cabal chart={page.cabal || emptyChart} change={fn => update('cabal', chart => fn(chart || emptyChart))} />
     </section>}
     {(!panel || panel==='sketch') && <section style={card}>

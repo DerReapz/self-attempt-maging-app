@@ -4,7 +4,8 @@ import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import VersionSync from './components/VersionSync.jsx';
 import { canRepair, keepBeforeInstall, nativeApk, openRepair } from './lib/appUpdates.js';
-import { onHomeScreen, shareDownloads } from './lib/webApp.js';
+import { onHomeScreen, shareDownloads, web } from './lib/webApp.js';
+import { startWebBack } from './lib/webBack.js';
 import { webUpdates } from './lib/webUpdates.js';
 import { everyCharacter, saveSafetyCopy } from './utils/safetyCopy.js';
 import { version } from '../package.json';
@@ -80,6 +81,7 @@ style.textContent = `
 document.head.appendChild(style);
 
 startBackButton();
+if (web) startWebBack();
 shareDownloads();
 // Asks the iPhone not to clear the characters when it runs out of space.
 if (onHomeScreen()) navigator.storage?.persist?.().catch(() => {});

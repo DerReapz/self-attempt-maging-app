@@ -2,6 +2,7 @@ import { willpowerBoxes } from './willpower.js';
 import { useState } from 'react';
 import { attributes, abilities, spheres, traditions, choices, backgrounds, health, identity, tables } from './schema.js';
 import { used, freebieCost, quintessenceLimit } from './creation.js';
+import { balance } from './experience.js';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import './second.css';
 
@@ -79,15 +80,22 @@ function WillBox({i,value,update}) {
     aria-pressed={value===2} onClick={()=>update(value===1?2:1)}>
     <span>{value===2?'×':''}</span></button>;
 }
+export const advantages=['arete','willpower','quintessence','paradox'];
+// All of them, or on a phone only the one that was tapped.
 export function Advantages({sheet,patch,part}) {
+  const show=name=>!part || part===name;
+  const Heading=part?'h2':'h3';
   const limit=quintessenceLimit(sheet);
   const boxes=willpowerBoxes(sheet);
   const backgroundRows=<div><RatedRows sheet={sheet} patch={patch}/><RatedRows sheet={sheet} patch={patch} other/></div>;
-  return <div className="three">{part!=='advantages' && backgroundRows}
-    {part!=='backgrounds' && <>
-    <section><h2>Advantages</h2>
-      {['arete','willpower','quintessence','paradox'].map((k,i)=><div key={k} className={k}>
-        <h3>{title(k)} · {sheet[k]}</h3>
+  const notes=<>
+    <label>Experience<textarea rows={part?8:3} value={sheet.experience} onChange={e=>patch(['experience'],e.target.value)}/></label>
+    {sheet.conversionNotes!==undefined && <label>Conversion notes<textarea rows={8} value={sheet.conversionNotes} onChange={e=>patch(["conversionNotes"],e.target.value)}/></label>}
+  </>;
+  return <div className="three">{show('backgrounds') && backgroundRows}
+    {(!part || advantages.includes(part)) && <section>{!part && <h2>Advantages</h2>}
+      {advantages.map((k,i)=>show(k) && <div key={k} className={k}>
+        <Heading>{title(k)} · {sheet[k]}</Heading>
         <Dots label={title(k)} min={i<2?1:0} max={10} square={i>1} value={sheet[k]} set={v=>patch([k],v)}/>
         {k==='quintessence' && limit<10 && <p>Avatar {limit} · Prime 1 is required to start above this amount. Track current points here.</p>}
         {k==='willpower' && <>
@@ -95,15 +103,18 @@ export function Advantages({sheet,patch,part}) {
           <p>Tap an unlocked box to spend or restore one point.</p>
         </>}
       </div>)}
-    </section>
-    <section><h2>Health{sheet.combat?.dead?" · Dead":""}</h2>{health.map((label,i)=><div className="row" key={label}>{label}
+    </section>}
+    {show('health') && <section><h2>Health{sheet.combat?.dead?" · Dead":""}</h2>{health.map((label,i)=><div className="row" key={label}>{label}
       {sheet.combat?.wounds[i] && sheet.combat.wounds[i]!=="Normal" && <small>{sheet.combat.wounds[i]}</small>}
       <button aria-label={label+' '+['unmarked','temporary','permanent'][sheet.health[i]]}
         onClick={()=>patch(['health',i],(sheet.health[i]+1)%3)}>{['□','⧄','☒'][sheet.health[i]]}</button></div>)}
       <p>Single line · temporary. Cross · permanent.</p>
-      <label>Experience<textarea rows={3} value={sheet.experience} onChange={e=>patch(['experience'],e.target.value)}/></label>
-      {sheet.conversionNotes!==undefined && <label>Conversion notes<textarea rows={8} value={sheet.conversionNotes} onChange={e=>patch(["conversionNotes"],e.target.value)}/></label>}
-    </section></>}
+      {!part && notes}
+    </section>}
+    {part==='experience' && <section><h2>Experience{sheet.xpLog?.length?' · '+balance(sheet)+' XP available':''}</h2>
+      {notes}
+      <p>Awards and spending are under the XP button at the top.</p>
+    </section>}
   </div>;
 }
 export function Details({sheet,patch,part}) {

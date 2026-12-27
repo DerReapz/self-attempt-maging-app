@@ -1,7 +1,8 @@
 import { ID, blank, validate, attributes, abilities, spheres, traditions } from './schema.js';
 import { costs, pools } from './creation.js';
 import { mapForm, validatePdfAssignments } from './pdf.js';
-import { resolveSchemaVersion } from '../../utils/schemaVersion.js';
+import { ownBackups } from '../sheetSchema.js';
+import { mageCard } from '../mageCard.js';
 
 function normalizeSheet(raw) {
   const sheet=structuredClone(raw);
@@ -13,10 +14,6 @@ function normalizeSheet(raw) {
   }
   return sheet;
 }
-function backup(record) {
-  if(record?.editionId!==ID || !record.sheet) return {ok:false,code:'invalid-second-edition'};
-  return {ok:true,character:{...record,schemaVersion:resolveSchemaVersion(record.schemaVersion)}};
-}
 export const secondEdition = {
   id:ID, name:'Mage: The Ascension — 2nd Edition',publishedEdition:'2nd Edition',status:'standard',
   description:'Primary campaign rules · Four-page character sheet, Tradition Spheres and guided creation.',
@@ -24,6 +21,8 @@ export const secondEdition = {
   rules:{attributes,abilities,spheres,traditions,pools,costs},
   creation:{id:'second-creator',load:()=>import('./Creator.jsx')},
   renderer:{id:'second-sheet',load:()=>import('./Sheet.jsx')},
-  importMapping:{'app-json-backup-record':backup,'mage-data-pdf-payload':backup},
+  importMapping:ownBackups(ID),
+  card:mageCard('2E · '),
+  pdfNote:'Review the wheel as two ten-box tracks. Checked Willpower boxes count as spent. Each journal imports as a single undated entry. Add the Cabal diagram and sketch separately.',
   mapPdfDraft:mapForm,validatePdfAssignments,
 };

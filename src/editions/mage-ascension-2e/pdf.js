@@ -1,20 +1,21 @@
 import { blank, range, tables } from './schema.js';
 import { widgets } from './widgets.js';
-import { mapPdfEvidence, pdfKey } from '../pdfEvidence.js';
+import { formMapping, marked, run as names } from '../formMapping.js';
 
 const template=blank();
 // Virtual import fields become undated journal entries during normalization.
 Object.assign(template.page4,{pdfSeekings:"",pdfQuiets:""});
-const targets=new Map(), labels=new Map(), columns=[];
-const names=(prefix,start,n)=>Array.from({length:n},(_,i)=>prefix+(start+i));
-function bind(path, fields, mode='text') {
-  const key=path.join('.');
-  const target={path,type:typeof path.reduce((v,k)=>v[k],template)};
-  targets.set(key,target);
-  labels.set(pdfKey(key),target);
-  columns.push({key,fields,mode});
-}
-for (const k of Object.keys(template.identity)) bind(['identity',k],[k]);
+const {bind,mapForm,validatePdfAssignments}=formMapping(template,range,{
+  // A checked box counts as spent, an empty one within the rating as available.
+  will(values,key,get) {
+    const rating=names('willdot',1,10).filter(n=>marked(get(n))).length;
+    return marked(values[0])?'2':Number(key.split('.')[1])<rating?'1':'0';
+  },
+  damage:([value])=>({'/':'1','\\':'1','X':'2','×':'2','//':'2'})[value.toUpperCase()]??value,
+  tradition:([value])=>value==='Cult of Ecstacy'?'Cult of Ecstasy':value,
+});
+export { mapForm, validatePdfAssignments };
+for (const k of Object.keys(template.identity)) bind(['identity',k],[k],k==='tradition'?k:'text');
 for(const [group,rows] of Object.entries(widgets)) {
   rows.forEach(([field,...dots],i)=>{
     if (Array.isArray(template[group])) {
@@ -60,50 +61,3 @@ for(const [i,key] of ['trueAge','apparentAge','dob','awakening','hair','eyes','r
 }
 bind(['appearance'],names('description',12,7));
 bind(['page4','avatarDescription'],names('description',19,4));
-const marked=v=>/^(yes|on|true|1|x)$/i.test(v);
-const string=v=>Array.isArray(v)&&v.length===1?String(v[0]).trim():String(v??'').trim();
-export function mapForm(source) {
-  if(source.kind!=='acroform') return mapPdfEvidence(source,labels);
-  const byName=new Map(), consumed=new Set(), fields=[];
-  for(const field of source.fields) {
-    const key=pdfKey(field.name);
-    byName.set(key,byName.has(key)?null:field);
-  }
-  const get=k=>byName.get(pdfKey(k));
-  const will=names('willdot',1,10).filter(n=>marked(get(n)?.value)).length;
-  for(const {key,fields:ids,mode} of columns) {
-    const group=ids.map(get);
-    if (!group.some(Boolean)) continue;
-    group.filter(Boolean).forEach(f=>consumed.add(f));
-    const values=group.map(f=>string(f?.value));
-    let value=values.join('\n').trim();
-    if(mode==='dots') value=String(values.filter(marked).length);
-    if(mode==='will') value=marked(value)?'2':Number(key.split('.')[1])<will?'1':'0';
-    if(mode==='damage') value=({'/':'1','\\':'1','X':'2','×':'2','//':'2'})[value.toUpperCase()]??value;
-    if(key==='identity.tradition' && value==='Cult of Ecstacy') value='Cult of Ecstasy';
-    fields.push({name:key,value,pageNumber:group.find(Boolean).pageNumber});
-  }
-  const extra=source.fields.filter(f=>!consumed.has(f));
-  const result=mapPdfEvidence({...source,fields:[...fields,...extra]},labels);
-  // Keep the actual page attached to combined entries instead of indexing the
-  // original 705 widgets with the shorter logical row index.
-  result.candidates.forEach((c,i)=>{ c.pageNumber=(fields[i]||extra[i-fields.length]).pageNumber; delete c.fieldIndex; });
-  return result;
-}
-export function validatePdfAssignments(assignments) {
-  const seen=new Set(), errors=[];
-  if (!assignments.length) errors.push({code:'no-mapped-values'});
-  for(const {path,value} of assignments) {
-    const key=path.join('.'), target=targets.get(key);
-    if (!target || target.path.length!==path.length || path.some((v,i)=>v!==target.path[i]) || seen.has(key)) {
-      errors.push({code:'unknown-or-duplicate',path}); continue;
-    }
-    seen.add(key);
-    if (typeof value!==target.type) errors.push({code:'wrong-type',path});
-    else if(target.type==='number') {
-      const [min,max]=range(path);
-      if(!Number.isInteger(value)||value<min||value>max) errors.push({code:'range',path,min,max});
-    }
-  }
-  return {valid:!errors.length, errors};
-}

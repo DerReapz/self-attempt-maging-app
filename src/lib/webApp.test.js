@@ -39,12 +39,12 @@ test('only builds below the minimum must follow a rollback', async () => {
   assert.equal((await first.sync.check()).required, false);
 });
 
-function phone({ waiting = null, controlled = true } = {}) {
+function phone({ waiting = null, controlled = true, used = () => false } = {}) {
   const log = [];
   const worker = Object.assign(new EventTarget(), { controller: controlled ? {} : null,
     register: async () => ({ waiting: waiting && { postMessage: (m) => { log.push(m); worker.dispatchEvent(new Event('controllerchange')); } },
       installing: null, update: async () => log.push('download') }) });
-  const updates = createWebUpdates({ build: 1, channel: 'public' }, { worker, get: answer({}), patience: 0,
+  const updates = createWebUpdates({ build: 1, channel: 'public' }, { worker, get: answer({ version: '2.5.0', build: 2 }), patience: 0, used,
     keep: async () => log.push('copy'), save: () => log.push('save'), reload: () => log.push('reload') });
   return { log, worker, updates };
 }
@@ -60,6 +60,23 @@ test('an update that did not arrive complete changes nothing', async () => {
   const { log, updates } = phone();
   await assert.rejects(updates.check({ install: 'web-2' }), /not ready yet/);
   assert.deepEqual(log, ['copy', 'download']);
+});
+
+test('opening an older copy moves it to the new version once, without a tap', async () => {
+  const { log, updates } = phone({ waiting: true });
+  assert.equal((await updates.check()).available, 'web-2');
+  await updates.check();
+  await new Promise((r) => setTimeout(r, 700));
+  assert.deepEqual(log, ['download', 'copy', 'activate-if-alone', 'save', 'reload']);
+});
+
+test('an app in use is never restarted by itself', async () => {
+  for (const answers of [[true], [false, true], [false, false, true]]) {
+    const { log, updates } = phone({ waiting: true, used: () => answers.length > 1 ? answers.shift() : answers[0] });
+    assert.equal((await updates.check()).available, 'web-2');
+    await new Promise((r) => setTimeout(r, 700));
+    assert.ok(!log.includes('activate-if-alone') && !log.includes('reload'), log.join());
+  }
 });
 
 test('the first visit does not restart the page', async () => {

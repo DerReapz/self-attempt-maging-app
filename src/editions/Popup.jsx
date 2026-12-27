@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 
+// Keep this file identical in the player and DM apps.
 export const action = { padding: '10px 14px', minHeight: 44, borderRadius: 5, fontSize: 15, cursor: 'pointer',
   border: '1px solid #aa9361', color: '#f8dfac', background: '#30291d' };
 export const controls = { display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 };

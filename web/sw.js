@@ -27,7 +27,15 @@ async function keepFonts(cache) {
   await fonts.put(link, css);
 }
 
-self.addEventListener('message', ({ data }) => { if (data === 'activate') self.skipWaiting(); });
+// Another window may hold something unfinished, so only a tap on "Update now"
+// moves several windows at once.
+self.addEventListener('message', (event) => {
+  if (event.data === 'activate') self.skipWaiting();
+  if (event.data === 'activate-if-alone') event.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (open.filter((c) => c.url.startsWith(HOME)).length <= 1) await self.skipWaiting();
+  })());
+});
 
 self.addEventListener('activate', (event) => event.waitUntil((async () => {
   for (const key of await caches.keys()) if (key.startsWith(NAME) && key !== CACHE) await caches.delete(key);

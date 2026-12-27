@@ -9,7 +9,7 @@ import { inspectPdf } from '../src/utils/pdfInspection.js';
 import { createCharacterRecord } from '../src/utils/storage.js';
 import { UNCONFIRMED_EDITION_ID as profile } from '../src/utils/editionMetadata.js';
 import { createFromPdf } from '../src/editions/pdfReview.js';
-import { mapPdfDraft } from '../src/editions/registry.js';
+import { createEditionDefaultSheet, getEdition, listEditions, mapPdfDraft, validateEditionSheet } from '../src/editions/registry.js';
 import { DEFAULT_SHEET, mergeSheet } from '../src/data/defaultSheet.js';
 import { buildSessionCharacterRow, buildPlayerVaultRow, mapPlayerVaultRowToLocal } from '../src/lib/characterSyncPayloads.js';
 
@@ -18,7 +18,7 @@ import { M20_ID } from '../src/editions/mage-ascension-m20/schema.js';
 
 const dm = pathToFileURL(resolve(process.argv[2] || '../dm', 'src') + '/');
 const mirror = await import(new URL('data/defaultSheet.js', dm));
-const { describeCharacter } = await import(new URL('lib/characterEdition.js', dm));
+const { characterSummary, describeCharacter } = await import(new URL('lib/characterEdition.js', dm));
 const transfer = row => JSON.parse(JSON.stringify(row));
 
 test('both apps have equivalent defaults and legacy merge behaviour', () => {
@@ -89,5 +89,19 @@ test('unknown profile and newer schema survive transfer without current edition 
     assert.equal(view.id, record.editionId);
     assert.equal(view.version, record.schemaVersion);
     assert.deepEqual(shared.sheet, record.sheet);
+  }
+});
+
+// M20 has no page in the DM app yet, which shows its data as text instead.
+test('the DM app has a page for every other edition, and names a character as the player app does', () => {
+  for (const { id } of listEditions().filter(edition => edition.id !== M20_ID)) {
+    const sheet = createEditionDefaultSheet(id);
+    assert.equal(validateEditionSheet(id, sheet).valid, true);
+    const row = transfer(buildSessionCharacterRow('s', 'p', createCharacterRecord(sheet, { editionId: id, schemaVersion: 1 }), 'one'));
+    const view = describeCharacter(row);
+    assert.equal(view.supported, true, id);
+    const { unnamed, rating: [label] } = getEdition(id).card;
+    assert.equal(view.name, unnamed, id);
+    assert.ok(characterSummary(row).rating.startsWith(label.toUpperCase()), id);
   }
 });

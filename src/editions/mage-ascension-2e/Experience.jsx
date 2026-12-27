@@ -1,59 +1,19 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { advance, award, balance, groups, quote, studyLimit } from './experience.js';
+import ExperienceLog, { Confirmation } from '../ExperienceLog.jsx';
 
-function Confirmation({ checked, onChange, children }) {
-  return <label className="xp-check">
-    <input type="checkbox" checked={!!checked} onChange={e => onChange(e.target.checked)}/>
-    <span>{children}</span>
-  </label>;
-}
-
-export default function Experience({ sheet, commit }) {
-  const status = useRef(null);
-  const [amount, setAmount] = useState('');
-  const [reason, setReason] = useState('');
+function Advance({ sheet, submit, clear }) {
   const [name, setName] = useState('Strength');
   const [options, setOptions] = useState({});
-  const [message, setMessage] = useState('');
   const update = patch => setOptions(previous => ({ ...previous, ...patch }));
   const xp = balance(sheet);
   const price = quote(sheet, name, options);
   const limit = studyLimit(sheet, options.source);
   const sources = ['Mentor','Library','Instruction'].filter(source => studyLimit(sheet, source));
-  const log = sheet.xpLog ?? [];
-  function submit(build, reset) {
-    setMessage('');
-    try {
-      const next = build();
-      if (commit(next)) {
-        reset();
-        setMessage(next.xpLog.at(-1).description + ' saved. ' + balance(next) + ' XP remaining.');
-      }
-    } catch (e) { setMessage('Could not save XP. ' + e.message); }
-    status.current?.focus();
-  }
-  return <>
-    <section>
-      <h2>Experience · {xp} XP available</h2>
-      <p>DM Dashboard awards are automatic. Only enter other awards manually. XP history and notes are shared with the DM when this sheet is linked. Sheet I remains editable for corrections. Manual dot changes do not spend or refund XP.</p>
-      {sheet.experience && <p>Experience notes from Sheet I · {sheet.experience}</p>}
-      {!log.length && <p>Starting with an existing mage? Enter only the unspent balance as your first award. Notes are kept separately.</p>}
-      <div ref={status} tabIndex={-1} role="status">{message}</div>
-    </section>
-    <div className="two">
-      <section>
-        <h2>Record an award</h2>
-        <label>XP received<input type="number" min="1" step="1" value={amount} onChange={e => setAmount(e.target.value)}/></label>
-        <label>Session or reason<input value={reason} onChange={e => setReason(e.target.value)}/></label>
-        <button disabled={!Number.isSafeInteger(Number(amount)) || Number(amount) <= 0}
-          onClick={() => submit(() => award(sheet, Number(amount), reason), () => {setAmount(''); setReason('');})}>
-          Add XP
-        </button>
-        <p>Backgrounds change through play. They have no XP price.</p>
-      </section>
+  return (
       <section>
         <h2>Advance one dot</h2>
-        <label>Trait<select aria-label="Trait" value={name} onChange={e => {setName(e.target.value); setOptions({}); setMessage('');}}>
+        <label>Trait<select aria-label="Trait" value={name} onChange={e => {setName(e.target.value); setOptions({}); clear();}}>
           {Object.entries(groups).map(([group,names]) => <optgroup key={group} label={group}>
             {names.map(trait => <option key={trait}>{trait}</option>)}
           </optgroup>)}
@@ -94,15 +54,12 @@ export default function Experience({ sheet, commit }) {
         </button>
         <p>2E core · pp. 125, 132–134, 139, 227–229</p>
       </section>
-    </div>
-    <section>
-      <h2>XP history</h2>
-      {!log.length && <p>No awards or purchases yet.</p>}
-      {log.slice().reverse().map(({change,date,description,note},i) =>
-        <div className="trait" key={log.length-i}>
-          <div className="row"><strong>{description}</strong><span>{change>0?'+':''}{change} XP</span></div>
-          <small>{date.slice(0,10)} UTC{note && ' · ' + note}</small>
-        </div>)}
-    </section>
-  </>;
+  );
+}
+
+export default function Experience({ sheet, commit }) {
+  return <ExperienceLog sheet={sheet} commit={commit} award={award} starting="Starting with an existing mage?"
+    note="Backgrounds change through play. They have no XP price.">
+    {(submit, clear) => <Advance sheet={sheet} submit={submit} clear={clear}/>}
+  </ExperienceLog>;
 }

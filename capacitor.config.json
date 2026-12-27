@@ -2,6 +2,9 @@
   "appId": "com.magesheet.ascension",
   "appName": "Mage: The Ascension",
   "webDir": "dist",
+  "android": {
+    "zoomEnabled": true
+  },
   "server": {
     "androidScheme": "https"
   },

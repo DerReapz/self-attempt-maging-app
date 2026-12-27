@@ -48,7 +48,7 @@ A phone that went back is not offered the faulty APK again, only the next releas
 
 Once both are published, an app being opened stays locked until it is updated. An app already open shows a warning, saves its work and locks after five minutes. An offline phone keeps working until it reconnects. Android still asks each person to confirm. The requirement stays in later releases, which are otherwise optional. Apps older than 2.2.3 are offered the update but not locked. The rollback does not change the source branch, so fix the fault there before the next release.
 
-**Data.** A build stops if the older version cannot open, keep and back up characters saved by the newer one (scripts/check-rollback.mjs). When a version starts to save a new optional field, add a character that uses it to scripts/rollback-characters.mjs. The player app copies every roster on the phone before each update and lists the newest five under **Safety copies** in Settings. Rollbacks never touch the online database, so database changes must keep working with the previous version. The Recovery drill workflow breaks and repairs the app on an Android emulator whenever the Android code changes.
+**Data.** A build stops if the older version cannot open, keep and back up characters saved by the newer one (scripts/check-rollback.mjs). Characters of an edition that the older version does not have yet, such as Mummy before 2.4.5, stay in its list, locked and unchanged, until the phone updates again. When a version starts to save a new optional field, add a character that uses it to scripts/rollback-characters.mjs. The player app copies every roster on the phone before each update and lists the newest five under **Safety copies** in Settings. Rollbacks never touch the online database, so database changes must keep working with the previous version. The Recovery drill workflow breaks and repairs the app on an Android emulator whenever the Android code changes.
 
 ## Web app for iPhones
 
@@ -64,12 +64,18 @@ GitHub Pages has to be switched on once, after the first run has made gh-pages: 
 - **Installing:** open the address in Safari, tap Share, then Add to Home Screen, and open Mage from there.
 - **Data:** the Home Screen app keeps its own characters, apart from those in Safari. Deleting it deletes them, so sign in to have them backed up to the vault. The test and full apps share one address, so the test app puts `test:` before every name in the storage.
 - **Offline:** web/sw.js keeps one complete version on the phone.
-- **Updates:** the same Update now as in the Android app. A new version also starts by itself once the app has been closed completely and opened twice.
+- **Updates:** an older copy moves to the new version by itself when it is opened (since 2.4.6), unless something is tapped first or a second window is open. Then the same Update now as in the Android app is offered on the character list.
 - **Mass rollback:** the Build APK workflow moves the web app too, and open web apps lock as the APKs do. Versions before the web app cannot be published there; iPhones then stay on the version they have. There is no Restore previous version for a single iPhone.
+- **Back** (since 2.4.13), or a swipe from the edge of an iPhone, goes one step back inside Mage, as in the Android app. On the first screen it leaves Mage. See src/lib/webBack.js.
+- **Android:** the web app also works there. Android keeps the page above its own buttons but still reports the space they take, so scripts/web-app.mjs leaves that space only on iPhones.
 - **Exports** open the iPhone's share sheet, which has Save to Files.
 - **Not on iPhones:** recording for transcripts. It is written for Android.
 
 scripts/web-app.mjs adds the web parts only when `VITE_WEB_APP` is set, so APK builds are not affected. scripts/check-web.mjs tries the result in Chrome, not in Safari.
+
+## Rulebooks
+
+The Rulebook button at the end of every sheet (src/rulebook) downloads the book that the DM uploaded for that edition, or takes a PDF from the phone. Books stay in the app's IndexedDB on that phone, outside backups and safety copies. Deleting the app deletes them. The test and full web apps share one address and so also share their books. Never put a book into this repository. How sharing works is in supabase/RULEBOOKS.md in the DM repository.
 
 ## Compatibility and recovery
 

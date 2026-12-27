@@ -1,9 +1,20 @@
-import { paperPDF } from '../editions/mage-ascension-2e/paperPDF.js';
+import { paperPDF as secondPDF } from '../editions/mage-ascension-2e/paperPDF.js';
+import { paperPDF as mummyPDF } from '../editions/mummy-the-resurrection/paperPDF.js';
+import { paperPDF as werewolfPDF } from '../editions/werewolf-the-apocalypse-2e/paperPDF.js';
+import { paperPDF as changelingPDF } from '../editions/changeling-the-dreaming-2e/paperPDF.js';
 import { pdfSections } from './pdfSections.js';
 import { registerPlugin } from '@capacitor/core';
 import { M20_ID } from '../editions/mage-ascension-m20/schema.js';
 import { jsPDF } from 'jspdf';
 import { normalizeCharacterRecord } from './storage.js';
+
+// Editions that print on their own sheet. The others use the plain layout below.
+export const papers = new Map([
+  ['mage-ascension-2e', secondPDF],
+  ['mummy-the-resurrection', mummyPDF],
+  ['werewolf-the-apocalypse-2e', werewolfPDF],
+  ['changeling-the-dreaming-2e', changelingPDF],
+]);
 
 // ── Legacy HTML renderer (retained for a future print-only export path) ────
 function boolTrack(arr) {
@@ -379,7 +390,7 @@ async function detectNative() {
 export function buildPDFBytes(character) {
   const ch = normalizeCharacterRecord(character, character?.id);
   if (!ch?.sheet) throw new Error('Cannot export a character without valid sheet data.');
-  if (ch.editionId === 'mage-ascension-2e') return paperPDF(ch.sheet,chToBase64(ch));
+  if (papers.has(ch.editionId)) return papers.get(ch.editionId)(ch.sheet,chToBase64(ch));
   return new Uint8Array(buildPDFDoc(ch).output('arraybuffer'));
 }
 

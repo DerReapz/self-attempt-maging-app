@@ -1,5 +1,5 @@
 .m20 { flex: 1; min-height: 0; overflow-y: auto; line-height: 1.45; overflow-wrap: anywhere; }
-.m20-inner { max-width: 880px; padding: 0 16px 54px; margin: auto; }
+.m20-inner { max-width: 880px; padding: 0 16px calc(84px + env(safe-area-inset-bottom)); margin: auto; }
 .m20 header, .m20 footer, .m20 nav { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .m20 header { padding:18px 0; justify-content:space-between; }
 .m20 h1 { font: 22px Cinzel,serif; color:var(--gold); }

@@ -1,6 +1,7 @@
 import { ID as SECOND } from "./mage-ascension-2e/schema.js";
 import { fromLegacy } from "./mage-ascension-2e/convert.js";
 import { convertLegacyToM20 } from './mage-ascension-m20/convert.js';
+import { mageCard } from './mageCard.js';
 import { M20_ID } from './mage-ascension-m20/schema.js';
 import { mapMagePdfDraft, validateMagePdfAssignments } from './mage-ascension-unconfirmed/pdfMapping.js';
 import { DEFAULT_SHEET, mergeSheet } from './mage-ascension-unconfirmed/defaultSheet.js';
@@ -143,6 +144,7 @@ export const MAGE_ASCENSION_UNCONFIRMED_EDITION = {
     migrations: {},
   },
   rules: MAGE_CREATION_RULES,
+  card: mageCard(),
   conversions: { [SECOND]: fromLegacy, [M20_ID]: { sourceVersion: 1, targetVersion: 1, convert: convertLegacyToM20 } },
   renderer: {
     id: 'current-mage-character-sheet',

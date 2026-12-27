@@ -1,12 +1,14 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { webApp } from './scripts/web-app.mjs';
 
 // Both the synchronous backup exporter and the offline WebView need the
 // original blank pages as data URLs, including in the Vite test server.
 const sheetPages = {
-  name: 'second-edition-paper',
+  name: 'sheet-paper',
   enforce: 'pre',
   generateBundle() {
     if (process.env.GITHUB_RUN_ID) this.emitFile({
@@ -14,14 +16,14 @@ const sheetPages = {
     });
   },
   async load(id) {
-    if (!id.endsWith('/mage-ascension-2e/artwork.js')) return;
-    const pages = await Promise.all(['page0','page1','page2','page3','page2-screen'].map(async name => {
-      const file = id.replace(/artwork.js$/, name+'.png');
-      this.addWatchFile(file);
-      return 'data:image/png;base64,' + await readFile(file, 'base64');
-    }));
-    return 'export const paper = ' + JSON.stringify(pages.slice(0,4)) +
-      ';export const inventoryPaper = ' + JSON.stringify(pages[4]);
+    if (id.endsWith('/src/editions/font.js')) return 'export const font = ' + JSON.stringify(await readFile(
+      new URL('./node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf', import.meta.url), 'base64'));
+    // An edition's artwork.js reads its own pictures, so it says which ones there are.
+    if (!/\/src\/editions\/[^/]+\/artwork\.js$/.test(id)) return;
+    const folder = dirname(id);
+    for (const file of await readdir(folder)) if (file.endsWith('.png')) this.addWatchFile(join(folder, file));
+    return Object.entries(await import(pathToFileURL(id)))
+      .map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};`).join('\n');
   },
 };
 export default defineConfig({
