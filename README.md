@@ -10,6 +10,7 @@ Full-featured companion app for Mage: The Ascension (2nd Edition), built with Re
 | **Character Sheet** | Full two-page interactive sheet — attributes, skills, spheres, health/willpower tracks, backgrounds, biography, and more. |
 | **Sphere Reference** | Complete Nine Spheres reference with all five levels for each sphere (Correspondence, Entropy, Forces, Life, Matter, Mind, Prime, Spirit, Time). Expandable cards and overview table. |
 | **Oracle** | AI-powered spell consultant — describe a magical effect and get sphere requirements, paradox assessment, combat stats, and environmental impact. |
+| **Notebook** | A button at the side of every screen opens the player's notes: general ones, a page for every character, and notes and folders of their own. Text is saved while typing, also without a connection. The player decides for each note whether the DM of a chronicle can read it. Needs a Mage account. |
 | **Cassandra** | AI paradigm advisor — enter your mage's paradigm and desired effect to get a vivid narrative of how to perform it within your tradition. |
 
 ### Character Management

@@ -9,7 +9,7 @@ const { chromium } = createRequire(import.meta.url)('playwright-core');
 
 const DM = 'd0000000-0000-4000-8000-000000000001';
 const db = {
-  player_notes: [], player_note_tree: [],
+  player_notes: [], player_note_tree: [], characters: [],
   game_sessions: [{ id: 'c1', name: 'The Salt Road', dm_id: DM }, { id: 'c2', name: 'My own table', dm_id: 'me' }],
   battlemaps: [{ id: 'm1', session_id: 'c1', width: 1200, height: 800, satellite: { lat: 52.09, lng: 5.12, zoom: 16 } }],
 };
@@ -723,6 +723,9 @@ try {
     await until(async () => await who.locator('option').count() > 1, 'No DM to share it with');
     // Not with the chronicle that the player runs as its DM.
     assert.deepEqual(await who.locator('option').allTextContents(), ['Only you', dm]);
+    // The DM finds shared notes next to the player's character in that chronicle.
+    const hint = book(page).getByText("Your DM can't find it yet. First push a character to this chronicle in Settings.");
+    assert.equal(await hint.count(), 0, 'A hint about the DM at a note that is not shared');
 
     // Shared before there is any text. What is written later goes to the same note.
     await who.selectOption({ label: dm });
@@ -732,6 +735,16 @@ try {
     await type(page, 'Ana suspects Viktor.');
     await says(page, 'Saved');
     assert.deepEqual([note(page, 'mage-ascension-2e').content, reads()], ['Ana suspects Viktor.', 'c1']);
+    await hint.waitFor();
+    await shot(page, 'sharing-hint');
+    await press(page, 'Whole screen');
+    await shot(page, 'sharing-hint-whole');
+    await press(page, 'Smaller');
+    await press(page, 'Close');
+    db.characters.push({ id: 'x1', session_id: 'c1', player_id: page.me.id });
+    await tab(page).click();
+    await shows(dm);
+    await hint.waitFor({ state: 'detached' });
     await shot(page, 'sharing');
 
     // In the list, an eye marks it.

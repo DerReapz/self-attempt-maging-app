@@ -76,10 +76,12 @@
 .notebook .notes-foot { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; box-sizing:border-box; width:100%; max-width:800px; margin:0 auto; padding:10px 16px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); font-size:16px; }
 .notebook .notes-foot > p { flex:1; margin:0; }
 .notebook .notes-foot > [role=alert] { flex:1 1 100%; color:#e0706a; }
+.notebook .notes-foot > .notebook-unseen { flex:1 1 100%; }
 .notebook-readers { flex:1 1 100%; display:flex; align-items:center; gap:10px; min-width:0; color:var(--dim); white-space:nowrap; }
 .notebook .notebook-readers select { flex:1; max-width:none; min-height:38px; padding:4px 8px; }
 .notebook[data-whole]:not([data-narrow]) .notebook-readers { flex:0 1 380px; }
 .notebook[data-whole]:not([data-narrow]) .notebook-readers ~ [role=status] { text-align:right; }
+.notebook[data-whole]:not([data-narrow]) .notes-foot > :is([role=alert],.notebook-unseen) { order:1; }
 .notebook .notes-foot > .notes-more { min-height:36px; padding:0; border:0; }
 .notebook .notes-move { flex:1 1 100%; padding:4px 0; }
 
