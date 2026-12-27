@@ -32,6 +32,7 @@ import { useTabs } from './lib/backButton.js';
 import StoryScreen      from './screens/StoryScreen.jsx';
 import BattlemapScreen  from './screens/BattlemapScreen.jsx';
 import SettingsScreen   from './screens/SettingsScreen.jsx';
+import NotebookWindow   from './notes/NotebookWindow.jsx';
 
 // Apply stored text size immediately on load
 applyTextSize(localStorage.getItem('mage_text_size') || 'normal');
@@ -127,11 +128,12 @@ export default function App() {
 function AccountApp(props) {
   useDmEdits(isConfigured() ? currentScope().uid : null);
   useRecordingFeed(isConfigured() ? currentScope().uid : null);
-  // The recording light stays above every screen, sheets and character creation included.
+  const [openCharId, setOpenCharId] = useState(null);
+  // The recording light stays above every screen, sheets, character creation and the notebook included.
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <RecordingBar />
-      <div style={{ flex: 1, minHeight: 0, position: 'relative' }}><AppContent {...props}/></div>
+      <NotebookWindow charId={openCharId}><AppContent {...props} openCharId={openCharId} setOpenCharId={setOpenCharId}/></NotebookWindow>
       <InventoryOffers />
       <DmChange />
       <ShownRoll uid={isConfigured() ? currentScope().uid : null} />
@@ -139,7 +141,7 @@ function AccountApp(props) {
   );
 }
 
-function AppContent({activeTab, setActiveTab, previousTab}) {
+function AppContent({activeTab, setActiveTab, previousTab, openCharId, setOpenCharId}) {
   const updates=useAppUpdates(nativeUpdates || webUpdates);
   const G = useTheme();
 
@@ -147,7 +149,6 @@ function AppContent({activeTab, setActiveTab, previousTab}) {
     startAutoBackupScheduler();
     return () => stopAutoBackupScheduler();
   }, []);
-  const [openCharId,   setOpenCharId]   = useState(null);
   const [showCreator,  setShowCreator]  = useState(false);
   const [creationEditionId, setCreationEditionId] = useState(null);
   const [creationMethod, setCreationMethod] = useState(null);

@@ -85,7 +85,7 @@ export default function BattlemapScreen() {
         </select>
       </div>
 
-      <div style={{ flex: 1, overflow: 'auto', padding: 10, minWidth: 0 }}>
+      <div className="battlemap-page" style={{ flex: 1, overflow: 'auto', minWidth: 0 }}>
         {session && <BattlemapInner key={session.id} sessionId={session.id} me={user} isDM={isDM} />}
       </div>
     </div>

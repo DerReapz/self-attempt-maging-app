@@ -2,10 +2,12 @@ import { onHomeScreen } from '../lib/webApp.js';
 import SafetyCopies from '../components/SafetyCopies.jsx';
 import AppUpdates from '../components/AppUpdates.jsx';
 import PairedVersion from '../components/PairedVersion.jsx';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useSyncExternalStore } from 'react';
 import { useTheme, useSetTheme, THEMES, buildCustomTheme } from '../context/ThemeContext.jsx';
 import { PROVIDERS, WEB_PROVIDERS, getStoredProvider, getStoredKey, getStoredMode, storeMode, getStoredWebProvider, storeWebProvider } from '../utils/aiProvider.js';
 import ProviderBar from '../components/ProviderBar.jsx';
+import { getSide, setSide, subscribeSide } from '../notes/windowSize.js';
+import { isConfigured } from '../lib/supabase.js';
 import { exportCharsToJson } from '../utils/storage.js';
 import { exportAllAsPDFZip } from '../utils/backup.js';
 import {
@@ -53,6 +55,29 @@ function Section({ title, children }) {
 function Hint({ children }) {
   const G = useTheme();
   return <p style={{ fontSize: 11, color: G.muted, lineHeight: 1.65, marginTop: 6 }}>{children}</p>;
+}
+
+// A row of buttons, one of which is chosen.
+function Choice({ options, value, onChange }) {
+  const G = useTheme();
+  return (
+    <div style={{ display: 'flex', gap: 8 }}>
+      {options.map(({ id, label }) => {
+        const active = value === id;
+        return (
+          <button key={id} onClick={() => onChange(id)} aria-pressed={active} style={{
+            flex: 1, fontFamily: 'Cinzel,serif', fontSize: 10, letterSpacing: '.1em',
+            padding: '9px 4px', borderRadius: 2, cursor: 'pointer',
+            border: `1px solid ${active ? G.gold : G.border}`,
+            background: active ? G.goldFaint : 'transparent',
+            color: active ? G.gold : G.muted,
+          }}>
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 function ActionBtn({ color, onClick, children }) {
@@ -421,6 +446,8 @@ export default function SettingsScreen({updates}) {
   const [apiKey,    setApiKey]    = useState(() => getStoredKey(getStoredProvider()));
   const [textSize,  setTextSize]  = useState(() => localStorage.getItem('mage_text_size') || 'normal');
 
+  const side = useSyncExternalStore(subscribeSide, getSide);
+
   const handleAiMode = (m) => { setAiMode(m); storeMode(m); };
   const handleWebProv = (id) => { setWebProv(id); storeWebProvider(id); };
   const [toast,    setToast]    = useState('');
@@ -556,24 +583,14 @@ export default function SettingsScreen({updates}) {
         <ThemeSection />
 
         <Section title="Text Size">
-          <div style={{ display: 'flex', gap: 8 }}>
-            {TEXT_SIZES.map(t => {
-              const active = textSize === t.id;
-              return (
-                <button key={t.id} onClick={() => handleTextSize(t.id)} style={{
-                  flex: 1, fontFamily: 'Cinzel,serif', fontSize: 10, letterSpacing: '.1em',
-                  padding: '9px 4px', borderRadius: 2, cursor: 'pointer',
-                  border: `1px solid ${active ? G.gold : G.border}`,
-                  background: active ? G.goldFaint : 'transparent',
-                  color: active ? G.gold : G.muted,
-                }}>
-                  {t.label}
-                </button>
-              );
-            })}
-          </div>
+          <Choice options={TEXT_SIZES} value={textSize} onChange={handleTextSize} />
           <Hint>Scales all content including icons. Takes effect immediately.</Hint>
         </Section>
+
+        {isConfigured() && <Section title="Notebook button">
+          <Choice options={[{ id: 'left', label: 'Left' }, { id: 'right', label: 'Right' }]} value={side} onChange={setSide} />
+          <Hint>The side of the screen it is on. Each device has its own setting.</Hint>
+        </Section>}
 
         <DMSyncSection />
 

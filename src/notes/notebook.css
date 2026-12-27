@@ -1,0 +1,28 @@
+/* The Notebook button at the side of the screen, and the notebook that it opens over the page. */
+.notebook-room { flex:1; min-height:0; position:relative; }
+.notebook-pages { position:relative; height:100%; }
+
+/* As marked by a player: with its middle 61% of the way down. It moves up where the room below it
+   would be too little for the dice button, reward notices and tabs. */
+.notebook-tab {
+  --long:148px; position:absolute; z-index:210; right:0; width:32px; height:var(--long);
+  top:clamp(8px, 61% - var(--long)/2, 100% - 134px - env(safe-area-inset-bottom) - var(--long));
+  display:grid; place-items:center; padding:0; border:1px solid var(--edge); border-right:0; border-radius:4px 0 0 4px; box-shadow:-3px 0 14px #000b;
+  background:var(--card); background:linear-gradient(90deg, var(--card), color-mix(in srgb, var(--accent) 10%, var(--card)) 45%, var(--card));
+  cursor:pointer; touch-action:manipulation; -webkit-user-select:none; user-select:none;
+}
+.notebook-tab span { writing-mode:vertical-rl; transform:rotate(180deg); font:600 13px/1 Cinzel,serif; letter-spacing:.14em; color:var(--accent); white-space:nowrap; }
+.notebook-tab::before, .notebook-tab::after { content:''; position:absolute; left:0; right:0; height:4px; border:solid var(--edge); border-width:1px 0; }
+.notebook-tab::before { top:9px; } .notebook-tab::after { bottom:9px; }
+.notebook-tab:focus-visible { outline:2px solid var(--accent); outline-offset:-4px; }
+[data-side=left] > .notebook-tab { right:auto; left:0; border:1px solid var(--edge); border-left:0; border-radius:0 4px 4px 0; box-shadow:3px 0 14px #000b; }
+[data-side=left] > .notebook-tab span { transform:none; }
+/* Maps have buttons of their own at both edges, so they end where the Notebook button begins. */
+.battlemap-page { --beside:36px; padding:10px; }
+[data-side=right] > .notebook-pages .battlemap-page { padding-right:var(--beside); }
+[data-side=left] > .notebook-pages .battlemap-page { padding-left:var(--beside); }
+@media (max-width:720px) {
+  .notebook-tab { --long:130px; width:28px; }
+  .notebook-tab span { font-size:12px; letter-spacing:.1em; }
+  .battlemap-page { --beside:32px; }
+}
