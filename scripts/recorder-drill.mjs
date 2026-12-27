@@ -135,7 +135,10 @@ async function speech(where, seconds = 3) {
 const inApp = (run, arg) => within(120, 'the app to answer', (async () => {
   const [device] = await _android.devices();
   try {
-    const page = await (await device.webView({ pkg })).page();
+    // By its process number: asked for by name, Playwright 1.56 takes any process for the app
+    // whose line in the phone's list contains these digits, even if they are its memory use.
+    const pid = await until('the app to run', () => running(pkg)[0]);
+    const page = await (await device.webView({ socketName: `webview_devtools_remote_${pid}` })).page();
     await page.waitForFunction(() => window.Capacitor?.Plugins?.Recorder && document.querySelector('nav'), null, { timeout: 60000 });
     return await page.evaluate(run, arg);
   } finally { await device.close(); }
@@ -358,7 +361,7 @@ try {
   console.error(error);
   console.log({ last, decided, end, busy, hold, spans, uploads: uploads.map((u) => [u.type, u.audio?.length, u.span?.from]), levels: [...frames].slice(-80).map(([f, { v, floor }]) => `${f % 1000}:${Math.round(v)}/${Math.round(floor)}`).join(' '), kept: kept() });
   try { shot('failed'); writeFileSync('drill/failed.xml', screen()); } catch { /* nothing to show */ }
-  writeFileSync('drill/services.txt', service() + shell('cmd', 'appops', 'get', pkg));
+  writeFileSync('drill/services.txt', service() + shell('cmd', 'appops', 'get', pkg) + shell('ps', '-A'));
   writeFileSync('drill/logcat.txt', adb('logcat', '-d'));
   process.exitCode = 1;
 }

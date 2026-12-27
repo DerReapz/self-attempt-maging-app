@@ -18,17 +18,24 @@ async function until(what, test, seconds = 60) {
   shot('failed');
   throw Error(`Timed out: ${what}. In front: ${front()}`);
 }
+// By its process number: asked for by name, Playwright 1.56 takes any process for the app
+// whose line in the phone's list contains these digits, even if they are its memory use.
+async function appPage(device) {
+  let pid;
+  await until('the app to run', () => (pid = adb('shell', `pidof ${pkg} || true`).trim()));
+  return (await device.webView({ socketName: `webview_devtools_remote_${pid}` })).page();
+}
 const inApp = (run, ...args) => Promise.race([sleep(120000).then(() => { throw Error('The app did not answer'); }), (async () => {
   const [device] = await _android.devices();
   try {
-    const page = await (await device.webView({ pkg })).page();
+    const page = await appPage(device);
     await page.getByRole('navigation', { name: 'Main' }).waitFor({ timeout: 60000 });
     return await page.evaluate(run, ...args);
   } finally { await device.close(); }
 })()]);
 process.on('uncaughtException', (error) => {
   console.error(error);
-  writeFileSync('drill/logcat.txt', adb('logcat', '-d'));
+  writeFileSync('drill/logcat.txt', adb('shell', 'ps', '-A') + adb('logcat', '-d'));
   shot('failed');
   process.exit(1);
 });
@@ -61,7 +68,7 @@ function pinchScreen() {
 }
 {
   const [device] = await _android.devices();
-  const page = await (await device.webView({ pkg })).page();
+  const page = await appPage(device);
   const scale = async () => { await sleep(1000); return page.evaluate(() => visualViewport.scale); };
   console.log(await page.evaluate(() => navigator.userAgent));
   await page.reload();
@@ -93,7 +100,7 @@ console.log('Two fingers zoom the character sheet, and only the sheet.');
 // Also with the largest text, because Android's older browsers measure an enlarged page differently.
 {
   const [device] = await _android.devices();
-  const page = await (await device.webView({ pkg })).page();
+  const page = await appPage(device);
   adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
   const back = () => adb('shell', 'input', 'keyevent', '4');
   const tapAt = (x, y) => adb('shell', 'input', 'tap', String(Math.round(x * dpr)), String(Math.round(barHeight + y * dpr)));
