@@ -88,6 +88,95 @@ function pinchScreen() {
 }
 console.log('Two fingers zoom the character sheet, and only the sheet.');
 
+// The notebook of a signed-in player, without a connection. The on-screen keyboard leaves the line
+// that was tapped in sight. Back closes first the keyboard, then the notebook and then the sheet.
+// Also with the largest text, because Android's older browsers measure an enlarged page differently.
+{
+  const [device] = await _android.devices();
+  const page = await (await device.webView({ pkg })).page();
+  adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
+  const back = () => adb('shell', 'input', 'keyevent', '4');
+  const tapAt = (x, y) => adb('shell', 'input', 'tap', String(Math.round(x * dpr)), String(Math.round(barHeight + y * dpr)));
+  // Where something can be touched, whatever the browser says about its position.
+  const place = (selector) => page.evaluate((selector) => {
+    const at = { left: 1e4, top: 1e4, right: 0, bottom: 0 };
+    for (let y = 1; y < innerHeight; y += 2) for (let x = 1; x < innerWidth; x += 2) {
+      if (!document.elementFromPoint(x, y)?.closest(selector)) continue;
+      at.left = Math.min(at.left, x - 1); at.right = Math.max(at.right, x + 1);
+      at.top = Math.min(at.top, y - 1); at.bottom = Math.max(at.bottom, y + 1);
+    }
+    return at;
+  }, selector);
+  const height = () => page.evaluate(() => Math.min(innerHeight, visualViewport.height));
+  const isOpen = () => page.locator('.notebook').isVisible();
+  const field = page.locator('.notebook textarea');
+
+  await page.evaluate((roster) => {
+    const id = 'a0000000-0000-4000-8000-000000000001', user = { id, aud: 'authenticated', role: 'authenticated', email: 'drill@example.test', app_metadata: {}, user_metadata: {} };
+    localStorage.setItem('sb-drill-auth-token', JSON.stringify({ access_token: `x.${btoa(JSON.stringify({ sub: id, exp: 4e9 }))}.x`, refresh_token: 'x', token_type: 'bearer', expires_in: 1e6, expires_at: 4e9, user }));
+    localStorage.setItem(`mage_chars:user:${id}`, roster);
+  }, roster);
+  // How far down the page begins on the screen. This touch does nothing else.
+  const dpr = await page.evaluate(() => {
+    addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); window.touched = e.touches[0].clientY; }, { capture: true, once: true, passive: false });
+    return devicePixelRatio;
+  });
+  adb('shell', 'input', 'tap', '100', '200');
+  await until('a touch', () => page.evaluate(() => window.touched));
+  const barHeight = 200 - await page.evaluate(() => window.touched) * dpr;
+
+  for (const [size, zoom] of [['normal', 1], ['xl', 1.25]]) {
+    await page.evaluate((size) => localStorage.setItem('mage_text_size', size), size);
+    await page.reload();
+    await page.getByText('Drill Character').click({ timeout: 60000 });
+    await page.getByLabel('Sheet section').waitFor({ timeout: 60000 });
+    const [width, full] = [await page.evaluate(() => innerWidth), await height()];
+    const button = await place('.notebook-tab');
+    shot(`notebook-button-${size}`);
+    assert.ok(button.right >= width - 2 && button.right - button.left > 20 && button.bottom - button.top > 100, `${size}: the button is at the side: ${JSON.stringify(button)}`);
+    tapAt((button.left + button.right) / 2, (button.top + button.bottom) / 2);
+    await until('the notebook opens', isOpen);
+    await field.fill(Array.from({ length: 60 }, (_, i) => `Line ${i + 1}`).join('\n'));
+    await field.evaluate((e) => { e.blur(); e.scrollTop = e.scrollHeight; });
+    await sleep(1000);
+    const wide = await place('.notebook');
+    shot(`notebook-open-${size}`);
+    assert.ok(wide.left <= 2 && wide.right >= width - 2 && wide.bottom >= full - 2, `${size}: the notebook lies over the lower part: ${JSON.stringify(wide)}`);
+
+    const text = await place('.notebook textarea');
+    tapAt(width / 2, text.bottom - 30);
+    await until('the keyboard', async () => await height() < full - 100);
+    adb('shell', 'input', 'text', 'HERE');
+    await until('the typed word', async () => (await field.inputValue()).includes('HERE'));
+    await sleep(1000);
+    shot(`notebook-keyboard-${size}`);
+    const line = await field.evaluate((e) => {
+      const { paddingTop, lineHeight } = getComputedStyle(e), row = e.value.split('\n').findIndex((words) => words.includes('HERE'));
+      const top = parseFloat(paddingTop) + row * parseFloat(lineHeight) - e.scrollTop;
+      return { row, top, bottom: top + parseFloat(lineHeight), height: e.clientHeight };
+    });
+    const left = await height(), above = await place('.notebook'), words = await place('.notebook textarea');
+    const all = JSON.stringify({ left, line, above, words });
+    assert.ok(line.row > 40 && line.top >= 0 && line.bottom <= line.height, `${size}: the tapped line is in sight: ${all}`);
+    assert.ok(Math.abs(words.bottom - words.top - line.height * zoom) < 6 && above.top >= 0 && above.bottom >= left - 2, `${size}: the notebook is above the keyboard: ${all}`);
+
+    back();
+    await until('the keyboard is gone', async () => await height() > full - 5);
+    assert.ok(await isOpen(), `${size}: the first Back only closes the keyboard`);
+    back();
+    await until('the notebook is closed', async () => !await isOpen());
+    assert.ok(await page.getByLabel('Sheet section').isVisible(), `${size}: the sheet stays open`);
+    back();
+    await page.getByLabel('Sheet section').waitFor({ state: 'hidden', timeout: 60000 });
+    await page.getByText('Drill Character').waitFor({ timeout: 60000 });
+    assert.match(front(), /MainActivity/);
+  }
+  await page.evaluate(() => { for (const key of Object.keys(localStorage)) if (key !== 'mage_chars') localStorage.removeItem(key); });
+  await page.reload();
+  await device.close();
+}
+console.log('The keyboard leaves the text of the notebook in sight, and Back closes one thing at a time.');
+
 install('broken');
 for (const start of [1, 2]) {
   open();
