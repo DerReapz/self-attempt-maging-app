@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { moveItem, talismanBag } from './inventory.js';
+import { moveItem } from './inventory.js';
+import { talismanBag } from './talismanBag.js';
 import { mergeSheet } from './mage-ascension-unconfirmed/defaultSheet.js';
 import { buildPlayerVaultRow, mapPlayerVaultRowToLocal } from '../lib/characterSyncPayloads.js';
 

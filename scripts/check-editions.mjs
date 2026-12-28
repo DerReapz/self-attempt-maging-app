@@ -2,8 +2,9 @@
 // No network or authentication. Only the two local repositories are needed.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PDFDocument } from 'pdf-lib';
 import { inspectPdf } from '../src/utils/pdfInspection.js';
 import { createCharacterRecord } from '../src/utils/storage.js';
@@ -104,4 +105,12 @@ test('the DM app has a page for every other edition, and names a character as th
     assert.equal(view.name, unnamed, id);
     assert.ok(characterSummary(row).rating.startsWith(label.toUpperCase()), id);
   }
+});
+
+// The DM app shows enemies on these sheets. Its frame around them is its own.
+test('the sheets in the DM app are the same files as here', () => {
+  const own = ['SheetShell.jsx', 'InventoryOffers.jsx'], here = fileURLToPath(new URL('../src/editions/', import.meta.url)), there = fileURLToPath(new URL('editions/', dm));
+  const files = readdirSync(there, { recursive: true }).filter(name => /\.\w+$/.test(name) && !own.includes(name));
+  assert.ok(files.length > 50);
+  for (const name of files) assert.ok(readFileSync(join(here, name)).equals(readFileSync(join(there, name))), name + ' differs');
 });

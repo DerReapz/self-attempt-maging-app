@@ -45,10 +45,12 @@ Then register it at the end of `registry.js`, add its printer to `papers` in `sr
 
 - One entry in `editions` in `src/lib/characterEdition.js`: label, `check`, names, list line, and the reward name with its database update.
 - A page such as `WerewolfView.jsx`, built with `BookView.jsx`, added to `views` in `CharacterSheetView.jsx`. Any part of the sheet without a place of its own belongs in `rest`, so that nothing is hidden.
-- Rewards, loot and trades need a database update that repeats the whole list in `reward_editions()` with the new id. Copy `030_changeling_rewards.sql` and its test. Numbers 028 and 029 belong to the Google map and 030 to Changeling, 031 to rulebooks, 032 to the command centre and 033 to the note folders, so the next one is 034. If several updates are pending, each must contain all ids of the earlier ones.
+- Rewards, loot and trades need a database update that repeats the whole list in `reward_editions()` with the new id. Copy `030_changeling_rewards.sql` and its test. Numbers 028 and 029 belong to the Google map and 030 to Changeling, 031 to rulebooks, 032 to the command centre and 033 to the note folders, 034 to recording consent, 035 to the players' notebooks and 036 to enemies, so the next one is 037. If several updates are pending, each must contain all ids of the earlier ones.
 - Health and the other numbers that the DM can change from the command centre are listed in `src/tracks/tracks.js`. Add the edition there, and keep the file identical in both repositories.
 
-From this repository, `node scripts/check-editions.mjs <DM checkout>` checks that the DM app has a page for every edition except M20.
+From this repository, `node scripts/check-editions.mjs <DM checkout>` checks that the DM app has a page for every edition except M20, and that its copies of the sheets are the same as here.
+
+- Enemies use the player app's own sheets. Copy the edition's folder to `src/editions/<id>/` there, without `Creator.jsx`, `pdf.js`, `paperPDF.js`, `profile.js` and tests, and add it to `src/enemies/enemies.js` and `src/enemies/EnemySheet.jsx`. After changing a sheet here, copy the changed files again.
 
 ## Rulebook button
 
