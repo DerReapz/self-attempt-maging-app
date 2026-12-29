@@ -50,5 +50,5 @@ Sheet I and II are the printed pages. Sheet III (Backgrounds, possessions, freeh
 
 - This sheet has no fillable form. `pdf.js` reads a home-made one by the names printed on the sheet, and leaves the rest for review.
 - DM rewards and offers between players need database update 030. A talisman arrives as a line of Equipment (Owned).
-- There is no weapons table on the sheet and no Combat screen.
+- There is no weapons table on the sheet, so the Combat page ([COMBAT-POOLS.md](COMBAT-POOLS.md)) has rolls but no weapons.
 - No conversion to or from other editions.
