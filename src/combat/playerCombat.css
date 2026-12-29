@@ -13,6 +13,6 @@
 .ft-items b { font-weight:500; color:var(--gold); }
 /* The Combat button says so on every page of the sheet. */
 .second header .ft-now { background:var(--gold); color:var(--base); }
-.ft-own .ft-line li > * { min-height:44px; align-content:center; }
+.ft-own .ft-line li > :not(.ft-arrow) { min-height:44px; align-content:center; }
 /* Room beside the Notebook button, which can be on either edge of the screen. */
 @media (max-width:720px) { .ft-own section { padding:12px 19px; } }
