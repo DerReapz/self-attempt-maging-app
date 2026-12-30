@@ -34,5 +34,5 @@ The core rulebook and the four-page interactive sheet, both supplied by the proj
 ## Limits
 
 - DM rewards and offers between players need database update 023. A talisman arrives as a line of Equipment (Owned), because the sheet has no talisman rows.
-- There is no Combat screen. The one for 2nd Edition uses other wound and damage rules.
+- The Combat page has the rolls in [COMBAT-POOLS.md](COMBAT-POOLS.md). The rules helper of 2nd Edition Mage is not on it, because it uses other wound and damage rules.
 - No conversion to or from the Mage editions.
