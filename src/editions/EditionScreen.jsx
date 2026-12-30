@@ -5,6 +5,7 @@ import { loadAll, normalizeCharacterRecord } from '../utils/storage.js';
 import { UNCONFIRMED_EDITION_ID, resolveEditionId } from '../utils/editionMetadata.js';
 import { getEdition, getEditionSchemaStatus } from './registry.js';
 import DiceRoller from '../dice/DiceRoller.jsx';
+import PeopleNotes from '../components/PeopleNotes.jsx';
 import CharacterEditionSettings from './CharacterEditionSettings.jsx';
 
 function UnsupportedEdition({ editionId, status, onBack, onCancel }) {
@@ -102,7 +103,9 @@ export default function EditionScreen({ area, editionId, charId, onConverted, ..
         fontFamily: 'Cinzel,serif', letterSpacing: '.16em', fontSize: 11,
       }}>LOADING EDITION…</div>
     }>
-      <Screen {...props} charId={charId} editionId={resolvedEditionId} onEditionSettings={area === 'renderer' ? () => setSettingsOpen(true) : undefined} />
+      <PeopleNotes charId={area === 'renderer' ? charId : null}>
+        <Screen {...props} charId={charId} editionId={resolvedEditionId} onEditionSettings={area === 'renderer' ? () => setSettingsOpen(true) : undefined} />
+      </PeopleNotes>
       {/* The dice open in the middle of the screen, which a zoomed sheet may not show. */}
       {area === 'renderer' && <div onClick={(e) => e.target.closest('.dice-open') && endZoom()}>
         <DiceRoller charId={charId} paradox={edition.paradox !== false} />

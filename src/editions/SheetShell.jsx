@@ -7,11 +7,18 @@ import { saveCharacterEdits } from '../utils/rosterEdits.js';
 import { exportToPDF } from '../utils/pdfExport.js';
 import { adoptEdits } from '../lib/dmEdits.js';
 import { withField } from './withField.js';
+import PlayerCombat from '../combat/PlayerCombat.jsx';
+import { useTurns } from '../combat/useTurns.js';
+import { tracksOf } from '../tracks/tracks.js';
 import { Frame } from './mage-ascension-2e/Fields.jsx';
 
 const roman=['I','II','III','IV'];
 const card={background:'var(--paper)',border:'1px solid var(--line)',padding:14,marginBottom:12,borderRadius:6,minWidth:0};
 export { withField };
+// The player's combat page, on every sheet whose health and pools the app knows. An edition's own combat
+// page (tab 5, from 2nd Edition Mage) is part of it.
+const COMBAT=6, RULES=5;
+const placeOf=(book,...wanted)=>wanted.find(value=>book.menu.some(([,items])=>items.some(([id])=>id===value)));
 
 // `book` is one edition's sheet: its rules, section menu, page map and screens.
 export default function SheetShell({book,charId,onBack,onEditionSettings}) {
@@ -20,6 +27,10 @@ export default function SheetShell({book,charId,onBack,onEditionSettings}) {
   const [exporting, setExporting] = useState(false);
   const [record,setRecord]=useState(()=>readRosterForUpdate()[charId]);
   const [sheet,setSheet]=useState(record.sheet);
+  const tools=tracksOf(record.editionId).health ? [[COMBAT,'Combat','Combat'],...book.tools.filter(([value])=>value!==RULES)] : book.tools;
+  const fight=useTurns(charId);
+  // Lights up on the other pages when it is this character's turn.
+  const lit=value=>value===COMBAT && fight && fight.turn===fight.mine && tab!==COMBAT ? 'ft-now' : undefined;
   const [tab,select]=useState(0);
   const [phone,setPhone]=useState(()=>window.matchMedia('(max-width: 720px)').matches);
   const [part,setPart]=useState('identity');
@@ -150,19 +161,19 @@ export default function SheetShell({book,charId,onBack,onEditionSettings}) {
           finally { setExporting(false); }
         }}>{exporting ? 'Exporting…' : 'PDF'}</button>
       </div>
-      {phone ? <div className="phone-nav" style={book.tools.length<2?{gridTemplateColumns:'minmax(0,1fr) auto'}:undefined}>
+      {phone ? <div className="phone-nav" style={tools.length<2?{gridTemplateColumns:'minmax(0,1fr) auto'}:undefined}>
         <select aria-label="Sheet section" value={showingMap?'map:'+mapPage:tab===0?'0:'+part:tab===1?'1:'+detail:tab<4 && panel?tab+':'+panel:String(tab)} onChange={navigate}>
           {book.pages.map((name,i)=><option key={name} value={'map:'+i}>Sheet {roman[i]} · {name}</option>)}
           {book.menu.map(([group,items])=><optgroup key={group} label={group}>
             {items.map(([value,name])=><option key={value} value={value}>{name}</option>)}
           </optgroup>)}
-          {book.tools.map(([value,,name])=><option key={value} value={value}>{name}</option>)}
+          {tools.map(([value,,name])=><option key={value} value={value}>{name}</option>)}
         </select>
-        {book.tools.map(([value,name])=>
-          <button key={value} aria-pressed={tab===value} onClick={()=>open(String(value))}>{name}</button>)}
+        {tools.map(([value,name])=>
+          <button key={value} className={lit(value)} aria-pressed={tab===value} onClick={()=>open(String(value))}>{name}</button>)}
       </div> : <><div className="row"><small role="status">{dirty?'Unsaved changes':'Saved'}</small>
-        {book.tools.map(([value,name])=>
-          <button key={value} aria-pressed={tab===value} onClick={e=>{e.currentTarget.closest(".second").scrollTop=0;select(value);}}>{name}</button>)}
+        {tools.map(([value,name])=>
+          <button key={value} className={lit(value)} aria-pressed={tab===value} onClick={e=>{e.currentTarget.closest(".second").scrollTop=0;select(value);}}>{name}</button>)}
         <button onClick={()=>save() && onEditionSettings()}>Character edition</button></div>
       <nav>{roman.map((label,i)=>
         <button key={label} aria-current={i===tab} onClick={e=>{e.currentTarget.closest(".second").scrollTop=0;select(i);}}>Sheet {label}</button>)}</nav></>}
@@ -174,7 +185,10 @@ export default function SheetShell({book,charId,onBack,onEditionSettings}) {
       <nav aria-label="Sheet pages">{roman.map((label,i)=>
         <button key={label} aria-current={mapPage===i} onClick={()=>open('map:'+i)}>Sheet {label}</button>)}</nav>
       <Overview sheet={sheet} page={mapPage} open={open}/>
-    </>:<Screen {...{open,tab,part,setPart,detail,panel,phone,props,charId,sheet,setSheet,commit,card}}
+    </>:tab===COMBAT?<PlayerCombat {...{charId,sheet,setSheet,fight}} edition={record.editionId}
+      open={value=>phone?open(value):open(value.split(':')[0])}
+      places={{weapons:placeOf(book,'1:weapons'),items:placeOf(book,'2:possessions','2:expanded','2')}}
+      rules={book.tools.some(([value])=>value===RULES) && <Screen {...{props,sheet,commit}} tab={RULES}/>}/>:<Screen {...{open,tab,part,setPart,detail,panel,phone,props,charId,sheet,setSheet,commit,card}}
       settings={()=>save() && onEditionSettings()}/>}
     <Rulebook editionId={record.editionId}/>
   </Frame>;

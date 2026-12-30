@@ -65,6 +65,22 @@ test('an open sheet keeps its unsaved edits when the chart changes', () => {
   assert.equal(adoptEdits(before, { ...after, sheet: { ...after.sheet, notes: 'Restored from a backup' } }), null);
 });
 
+test('an open sheet takes in what was written on the relationship map', () => {
+  const note = (name, bio) => ({ name, bio, log: [] });
+  const before = start({ members: [m('a'), m('b')], links: [], notes: [note('Old', 'Stays')] });
+  const after = { ...before, sheet: { ...before.sheet, page4: { ...before.sheet.page4, cabal: { ...before.sheet.page4.cabal, notes: [note('Old', 'Stays'), note('a', 'From the map')] } } } };
+  const draft = { ...before.sheet, notes: 'Unsaved', page4: { ...before.sheet.page4, cabal: { ...before.sheet.page4.cabal, notes: [note('Old', 'Unsaved too')] } } };
+  const merged = adoptEdits(before, after)(draft);
+  assert.equal(merged.notes, 'Unsaved');
+  assert.deepEqual(merged.page4.cabal.notes, [note('Old', 'Unsaved too'), note('a', 'From the map')]);
+});
+
+test('a chart change by the DM keeps what the player wrote, also under a new name', () => {
+  start({ members: [m('a'), m('b')], links: [], notes: [{ name: 'a', bio: 'Met in Prague', log: [{ id: 'e', at: '2026-12-30', text: 'Lied' }] }] });
+  takeEdits([edit(1, { a: { name: 'Alba' }, b: { x: 3 } })], links);
+  assert.deepEqual(loadAll().mage.sheet.page4.cabal.notes, [{ name: 'Alba', bio: 'Met in Prague', log: [{ id: 'e', at: '2026-12-30', text: 'Lied' }] }]);
+});
+
 test('without the database update the player app asks again rarely', async () => {
   const query = { select: () => query, eq: () => query, order: () => query, limit: async () => ({ error: { code: 'PGRST205' } }) };
   assert.equal(await receiveEdits({ from: () => query }, 'me'), 300000);
@@ -104,6 +120,15 @@ test('an open sheet keeps unsaved edits when the DM changes health, also during 
   assert.deepEqual([merged.health, merged.combat], [after.sheet.health, after.sheet.combat]);
   assert.ok(validateEditionSheet('mage-ascension-2e', merged).valid);
   assert.equal(adoptEdits(before, { ...after, sheet: { ...after.sheet, appearance: 'Restored' } }), null);
+});
+
+test('every edition’s sheet has room for biographies and logs', () => {
+  for (const edition of [...editions, 'mage-ascension-unconfirmed']) {
+    const sheet = createEditionDefaultSheet(edition);
+    const cabal = { members: [], links: [], ...sheet.page4?.cabal, notes: [{ name: 'Marcus', bio: 'Docks', log: [{ id: 'e', at: '', text: 'Paid' }] }] };
+    const before = validateEditionSheet(edition, sheet).valid;
+    assert.equal(validateEditionSheet(edition, { ...sheet, page4: { ...sheet.page4, cabal } }).valid, before, edition);
+  }
 });
 
 test('a sheet that needs review, or an edition without tracks, is not touched', () => {
