@@ -4,6 +4,7 @@
 // the player's own changes are kept.
 import { useEffect } from 'react';
 import { applyPatch, diffChart, sameChart } from '../cabal/cabal.js';
+import { adoptNotes, sameNotes } from '../cabal/notes.js';
 import { validateEditionSheet } from '../editions/registry.js';
 import { applyChange, describeChange, diffValues, joinChanges, readTracks } from '../tracks/tracks.js';
 import { currentScope } from '../utils/accountScope.js';
@@ -60,16 +61,17 @@ export function takeEdits(rows, links = getLinks(), table = 'cabal_edits') {
   return done;
 }
 
-// When two saved records differ only by what a DM can change, returns a function that
+// When two saved records differ only by what a DM can change, or by what the player wrote
+// about people on the relationship map, returns a function that
 // brings that difference into a sheet with unsaved edits. Otherwise null.
 export function adoptEdits(before, after) {
   if (!before?.sheet || !after?.sheet || before.editionId !== after.editionId || before.schemaVersion !== after.schemaVersion) return null;
   const old = before.sheet.page4?.cabal, now = after.sheet.page4?.cabal, id = before.editionId;
-  const chart = sameChart(old, now) ? null : diffChart(old || {}, now);
+  const chart = sameChart(old, now) && sameNotes(old, now) ? null : diffChart(old || {}, now);
   let tracks;
   try { tracks = diffValues(readTracks(id, before.sheet), readTracks(id, after.sheet)); } catch { tracks = {}; }
   if (!chart && !Object.keys(tracks).length) return null;
-  const adopt = (sheet, whole = applyPatch(sheet.page4?.cabal, chart)) =>
+  const adopt = (sheet, whole = adoptNotes(applyPatch(sheet.page4?.cabal, chart), old, now)) =>
     applyChange(id, chart ? withChart(sheet, whole) : sheet, tracks);
   // The chart is compared as it was saved, because applying a change may put it in another order.
   if (!sameSheet(adopt(before.sheet, now), after.sheet)) return null;

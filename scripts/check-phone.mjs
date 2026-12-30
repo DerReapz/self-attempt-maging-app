@@ -98,7 +98,7 @@ try {
       await page.getByRole('button',{name:'Back to sheet'}).tap();
       await map.getByRole('button',{name:'Zoom into '+zone}).waitFor();
     }
-    for (const value of ['0:identity','0:physical','0:social','0:mental','0:talents','0:skills','0:knowledges','0:spheres','0:backgrounds','1:merits','1:effects','1:weapons','1:talismans','2','2:talismans','3','4','5','0:arete','0:quintessence','0:paradox','0:health','0:experience','0:willpower']) {
+    for (const value of ['0:identity','0:physical','0:social','0:mental','0:talents','0:skills','0:knowledges','0:spheres','0:backgrounds','1:merits','1:effects','1:weapons','1:talismans','2','2:talismans','3','4','6','0:arete','0:quintessence','0:paradox','0:health','0:experience','0:willpower']) {
       await menu.selectOption(value);
       await page.waitForFunction(v=>document.querySelector('.phone-nav select')?.value===v,value);
       const overflow=await page.locator('.player-sheet').evaluate(el=>el.scrollWidth-el.clientWidth);

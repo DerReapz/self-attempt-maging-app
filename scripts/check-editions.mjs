@@ -113,4 +113,6 @@ test('the sheets in the DM app are the same files as here', () => {
   const files = readdirSync(there, { recursive: true }).filter(name => /\.\w+$/.test(name) && !own.includes(name));
   assert.ok(files.length > 50);
   for (const name of files) assert.ok(readFileSync(join(here, name)).equals(readFileSync(join(there, name))), name + ' differs');
+  for (const name of ['tracks/tracks.js', 'combat/pools.js', 'combat/pools.test.js', 'combat/Parts.jsx', 'combat/combat.css', 'dice/ask.js', 'dice/Roller.jsx', 'dice/dice.css'])
+    assert.ok(readFileSync(new URL('../src/' + name, import.meta.url)).equals(readFileSync(new URL(name, dm))), name + ' differs');
 });
