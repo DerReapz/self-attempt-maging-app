@@ -74,6 +74,15 @@ try {
     assert.equal(await page.locator('.ft-turn').count(), 0, 'No turn order outside a fight');
     for (const width of size === 'phone' ? [320, 430, 390] : [760, 1200]) { await page.setViewportSize({ width, height: 800 }); await fits(page, `${what} at ${width}px`); }
     await shot(page, `${size}-${id}`);
+    // On a phone, every part is one tap away and not covered by what stays at the top.
+    if (size === 'phone') for (const part of ['Items', 'Stats', 'Rolls', 'Weapons', 'Health']) {
+      await page.locator('.ft-jump').getByRole('button', { name: part }).tap();
+      await page.waitForFunction((name) => {
+        const top = document.querySelector(`[data-part=${name}]`).getBoundingClientRect().top, bar = document.querySelector('.ft-jump').getBoundingClientRect().bottom;
+        const view = document.querySelector('.second');
+        return (top >= bar - 1 && top < bar + 30) || view.scrollTop + view.clientHeight > view.scrollHeight - 2;
+      }, part);
+    } else assert.ok(!await page.locator('.ft-jump').isVisible());
     // Health goes onto the sheet and comes off again.
     const hit = page.locator('.ft-hit').first();
     await hit.click(); await hit.click(); await hit.click();

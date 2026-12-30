@@ -1,7 +1,16 @@
 .ft-own section { margin:0 0 12px; padding:12px; border:1px solid var(--line); border-radius:6px; background:var(--paper); }
 .ft-own .ft-wide { width:100%; margin-top:10px; }
-.ft-columns { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr)); column-gap:12px; align-items:start; }
+.ft-columns { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); column-gap:12px; align-items:start; }
 .ft-columns > div { min-width:0; }
+.ft-own [data-part] { scroll-margin-top:calc(var(--header,0px) + 60px); }
+.second .ft-own .ft-jump { display:none; }
+/* Phones, upright and on their side. */
+@media (max-width:680px), (max-height:480px) {
+  .second .ft-own .ft-jump { position:sticky; top:var(--header,0px); z-index:9; display:flex; gap:5px; margin:-10px 0 10px; padding:6px 0; background:var(--base); border-bottom:1px solid var(--line); }
+  .second .ft-own .ft-jump button { flex:1 1 auto; min-height:44px; padding:4px 5px; font:15px/1.2 'EB Garamond',Georgia,serif; }
+}
+/* A phone on its side: the header scrolls away there, so nothing has to stay clear of it. */
+@media (max-height:480px) { .ft-own [data-part] { scroll-margin-top:60px; } .second .ft-own .ft-jump { top:0; } }
 .ft-turn h2 { margin:0; font-size:20px; }
 .ft-turn .ft-line { margin-top:8px; }
 .ft-own .ft-turn[data-yours] { border:2px solid var(--gold); background:#c8a84b1f; }
