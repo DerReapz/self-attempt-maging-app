@@ -4,6 +4,10 @@
 
 A roll button opens the dice roller filled in, through `src/dice/ask.js`. Nothing is rolled until Roll is pressed, so dice and difficulty can still be changed.
 
+## Who sees what
+
+A player sees the turn order, the actions of their own character, and a custom action: a name of their own with any attribute and ability. Health, pools and items are folded away under "Health and items". The DM's card has all of that open for everyone in the fight, with every attribute and ability, notes, and defeating or removing enemies. The name of an action is not in the Dice Log.
+
 ## Rules
 
 | | Mage 2nd Edition | Werewolf, Changeling 2nd Edition | Mummy |
@@ -22,7 +26,7 @@ A roll button opens the dice roller filled in, through `src/dice/ask.js`. Nothin
 - Damage is read from `5`, `Str`, `Str+2` or `Strength + 1`. With anything else there is no damage button, and the text is shown.
 - Extra damage dice for successes, cover, splitting dice, specialities and magick are for the player and the DM to add in the roller.
 
-The detailed tracker of 2nd Edition Mage ([SECOND-EDITION-COMBAT.md](SECOND-EDITION-COMBAT.md)) is at the end of its Combat page, under "Rules helper".
+The detailed tracker of 2nd Edition Mage ([SECOND-EDITION-COMBAT.md](SECOND-EDITION-COMBAT.md)) is on its Combat page under "Health and items", "Rules helper".
 
 ## Turn order
 
