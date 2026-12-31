@@ -10,13 +10,23 @@ const me = 'a0000000-0000-4000-8000-000000000001', chronicle = 'c0000000-0000-40
 const token = `x.${Buffer.from(JSON.stringify({ sub: me, exp: 4e9 })).toString('base64url')}.x`;
 const user = { id: me, aud: 'authenticated', role: 'authenticated', email: 'player@example.test', app_metadata: {}, user_metadata: {} };
 const line = [['e1', 'Spiral Dancer'], ['c1', 'Ana', me], ['e2', 'Black Suit'], ['c2', 'Elias Reed', 'somebody'], ['e3', 'Black Suit 2']].map(([id, name, player]) => ({ id, name, ...(player && { player }) }));
+const sent = { offers: [], rolls: [] };
 let turns = null; // the row of fight_turns, null for none, or 'missing' before database update 037
-const server = http.createServer((request, reply) => {
+const server = http.createServer(async (request, reply) => {
   const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'content-type': 'application/json' };
   const { pathname } = new URL(request.url, 'http://x'), send = (status, data) => reply.writeHead(status, headers).end(JSON.stringify(data));
   if (request.method === 'OPTIONS') return send(200);
   if (pathname === '/auth/v1/token') return send(200, { access_token: token, refresh_token: 'r', token_type: 'bearer', expires_in: 1e6, expires_at: 4e9, user });
   if (pathname === '/auth/v1/user') return send(200, user);
+  if (pathname.startsWith('/rest/v1/rpc/')) {
+    let body = '';
+    for await (const part of request) body += part;
+    const args = JSON.parse(body || '{}');
+    if (pathname.endsWith('/inventory_peers')) return send(200, [{ peer: 'p1', character_name: 'Elias Reed', player_handle: 'Bo', campaign: 'Night city' }]);
+    if (pathname.endsWith('/offer_inventory')) { sent.offers.push(args); return send(200, 'o1'); }
+    if (pathname.endsWith('/log_roll')) { sent.rolls.push(args); return send(200, null); }
+  }
+  if (pathname === '/rest/v1/inventory_offers') return send(200, sent.offers.map((offer, i) => ({ id: `o${i}`, sender: me, recipient: 'somebody', from_char: offer.p_char, from_name: 'Ana', to_name: 'Elias Reed', item: 'Brass lantern', quantity: offer.p_quantity, campaign: 'Night city' })));
   if (pathname === '/rest/v1/fight_turns') return turns === 'missing' ? send(404, { code: 'PGRST205' }) : send(200, turns ? [turns] : []);
   return send(200, []);
 });
@@ -48,7 +58,7 @@ try {
         if (sheet.attributes?.Dexterity) Object.assign(sheet.attributes, { Strength: 2, Dexterity: 3, Stamina: 3, Wits: 4 });
         if (sheet.abilities && 'Firearms' in sheet.abilities) Object.assign(sheet.abilities, { Alertness: 2, Dodge: 2, Brawl: 1, Firearms: 3 });
         if (sheet.weapons) Object.assign(sheet.weapons[0], { Weapon: 'Heavy pistol', Difficulty: '4', Damage: '5' });
-        if (sheet.gearCarried) Object.assign(sheet.gearCarried, ['Brass lantern', 'Bandages ×3']);
+        if (sheet.gearCarried) Object.assign(sheet.gearCarried, ['', 'Brass lantern', '3 × Bandages']);
         return [id, createCharacterRecord(sheet, { id, editionId: id, schemaVersion: getEdition(id).schema.currentVersion })];
       })));
       window.link = async (id) => (await import('/src/lib/dmSync.js')).setLink(session, id);
@@ -84,6 +94,22 @@ try {
     assert.equal((await page.evaluate((one) => window.stored(one), id)).health.filter(Boolean).length, 3, `${what}: health is not on the sheet`);
     await button(page, 'Heal').first().click();
     assert.equal(await page.locator('.ft-levels').first().locator('[data-marked]').count(), 2);
+    // An item goes to another player as an offer. The empty row above it counts for its place.
+    if (id !== WITH[3] || await page.locator('.ft-items li').count()) {
+      await page.getByRole('button', { name: 'Send Bandages' }).waitFor();
+      assert.ok((await page.getByRole('button', { name: 'Send Bandages' }).boundingBox()).height >= 44, 'Send is too small');
+      await shot(page, `${size}-${id}-items`);
+      await button(page, 'Send Brass lantern').click();
+      const offer = page.getByRole('dialog', { name: 'Offer an item' });
+      await offer.getByLabel('Receiving character').selectOption('p1');
+      await shot(page, `${size}-${id}-send`);
+      await offer.getByRole('button', { name: 'Send offer' }).click();
+      await page.getByText('Offer sent. Waiting for the recipient.').waitFor();
+      await page.getByText('Pending · 1 × Brass lantern for Elias Reed').first().waitFor();
+      const { p_char, p_peer, p_bag, p_slot, p_expected, p_quantity } = sent.offers.pop();
+      assert.deepEqual([p_char, p_peer, p_bag, p_slot, p_expected, p_quantity], [id, 'p1', 'gearCarried', 1, 'Brass lantern', 1]);
+      await fits(page, `${what} after an offer`);
+    }
     // A roll opens the dice filled in.
     await page.getByRole('button', { name: 'Roll Initiative' }).click();
     const dice = page.getByRole('dialog', { name: 'Initiative' });
@@ -97,6 +123,10 @@ try {
     await page.locator('.ft-custom').getByRole('button', { name: 'Roll' }).click();
     const own = page.getByRole('dialog', { name: 'Swing from the chandelier' });
     await own.getByText(/^Wits 4 \+ Alertness 2/).waitFor();
+    await own.getByRole('button', { name: 'Roll', exact: true }).click();
+    await own.getByText('Your DM sees these rolls in the Dice Log.').waitFor();
+    for (let i = 0; i < 40 && !sent.rolls.length; i++) await page.waitForTimeout(50);
+    assert.deepEqual(sent.rolls.splice(0).map((roll) => [roll.p_session, roll.p_action]), [[chronicle, 'Swing from the chandelier']]);
     await own.getByRole('button', { name: 'Close', exact: true }).click();
     await button(page, id === WITH[3] ? 'Open inventory' : 'Edit weapons and armour').click();
     await page.getByRole('heading', { name: 'Your actions' }).waitFor({ state: 'detached' });
