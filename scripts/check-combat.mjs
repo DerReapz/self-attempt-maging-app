@@ -70,21 +70,14 @@ try {
     await page.evaluate((one) => window.link(one), id);
     await page.getByText(`Ana (${id})`).first().click();
     await button(page, 'Combat').click();
-    await page.getByRole('heading', { name: 'Rolls' }).waitFor();
+    await page.getByRole('heading', { name: 'Your actions' }).waitFor();
     assert.equal(await page.locator('.ft-turn').count(), 0, 'No turn order outside a fight');
     for (const width of size === 'phone' ? [320, 430, 390] : [760, 1200]) { await page.setViewportSize({ width, height: 800 }); await fits(page, `${what} at ${width}px`); }
     await shot(page, `${size}-${id}`);
-    // On a phone, every part is one tap away and not covered by what stays at the top.
-    if (size === 'phone') for (const part of ['Items', 'Stats', 'Rolls', 'Weapons', 'Health']) {
-      await page.locator('.ft-jump').getByRole('button', { name: part }).tap();
-      await page.waitForFunction((name) => {
-        const top = document.querySelector(`[data-part=${name}]`).getBoundingClientRect().top, bar = document.querySelector('.ft-jump').getBoundingClientRect().bottom;
-        const view = document.querySelector('.second');
-        return (top >= bar - 1 && top < bar + 30) || view.scrollTop + view.clientHeight > view.scrollHeight - 2;
-      }, part);
-    } else assert.ok(!await page.locator('.ft-jump').isVisible());
     // Health goes onto the sheet and comes off again.
-    const hit = page.locator('.ft-hit').first();
+    assert.ok(!await page.locator('.ft-hit').first().isVisible(), 'Health is folded away');
+    const more = page.locator('.ft-more > summary'), hit = page.locator('.ft-hit').first();
+    await more.click(); await fits(page, `${what} opened`);
     await hit.click(); await hit.click(); await hit.click();
     await page.locator('.ft-levels [data-marked]').nth(2).waitFor();
     await page.waitForTimeout(700);
@@ -92,15 +85,23 @@ try {
     await button(page, 'Heal').first().click();
     assert.equal(await page.locator('.ft-levels').first().locator('[data-marked]').count(), 2);
     // A roll opens the dice filled in.
-    await page.getByRole('button', { name: /^Roll Initiative/ }).click();
+    await page.getByRole('button', { name: 'Roll Initiative' }).click();
     const dice = page.getByRole('dialog', { name: 'Initiative' });
     await dice.getByText(/Wits 4 \+ Alertness 2|Dexterity 3 \+ Wits 4/).waitFor();
     await shot(page, `${size}-${id}-roll`);
     await dice.getByRole('button', { name: 'Close', exact: true }).click();
+    // An action of the player's own.
+    await page.getByLabel('What happens').fill('Swing from the chandelier');
+    await page.getByLabel('Attribute', { exact: true }).selectOption('Wits');
+    await page.getByLabel('Ability', { exact: true }).selectOption('Alertness');
+    await page.locator('.ft-custom').getByRole('button', { name: 'Roll' }).click();
+    const own = page.getByRole('dialog', { name: 'Swing from the chandelier' });
+    await own.getByText(/^Wits 4 \+ Alertness 2/).waitFor();
+    await own.getByRole('button', { name: 'Close', exact: true }).click();
     await button(page, id === WITH[3] ? 'Open inventory' : 'Edit weapons and armour').click();
-    await page.getByRole('heading', { name: 'Rolls' }).waitFor({ state: 'detached' });
+    await page.getByRole('heading', { name: 'Your actions' }).waitFor({ state: 'detached' });
     await button(page, 'Combat').click();
-    if (id === WITH[0]) { await page.getByRole('button', { name: /^Rules helper/ }).click(); await fits(page, `${what} rules`); await shot(page, `${size}-rules`, { fullPage: true }); }
+    if (id === WITH[0]) { await more.click(); await page.getByRole('button', { name: /^Rules helper/ }).click(); await fits(page, `${what} rules`); await shot(page, `${size}-rules`, { fullPage: true }); }
     await leave(page);
     console.log(`Combat passed: ${what}`);
   }
@@ -129,7 +130,7 @@ try {
   await leave(phone);
   await phone.getByText(`Ana (${WITH[0]})`).first().click();
   await button(phone, 'Combat').click();
-  await phone.getByRole('heading', { name: 'Rolls' }).waitFor();
+  await phone.getByRole('heading', { name: 'Your actions' }).waitFor();
   assert.equal(await phone.locator('.ft-turn').count(), 0);
   console.log('Combat passed: turn order');
 } finally { await browser?.close(); await vite?.close(); server.close(); server.closeAllConnections(); }
