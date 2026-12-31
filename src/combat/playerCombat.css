@@ -10,11 +10,13 @@
 .ft-form { margin-bottom:8px; }
 .ft-form select { width:auto; }
 .ft-items { list-style:none; margin:0; padding:0; }
-.ft-items li { display:flex; justify-content:space-between; gap:12px; padding:7px 0; border-top:1px solid var(--line); }
+.ft-items li { display:flex; align-items:center; gap:12px; padding:4px 0; border-top:1px solid var(--line); }
 .ft-items li:first-child { border:0; }
+.ft-items span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.ft-items button { flex:none; }
 .ft-items b { font-weight:500; color:var(--gold); }
 /* The Combat button says so on every page of the sheet. */
 .second header .ft-now { background:var(--gold); color:var(--base); }
 .ft-own .ft-line li > :not(.ft-arrow) { min-height:44px; align-content:center; }
 /* Room beside the Notebook button, which can be on either edge of the screen. */
-@media (max-width:720px) { .ft-own section { padding:12px 19px; } }
+@media (max-width:1200px) { .ft-own section { padding:12px 19px; } }

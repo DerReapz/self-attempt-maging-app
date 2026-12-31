@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PendingSent, SendOffer } from '../editions/InventoryOffers.jsx';
 import { readStack } from '../editions/inventory.js';
 import { applyChange, condition, levelsOf, readTracks, tracksOf } from '../tracks/tracks.js';
 import { Custom, Rolls, Timeline, Vitals, Weapons } from './Parts.jsx';
@@ -14,9 +15,11 @@ const formKey = (id) => 'mage_form:' + id;
 export default function PlayerCombat({ charId, edition, sheet, setSheet, fight, open, places, rules }) {
   const [form, setForm] = useState(() => localStorage.getItem(formKey(charId)) || 'Homid');
   const [ruled, setRuled] = useState(false);
+  const [sending, setSending] = useState(null); // the item, and its place in the inventory
+  const [notice, setNotice] = useState('');
   const forms = formsOf(edition), who = fighter(edition, sheet, { form });
   const change = (key, value) => setSheet((now) => applyChange(edition, now, { [key]: value }));
-  const carried = (sheet.gearCarried || []).filter((item) => typeof item === 'string' && item.trim()).map(readStack);
+  const carried = (sheet.gearCarried || []).map((raw, slot) => ({ bag: 'gearCarried', slot, raw })).filter(({ raw }) => typeof raw === 'string' && raw.trim());
   const at = fight?.line.findIndex((one) => one.id === fight.turn) ?? -1, next = fight?.line[(at + 1) % fight.line.length];
   const yours = fight?.turn === fight?.mine;
   const track = tracksOf(edition).health, values = readTracks(edition, sheet), hurt = values.health.some(Boolean);
@@ -39,7 +42,13 @@ export default function PlayerCombat({ charId, edition, sheet, setSheet, fight, 
         <section><details className="ft-more"><summary>Health and items<strong className={hurt ? 'ft-bad' : ''}>{condition(values.health, levelsOf(sheet, track))}</strong></summary>
           <Vitals {...{ edition, sheet, change, values }} />
           <h2>Items</h2>
-          {carried.length ? <ul className="ft-items">{carried.map(({ name, quantity }, i) => <li key={i}><span>{name}</span>{quantity > 1 && <b>{quantity}</b>}</li>)}</ul> : <p>You carry nothing.</p>}
+          {carried.length ? <ul className="ft-items">{carried.map((item) => {
+            const { name, quantity } = readStack(item.raw);
+            return <li key={item.slot}><span>{name}</span>{quantity > 1 && <b>{quantity}</b>}
+              <button type="button" aria-label={'Send ' + name} onClick={() => { setNotice(''); setSending(item); }}>Send</button></li>;
+          })}</ul> : <p>You carry nothing.</p>}
+          <PendingSent charId={charId} />
+          {notice && <p role="status">{notice}</p>}
           {who.armour && <p>Armour: {who.armour}</p>}
           {places.items && <button type="button" className="ft-wide" onClick={() => open(places.items)}>Open inventory</button>}
           {places.weapons && <button type="button" className="ft-wide" onClick={() => open(places.weapons)}>Edit weapons and armour</button>}
@@ -47,6 +56,9 @@ export default function PlayerCombat({ charId, edition, sheet, setSheet, fight, 
         </details></section>
       </div>
     </div>
+    {/* An offer like those in the inventory. It costs no action. */}
+    {sending && <SendOffer selection={sending} charId={charId} close={() => setSending(null)}
+      sent={() => { setSending(null); setNotice('Offer sent. Waiting for the recipient.'); }} />}
     {ruled && <div className="ft-rules">{rules}</div>}
   </div>;
 }

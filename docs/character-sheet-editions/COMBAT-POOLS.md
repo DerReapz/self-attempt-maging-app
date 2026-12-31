@@ -6,7 +6,9 @@ A roll button opens the dice roller filled in, through `src/dice/ask.js`. Nothin
 
 ## Who sees what
 
-A player sees the turn order, the actions of their own character, and a custom action: a name of their own with any attribute and ability. Health, pools and items are folded away under "Health and items". The DM's card has all of that open for everyone in the fight, with every attribute and ability, notes, and defeating or removing enemies. The name of an action is not in the Dice Log.
+A player sees the turn order, the actions of their own character, and a custom action: a name of their own with any attribute and ability. Health, pools and items are folded away under "Health and items". The DM's card has all of that open for everyone in the fight, with every attribute and ability, notes, and defeating or removing enemies. Each carried item has a Send button there. It makes the same offer as in the inventory: the other player accepts it, and the item stays until then. It costs no action.
+
+The Dice Log shows what a roll was for, ready-made or custom, since version 2.4.30 with database update 039. Without the update, rolls arrive without a name.
 
 ## Rules
 

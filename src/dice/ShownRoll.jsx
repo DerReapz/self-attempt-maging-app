@@ -30,6 +30,7 @@ export default function ShownRoll({ uid }) {
   return <aside ref={card} popover="manual" className="dice-shown" role="status" aria-label="The DM rolled">
     <header><strong>{roll.player_name} rolled</strong>
       <button type="button" aria-label="Close" onClick={() => setRoll(null)}>×</button></header>
+    {roll.action && <p className="dice-for">{roll.action}</p>}
     <Rolled roll={roll} />
   </aside>;
 }
