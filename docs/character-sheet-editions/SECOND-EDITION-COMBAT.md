@@ -4,7 +4,7 @@ Checked against the supplied Mage The Ascension Second Edition core scan, WW4300
 
 ## At the table
 
-1. Open a Second Edition character, select **Combat** and then **Rules helper** at the end of the page. The page itself is described in [COMBAT-POOLS.md](COMBAT-POOLS.md). Match the armour class to the Sheet II description. Check existing wound types before healing.
+1. Open a Second Edition character, select **Combat**, open **Health and items** and then **Rules helper**. The page itself is described in [COMBAT-POOLS.md](COMBAT-POOLS.md). Match the armour class to the Sheet II description. Check existing wound types before healing.
 2. Start combat. Roll initiative and declare actions, including splits, dodges and magick. Use the adjustments for allocated dice, focus and situational modifiers.
 3. Pick an attack or a Sheet II weapon and its class. Enter the defender’s dodge successes before rolling. Tell the defender the damage successes. They roll soak on their own sheet or apply the final loss directly, once.
 4. For self-healing enter the resolved Life successes and levels in Recovery. This consumes the turn’s magick marker automatically. Use Mark magick used for other casting. Advance the turn to refresh initiative and magick. End combat keeps wounds and the event log.
