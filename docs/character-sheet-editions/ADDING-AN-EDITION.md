@@ -1,5 +1,7 @@
 # Adding a World of Darkness edition
 
+Players can already use any other game with a sheet that their own AI reads, see [OTHER-GAMES.md](OTHER-GAMES.md). An edition of its own adds rules, guided creation, the printed pages, Combat and rewards.
+
 Use Werewolf (`werewolf-the-apocalypse-2e`) as the pattern. Mummy shows a four-page sheet. `npm test` runs `src/editions/contract.test.js`, which checks every registered edition and names what is missing.
 
 ## What the project owner supplies

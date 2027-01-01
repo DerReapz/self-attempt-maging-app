@@ -2,6 +2,7 @@ import { secondEdition } from './mage-ascension-2e/profile.js';
 import { mummy } from './mummy-the-resurrection/profile.js';
 import { werewolf } from './werewolf-the-apocalypse-2e/profile.js';
 import { changeling } from './changeling-the-dreaming-2e/profile.js';
+import { worldOfDarkness } from './world-of-darkness/profile.js';
 import { m20Profile } from './mage-ascension-m20/profile.js';
 import { isValidEditionId } from '../utils/editionMetadata.js';
 import { isValidSchemaVersion } from '../utils/schemaVersion.js';
@@ -250,6 +251,7 @@ registerEdition(m20Profile);
 registerEdition(mummy);
 registerEdition(werewolf);
 registerEdition(changeling);
+registerEdition(worldOfDarkness);
 
 // External PDFs produce review evidence, never a restorable character.
 export function mapPdfDraft(editionId, source) {

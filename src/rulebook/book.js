@@ -5,6 +5,7 @@ import jbig2 from 'pdfjs-dist/wasm/jbig2.wasm?url';
 import openjpeg from 'pdfjs-dist/wasm/openjpeg.wasm?url';
 import colors from 'pdfjs-dist/wasm/qcms_bg.wasm?url';
 import { sharpness } from './layout.js';
+import { readAcroForm } from '../utils/pdfFields.js';
 
 const decoders={'jbig2.wasm':jbig2,'openjpeg.wasm':openjpeg,'qcms_bg.wasm':colors};
 class Decoders {
@@ -67,6 +68,15 @@ export async function openBook(file) {
         }
         return canvas;
       },
+      // The words of a page, line by line. A scanned page has none.
+      async text(number) {
+        const page=await Promise.race([doc.getPage(number),unreadable]);
+        try {
+          const {items}=await Promise.race([page.getTextContent(),unreadable]);
+          return items.map(item=>(item.str ?? '')+(item.hasEOL?'\n':' ')).join('').replace(/[ \t]+/g,' ').replace(/ ?\n ?/g,'\n').trim();
+        } finally { page.cleanup(); }
+      },
+      fields:async()=>(await doc.getFieldObjects()) ? (await readAcroForm(doc)).fields : [],
     };
   } catch (error) {
     await close();
