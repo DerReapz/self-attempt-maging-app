@@ -1,0 +1,1 @@
+function f(a){function n(e,r,t,c=""){const o={...e,xpLog:[...e.xpLog??[],{date:new Date().toISOString(),change:r,description:t,note:c.trim()}]},i=a(o);if(!i.valid)throw new Error(i.errors[0]);return o}function w(e,r,t){if(!Number.isSafeInteger(r)||r<=0)throw new Error("Enter a positive whole XP award.");return n(e,r,"XP award",t)}return{append:n,award:w}}export{f as h};
