@@ -19,6 +19,7 @@ import { startVaultAutoSync } from './lib/vault.js';
 import CharacterList    from './screens/CharacterList.jsx';
 import PdfPreview from './editions/PdfPreview.jsx';
 import EditionScreen from './editions/EditionScreen.jsx';
+import { ID as OTHER_GAME } from './editions/world-of-darkness/schema.js';
 import EditionSelectionScreen from './editions/EditionSelectionScreen.jsx';
 import CreationMethodScreen from './editions/CreationMethodScreen.jsx';
 import { createCharacterRecord } from './utils/storage.js';
@@ -155,7 +156,8 @@ function AppContent({activeTab, setActiveTab, previousTab, openCharId, setOpenCh
   const [pdf, setPdf] = useState(null);
   const handlePdf = (input) => {
     setPdf(input);
-    setCreationEditionId(null);
+    // Nothing here can read a scan, so it goes straight to the person's own AI.
+    setCreationEditionId(input.source ? null : OTHER_GAME);
     setCreationMethod('pdf');
     setShowCreator(true);
   };
@@ -258,10 +260,10 @@ function AppContent({activeTab, setActiveTab, previousTab, openCharId, setOpenCh
           display: 'flex', flexDirection: 'column',
           background: G.bg,
         }}>
-          {pdf && creationEditionId ? (
+          {pdf && creationEditionId && creationEditionId !== OTHER_GAME ? (
             <PdfPreview onDone={handleCreatorDone} {...pdf} editionId={creationEditionId} onCancel={handleCreatorCancel} />
           ) : creationEditionId ? (
-            <EditionScreen area="creation" editionId={creationEditionId} onDone={handleCreatorDone} onCancel={handleCreatorCancel} />
+            <EditionScreen area="creation" editionId={creationEditionId} file={pdf?.file} onDone={handleCreatorDone} onCancel={handleCreatorCancel} />
           ) : creationMethod ? (
             <EditionSelectionScreen forPdf={!!pdf} onBack={pdf ? undefined : () => setCreationMethod(null)} onSelect={handleEditionSelect} onCancel={handleCreatorCancel} />
           ) : (

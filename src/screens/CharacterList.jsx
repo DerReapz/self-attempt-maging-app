@@ -95,7 +95,11 @@ export default function CharacterList({ onOpen, onStartCreate, importActionRef, 
         });
         checkScope(owner);
         if (pdf.kind === 'ordinary' || pdf.kind === 'acroform') {
-          onPreviewPdf({ filename: file.name, source: pdf });
+          onPreviewPdf({ filename: file.name, source: pdf, file });
+          return;
+        }
+        if (pdf.kind === 'image-only') {
+          onPreviewPdf({ filename: file.name, source: null, file });
           return;
         }
         if (pdf.kind === 'xfa') throw new Error('XFA forms cannot be imported. Try a standard AcroForm.');

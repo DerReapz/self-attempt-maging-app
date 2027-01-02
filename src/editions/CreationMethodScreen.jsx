@@ -14,7 +14,7 @@ const METHODS = [
   {
     id: 'import',
     title: 'IMPORT / RESTORE',
-    description: 'Preview a text or fillable PDF, or restore a Mage app JSON, PDF or ZIP backup.',
+    description: 'Preview a text or fillable PDF, let your own AI read a scan or another game, or restore a Mage app JSON, PDF or ZIP backup.',
   },
 ];
 
@@ -71,7 +71,7 @@ export default function CreationMethodScreen({ onSelect, onCancel }) {
           marginTop: 18, color: G.muted, fontSize: 12,
           lineHeight: 1.5, textAlign: 'center',
         }}>
-          Scans, XFA forms and encrypted PDFs cannot be imported.
+          XFA forms and encrypted PDFs cannot be imported. Your own AI can read any other World of Darkness game: build a character and pick the last edition in the list.
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: 22 }}>

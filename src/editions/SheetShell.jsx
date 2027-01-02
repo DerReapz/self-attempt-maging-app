@@ -18,7 +18,7 @@ export { withField };
 // The player's combat page, on every sheet whose health and pools the app knows. An edition's own combat
 // page (tab 5, from 2nd Edition Mage) is part of it.
 const COMBAT=6, RULES=5;
-const placeOf=(book,...wanted)=>wanted.find(value=>book.menu.some(([,items])=>items.some(([id])=>id===value)));
+const placeOf=(menu,...wanted)=>wanted.find(value=>menu.some(([,items])=>items.some(([id])=>id===value)));
 
 // `book` is one edition's sheet: its rules, section menu, page map and screens.
 export default function SheetShell({book,charId,onBack,onEditionSettings}) {
@@ -31,6 +31,9 @@ export default function SheetShell({book,charId,onBack,onEditionSettings}) {
   const fight=useTurns(charId);
   // Lights up on the other pages when it is this character's turn.
   const lit=value=>value===COMBAT && fight && fight.turn===fight.mine && tab!==COMBAT ? 'ft-now' : undefined;
+  // A sheet that describes its own game has sections of its own.
+  const menu=typeof book.menu==='function' ? book.menu(sheet) : book.menu;
+  const label=typeof book.label==='function' ? book.label(sheet) : book.label;
   const [tab,select]=useState(0);
   const [phone,setPhone]=useState(()=>window.matchMedia('(max-width: 720px)').matches);
   const [part,setPart]=useState('identity');
@@ -152,7 +155,7 @@ export default function SheetShell({book,charId,onBack,onEditionSettings}) {
         {phone && !overview ? <button data-back aria-label="Back to sheet" onClick={zoomOut}>‹ Sheet</button> :
           <button data-back onClick={()=>save() && onBack()}>Back</button>}
         <div className="sheet-name"><strong>{sheet.identity?.name || book.unnamed}</strong>
-        {phone ? <small role="status">{book.label} · {dirty?'Unsaved':'Saved'}</small> : ' · '+book.label}</div>
+        {phone ? <small role="status">{label} · {dirty?'Unsaved':'Saved'}</small> : ' · '+label}</div>
         <button disabled={exporting} onClick={async () => {
           setExporting(true);
           setExportStatus('Preparing PDF…');
@@ -164,7 +167,7 @@ export default function SheetShell({book,charId,onBack,onEditionSettings}) {
       {phone ? <div className="phone-nav" style={tools.length<2?{gridTemplateColumns:'minmax(0,1fr) auto'}:undefined}>
         <select aria-label="Sheet section" value={showingMap?'map:'+mapPage:tab===0?'0:'+part:tab===1?'1:'+detail:tab<4 && panel?tab+':'+panel:String(tab)} onChange={navigate}>
           {book.pages.map((name,i)=><option key={name} value={'map:'+i}>Sheet {roman[i]} · {name}</option>)}
-          {book.menu.map(([group,items])=><optgroup key={group} label={group}>
+          {menu.map(([group,items])=><optgroup key={group} label={group}>
             {items.map(([value,name])=><option key={value} value={value}>{name}</option>)}
           </optgroup>)}
           {tools.map(([value,,name])=><option key={value} value={value}>{name}</option>)}
@@ -187,9 +190,9 @@ export default function SheetShell({book,charId,onBack,onEditionSettings}) {
       <Overview sheet={sheet} page={mapPage} open={open}/>
     </>:tab===COMBAT?<PlayerCombat {...{charId,sheet,setSheet,fight}} edition={record.editionId}
       open={value=>phone?open(value):open(value.split(':')[0])}
-      places={{weapons:placeOf(book,'1:weapons'),items:placeOf(book,'2:possessions','2:expanded','2')}}
+      places={{weapons:placeOf(menu,'1:weapons'),items:placeOf(menu,'2:possessions','2:expanded','2')}}
       rules={book.tools.some(([value])=>value===RULES) && <Screen {...{props,sheet,commit}} tab={RULES}/>}/>:<Screen {...{open,tab,part,setPart,detail,panel,phone,props,charId,sheet,setSheet,commit,card}}
       settings={()=>save() && onEditionSettings()}/>}
-    <Rulebook editionId={record.editionId}/>
+    <Rulebook editionId={book.rulebook?.(sheet) ?? record.editionId}/>
   </Frame>;
 }
